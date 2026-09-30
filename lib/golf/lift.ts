@@ -345,7 +345,11 @@ export function liftFrames(frames: PoseFrame[], aspect: number): PoseFrame[] | n
       */
       const fromGeometry = Math.sqrt(Math.max(0, bodyLength * bodyLength - flat * flat));
       const fromDetector = Math.abs(guessDepth) * (bodyLength / guessLength);
-      const geometryVariance = (2 * imageVariance * flat * flat) / Math.max(fromGeometry * fromGeometry, 1e-6);
+      // A bone with no length in the picture points straight along the lens: geometry is sure, not undefined.
+      const geometryVariance = Math.max(
+        1e-12,
+        (2 * imageVariance * flat * flat) / Math.max(fromGeometry * fromGeometry, 1e-6),
+      );
       const weight = (1 / geometryVariance) / (1 / geometryVariance + 1 / (2 * detectorVariance));
       return {
         seen: seen(i[to]) && seen(i[from]),

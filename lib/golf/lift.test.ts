@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 
 import { chooseSigns, liftFrames } from "./lift";
-import { analysePose, findImagePhases, type PoseFrame } from "./pose";
+import { LM, analysePose, findImagePhases, type PoseFrame } from "./pose";
 import { ASPECT, DOWN_THE_LINE, FACE_ON, MAIN_LENS, PHASES, film, zoomed } from "./swing.fixture";
 
 /**
@@ -242,5 +242,33 @@ describe("choosing which way a bone points", () => {
 
   it("returns nothing for an empty clip", () => {
     assert.deepEqual(chooseSigns([], [], [], [], 0.001), []);
+  });
+});
+
+describe("a bone that points straight down the lens", () => {
+  it("rebuilds every joint of every frame", () => {
+    // In frame 20 the detector puts the wrist exactly on the elbow, in the picture and in depth.
+    const { detected } = film(DOWN_THE_LINE, 3);
+    const frames = detected.map((frame, k) =>
+      k !== 20
+        ? frame
+        : {
+            ...frame,
+            landmarks: frame.landmarks.map((point, joint) => (joint === LM.leftWrist ? { ...frame.landmarks[13]! } : point)),
+            imageLandmarks: frame.imageLandmarks!.map((point, joint) =>
+              joint === LM.leftWrist ? { ...frame.imageLandmarks![13]! } : point,
+            ),
+          },
+    );
+    const lifted = liftFrames(frames, ASPECT);
+    assert.ok(lifted);
+    for (const [k, frame] of lifted.entries()) {
+      for (const point of frame.landmarks) assert.ok(Number.isFinite(point.x + point.y + point.z), `frame ${k}`);
+    }
+    // One bad frame must not decide which way the forearm points for the rest of the clip.
+    const clean = liftFrames(detected, ASPECT)!;
+    const pointing = (frame: PoseFrame) => Math.sign(frame.landmarks[LM.leftWrist]!.z - frame.landmarks[13]!.z);
+    const turned = lifted.slice(22).filter((frame, k) => pointing(frame) !== pointing(clean[k + 22]!)).length;
+    assert.ok(turned <= 2, `${turned} later frames point the other way`);
   });
 });

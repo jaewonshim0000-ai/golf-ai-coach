@@ -1,7 +1,8 @@
 # Single-camera swing accuracy
 
 Date: 2026-09-29
-Status: approved in conversation, awaiting written review
+Status: approved; revised 2026-09-30 after prototyping the reconstruction
+(see Revisions at the end)
 
 ## Goal
 
@@ -62,50 +63,84 @@ about 1°. The error is a bias, not scatter: face-on chest turn at impact reads
   impact; down the line, none do. The two halves of the shoulder line
   (chest→left, chest→right) choose separately, so one can flip alone and kink
   the line.
-- **Bone lengths too long.** Lengths come from noisy 3D points, and noise only
-  adds length: shoulders +2.9 cm, thighs +2.7 cm, hips +1.8 cm face on.
+- **Shoulder line too short.** A bone's length is the larger of a rigidity
+  fit and the 80th percentile of its in-picture length. The shoulder line lies
+  flat in the picture for less than a fifth of a face-on clip, so both miss
+  it: the half-shoulder comes out 6% short, and geometry then reads the line
+  3.7 cm too shallow at impact (true 7.9 cm). The fitted depth gain is also
+  13% low (1.52 against 1.75), which pulls the detector's side short too.
+
+The placed body is also about 2.3 cm long per bone, but that is the fixture's
+detector drawing everything 5% too big: a uniform scale that leaves every
+angle unchanged.
 
 Using geometry for magnitude and the detector only for sign made face-on impact
-worse (chest 13.6° mean, 27.4° max), which confirms that the per-frame sign
-decision, not the blend, is the root cause.
+worse (chest 13.6° mean, 27.4° max): without a sound length and a sound sign,
+neither source alone fixes it.
 
 ## Reconstruction (`lib/golf/lift.ts`)
 
-1. **Rigid shoulder and hip lines.** The two halves of each line share one
-   depth unknown: the right half's depth is the negative of the left half's,
-   measured from the midpoint. Both halves always choose the same sign.
-2. **Sign chosen per bone across the clip.** For each bone (a shoulder or hip
-   line counts as one), run a two-state Viterbi pass over the frames, with
-   states +depth and -depth:
-   - Per-frame cost: the squared disagreement between the detector's depth
-     for that bone and each signed geometric depth, over the detector's
-     measured depth variance.
-   - Flip cost: the squared depth jump a flip implies between neighbouring
-     frames, over a plausible frame-to-frame depth change. The cost is small
-     when the bone lies nearly flat in the picture, the only place it can
-     really cross over, and large when the bone points well out of it.
-   - Frames where either end of the bone is hidden keep the detector's
+1. **Sign chosen per bone across the clip** (`chooseSigns`, exported for its
+   own tests). For each bone, run a two-state Viterbi pass over the frames,
+   with states +depth and -depth, on the first pass's readings:
+   - Per-frame cost: (s·magnitude - detector)² / (2·variance), where
+     magnitude is today's blended out-of-picture depth, detector is the
+     detector's signed depth at the body's length, and variance is twice the
+     detector depth variance lift.ts already estimates.
+   - Change cost: (s·m_t - p·m_{t-1})² / (2·spread²), where spread is the
+     bone's length × 15 rad/s × the time between samples, and never less than
+     the detector's noise. A change is nearly free when the bone lies flat in
+     the picture and dear when it points well out of it.
+   - Frames where either end of the bone is hidden cost nothing either way,
+     do not link to their neighbours, and are placed along the detector's
      direction, as today.
-3. **Noise-corrected bone lengths.** Replace the fitted length with
-   L = sqrt(median(len²) - 2σ²), where σ² is the detector depth variance the
-   file already estimates (after the gain). Keep the existing floor: never
-   shorter than the 80th percentile of the bone's in-picture length.
-4. **Temporal smoothing of each bone's depth** is included only if it lowers
-   the 30-take mean turn error by at least 1° and does not move the detected
-   phases. Otherwise it is left out.
+   
+   Face-on sign errors on the shoulder and hip lines fall from 167 of 3,930
+   frames to 9.
+2. **Shoulder and hip line lengths from their longest run in the picture.**
+   For the four half-lines (root→each hip, chest→each shoulder), the length is
+   max(fitted, longest − √(2·imageVariance / 9)), where longest is the largest
+   mean in-picture length over any 9 consecutive seen samples and the
+   subtraction removes the one standard deviation that picking the longest of
+   many noisy averages adds. Every other bone keeps today's rule. Applying
+   the new rule to every bone moved unrelated metrics (address bends, side
+   bend) by up to 0.9°, so it is limited to the lines that turn through the
+   picture plane.
 
 The depth magnitude blend (geometry against detector, weighted by measured
 noise) stays as it is.
+
+Tried and dropped: making each line's two halves share one depth (no
+measurable gain: 4.5° against 4.7° face-on chest impact), noise-correcting
+the fitted length (no effect), and the longest-run rule on every bone (see
+above). Temporal smoothing of the depth was not tried, because the gate
+passes without it.
 
 ### Gate
 
 Measured on 30 takes per view (seeds 1-30) with the default detector errors:
 
 - No turn or bend metric's mean error rises by more than 0.5° in either view.
-- Face-on `chest_turn_impact` and `pelvis_turn_impact` each average under 8°.
-- Every bone length at address is within 1 cm of the truth on average.
+- Face-on `chest_turn_impact` and `pelvis_turn_impact` each average under 8°,
+  on seeds 1-30 and on held-out seeds 31-60 (the length window and correction
+  were chosen on 1-30).
 - `liftFrames` on a 128-frame clip finishes in under one second in Node.
 - All existing tests still pass.
+
+Prototype result (mean error, seeds 1-30, today → new):
+
+| Metric | Face on | Down the line |
+|---|---|---|
+| chest_turn_top | 5.4 → 2.9° | 5.6 → 4.0° |
+| pelvis_turn_top | 5.8 → 5.1° | 3.4 → 3.4° |
+| chest_turn_impact | 10.5 → 5.4° | 1.8 → 2.1° |
+| pelvis_turn_impact | 7.6 → 6.7° | 2.3 → 2.3° |
+| chest_bend_address | 2.5 → 2.5° | 1.8 → 1.1° |
+| pelvis_bend_address | 1.1 → 1.1° | 0.9 → 0.5° |
+| chest_side_bend_top | 1.2 → 1.2° | 1.1 → 1.4° |
+
+Held-out seeds 31-60, face-on impact: chest 9.5 → 5.4°, pelvis 7.8 → 5.4°.
+Slowest clip: 73 ms.
 
 If the gate fails, stop, report the numbers, and design approach B (a global
 skeleton fit: reprojection, bone length, smoothness, planted feet, joint
@@ -155,8 +190,37 @@ Nothing is hard-blocked beyond today's failure (no address pose).
   where bandWidth = metric.max - metric.min from `lib/golf/swing-metrics.ts`.
 - **Skip rule.** When expectedError ≥ bandWidth, skip the metric with the
   reason "this view can't pin it down".
+- **Movements** (sway, lift, thrust, head sway) have table rows too; they
+  are only measured in the view that sees them, as today.
+
+The table, from the prototype (p90 error rounded up to 0.5; ° or in):
+
+| Metric (band width) | Face on ≥ 50 | Face on < 50 | Down the line ≥ 50 | Down the line < 50 |
+|---|---|---|---|---|
+| pelvis_bend_address (10) | 2.5 | 3.5 | 1 | 1.5 |
+| chest_bend_address (12) | 5 | 5.5 | 3 | 3.5 |
+| pelvis_turn_top (15) | 9 | 9 | 6.5 | 9.5 |
+| chest_turn_top (20) | 6 | 6.5 | 7.5 | 10.5 |
+| chest_side_bend_top (15) | 2.5 | 3 | 2.5 | 3.5 |
+| pelvis_turn_impact (15) | 12.5 | 15 | 5 | 6 |
+| chest_turn_impact (15) | 10.5 | 14.5 | 4.5 | 4.5 |
+| pelvis_sway_top (4) | 0.5 | 0.5 | - | - |
+| pelvis_lift_top (2.5) | 0.5 | 0.5 | 0.5 | 0.5 |
+| pelvis_sway_impact (3.5) | 0.5 | 0.5 | - | - |
+| head_sway_impact (3) | 1 | 1 | - | - |
+| pelvis_thrust_impact (3) | - | - | 1 | 1 |
+
+So face-on impact turns show Low even after the fix, and face-on pelvis turn
+at impact from a clip under 50 fps is skipped. That is the honest reading of
+one camera there; the two-camera project is the fix.
 - **Storage.** The existing `confidence` column and its database cap of 0.8
   for `pose` rows are unchanged. No migration.
+
+`analysePose` stays independent of `quality.ts`: its options gain
+`confidence?: (metric, visibility) => number | null` (null means skip as
+uncertain) and `cameraMoved?: boolean`. `measureWithQuality` in `quality.ts`
+composes phases, `assessQuality`, `confidenceFor` and `analysePose`, so the
+server action only stores what it returns.
 
 `analysePose` returns `skipped: { metric: string; reason: SkipReason }[]`,
 where the reason is one of:
@@ -166,6 +230,8 @@ where the reason is one of:
 - `camera_moved`: "the camera moved"
 - `uncertain`: "this view can't pin it down"
 - `implausible`: "the reading was outside what a body can do"
+- `no_rebuild`: "the body could not be rebuilt from the picture" (movements
+  on a skeleton that was not lifted)
 
 ### Display
 
@@ -184,13 +250,16 @@ where the reason is one of:
 ```
 browser  readSwing ─► frames + fps
 server   savePoseModelAction
-           liftFrames ─► phases (override or findPhases)
-           ─► assessQuality(lifted frames, phases, fps)
-           ─► analysePose(frames, handedness, phases, { translations, quality })
+           liftFrames ─► measureWithQuality:
+             phases (override or findPhases)
+             ─► assessQuality(frames, phases, handedness, fps, aspect, lifted)
+             ─► analysePose(frames, handedness, phases,
+                            { translations, cameraMoved, confidence })
            ─► measurement rows (confidence from the table)
            ─► saveSwingModel({ …, quality, skipped })
            ─► response carries the issues for the checklist
-retime   retimeSwingAction reuses model.quality ─► analysePose ─► new skipped
+retime   retimeSwingAction ─► measureWithQuality with the stored model.quality
+         (stored models carry no picture landmarks, so quality is not recomputed)
 ```
 
 `PoseModel` gains optional `quality` and `skipped`. The stored model grows by
@@ -202,9 +271,10 @@ confidence.
 
 | File | Change |
 |---|---|
-| `lib/golf/lift.ts` | Rigid lines, Viterbi sign, noise-corrected lengths |
-| `lib/golf/quality.ts` (new) | `assessQuality`, expected-error table, `confidenceFor` |
-| `lib/golf/pose.ts` | `analysePose` takes quality; skipped with reasons; `PoseModel` fields |
+| `lib/golf/lift.ts` | `chooseSigns`; shoulder and hip line lengths |
+| `lib/golf/swing.fixture.ts` | `film(..., every)` to film at 30 fps |
+| `lib/golf/quality.ts` (new) | `assessQuality`, expected-error table, `confidenceFor`, `measureWithQuality` |
+| `lib/golf/pose.ts` | `confidence` and `cameraMoved` options; skipped with reasons; `PoseModel` fields |
 | `lib/pose-runner.ts` | Estimate fps from distinct frame times; return it |
 | `lib/validation/schemas.ts` | Optional `fps` (1-1000) on `poseModelSchema` |
 | `app/actions.ts` | Wire quality through measure and retime; return issues |
@@ -217,8 +287,9 @@ confidence.
 ## Tests
 
 - `lib/golf/lift.test.ts`: 30 takes per view; the gate as assertions (mean
-  errors, face-on impact under 8°, bone lengths within 1 cm, runtime); the
-  existing perfect-detector, zoomed-lens, phase and raw-skeleton tests kept.
+  errors, face-on impact under 8° on seeds 1-30 and 31-60, runtime);
+  `chooseSigns` on its own; the existing perfect-detector, zoomed-lens, phase
+  and raw-skeleton tests kept.
 - `lib/golf/quality.test.ts` (new), from fixture variants:
   - filmed at 30 fps → low frame rate issue;
   - picture points pushed out of frame → body-in-frame issue;
@@ -243,3 +314,20 @@ confidence.
 - More metrics and the kinematic sequence.
 - A live framing guide while recording.
 - Showing ± error instead of a level.
+
+## Revisions
+
+2026-09-30, after prototyping the reconstruction against the fixture:
+
+- The "bone lengths too long" cause was the fixture's uniform 5% oversize,
+  which does not change angles. The real length problem is the shoulder line
+  coming out 6% short face on. The noise-corrected length formula is replaced
+  by the longest-run rule for the four half-lines, and the bone-length gate
+  item is removed.
+- Rigid lines (shared depth for both halves) are dropped: no measurable gain.
+- The gate now also checks held-out seeds 31-60.
+- `analysePose` takes a confidence callback instead of the quality report,
+  so `pose.ts` does not import `quality.ts`; `measureWithQuality` composes
+  them. A sixth skip reason, `no_rebuild`, covers movements on a skeleton that
+  was not lifted.
+- The expected-error table values are filled in.

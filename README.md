@@ -82,6 +82,8 @@ The browser sends the detector's two skeletons per frame, plus the video's aspec
 - Every bone keeps one length for the whole clip.
 - The detector's depth is re-scaled by one gain per clip. The gain is fitted so rigid bones stay rigid as they rotate, with an errors-in-variables correction so noise does not bias it low.
 - Depth is blended with the geometric depth a known bone length implies (Taylor 2000). Each source is weighted by the error it carries on that clip, measured from the clip's own jitter.
+- Which way each bone points in depth is chosen over the whole clip at once (a Viterbi pass), not frame by frame: changing direction is cheap only where the bone lies flat in the picture. Face on, deciding frame by frame flipped the shoulder or hip line in one frame in twenty-five around impact.
+- The shoulder and hip lines take their length from their longest run in the picture, since they can lie flat for less than a fifth of a clip.
 
 The rebuilt model is stored on the swing (`swing_sessions.pose_model`, flagged `lifted`), so the numbers are always read off the model the page draws. Moving the phases in the viewer re-measures that stored model; nothing is uploaded again.
 
@@ -97,13 +99,24 @@ Phases come from the hand path in the picture, with no club detection:
 - **Top** is their highest before they come back down.
 - **Impact** is the bottom of the hand arc, not the first frame "near" address height. Through impact one frame is about 10° of turn at 60 fps.
 
-**Accuracy, checked against a simulated golfer** (`lib/golf/lift.test.ts`, `swing.fixture.ts`). The simulation is a rigid-boned body with a realistic tempo, filmed by a phone at about 2.6 m. The detector is given about 1 cm of picture jitter, 3 cm of depth jitter, depth squashed to 60% and a 5% size error. The results:
+**Accuracy, checked against a simulated golfer** (`lib/golf/lift.test.ts`, `swing.fixture.ts`). The simulation is a rigid-boned body with a realistic tempo, filmed by a phone at about 2.6 m. The detector is given about 1 cm of picture jitter, 3 cm of depth jitter, depth squashed to 60% and a 5% size error. Mean error over thirty takes:
 
-- **Perfect detector:** the rebuild is within 3° everywhere.
-- **Down the line:** every turn and bend within 7°.
-- **Face on:** bends within 4° and turns at the top within 9°. Turns at impact are the weakest, within 18°: the shoulder and hip lines sit 30–40° out of the picture there, where one camera is least certain.
-- **Movements the view can see:** within about half an inch.
-- **Zoomed (2×) clips:** read as well as main-lens ones.
+| | Face on | Down the line |
+|---|---|---|
+| Chest turn, top | 2.9° | 4.0° |
+| Pelvis turn, top | 5.1° | 3.4° |
+| Chest turn, impact | 5.4° | 2.1° |
+| Pelvis turn, impact | 6.7° | 2.3° |
+| Bends at address | 2.5° or better | 1.1° or better |
+| Movements the view can see | about half an inch | about half an inch |
+
+Face-on impact turns are the weakest: the shoulder and hip lines sit 30-40° out of the picture there, where one camera is least certain. With a perfect detector the rebuild is within 3° everywhere, and zoomed (2×) clips read as well as main-lens ones. The simulated detector's noise is random frame to frame; a real one's is partly systematic, so treat these as best cases.
+
+### Recording check and confidence
+
+Every read checks the recording from the joints already found: the camera view (face on, down the line, or angled), the frame rate, whether the whole body stays in the picture, how much of the picture the player fills, and whether the camera moved (the planted feet drift in the picture). Each problem is listed under **Measure swing** with what to change. Nothing is refused: a movement the camera moved during is left out, and the rest get lower confidence.
+
+Each pose reading's confidence comes from the error that reading is likely to carry in that view at that frame rate (`EXPECTED_ERROR` in `lib/golf/quality.ts`, measured on the simulated golfer and re-checked by its test), against the width of its reference band. The diagnostic shows it as High, Moderate or Low. A reading whose likely error is as wide as its band is left out, and **Not measured** says why for every position. Face on, impact turns read Low; from a clip under 50 fps, face-on pelvis turn at impact is left out.
 
 For the best numbers, film in slow motion (120 or 240 fps): face-on for sway, down-the-line for turns. The club is not tracked.
 

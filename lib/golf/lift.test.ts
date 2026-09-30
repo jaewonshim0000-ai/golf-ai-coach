@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 
-import { liftFrames } from "./lift";
+import { chooseSigns, liftFrames } from "./lift";
 import { analysePose, findImagePhases, type PoseFrame } from "./pose";
 import { ASPECT, DOWN_THE_LINE, FACE_ON, MAIN_LENS, PHASES, film, zoomed } from "./swing.fixture";
 
@@ -150,4 +150,97 @@ describe("what the raw detector skeleton can support", () => {
   });
 });
 
+/**
+ * The gate the rebuild was accepted on. Over thirty takes per view, no turn or
+ * bend may average more than half a degree worse than the previous rebuild
+ * did, and face-on impact turns must average under eight degrees. Each
+ * ceiling is the previous rebuild's mean (seeds 1-30) plus 0.5, rounded down.
+ */
+const CEILINGS: Record<string, Record<string, number>> = {
+  "face on": {
+    chest_turn_top: 5.9,
+    pelvis_turn_top: 6.3,
+    chest_turn_impact: 8,
+    pelvis_turn_impact: 8,
+    chest_bend_address: 3.0,
+    pelvis_bend_address: 1.6,
+    chest_side_bend_top: 1.7,
+  },
+  "down the line": {
+    chest_turn_top: 6.0,
+    pelvis_turn_top: 3.8,
+    chest_turn_impact: 2.2,
+    pelvis_turn_impact: 2.7,
+    chest_bend_address: 2.2,
+    pelvis_bend_address: 1.3,
+    chest_side_bend_top: 1.6,
+  },
+};
 
+const seedRange = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, k) => from + k);
+
+function meanErrors(camera: (typeof VIEWS)[number]["camera"], seeds: number[]) {
+  const means: Record<string, number> = {};
+  for (const seed of seeds) {
+    const { truth, detected } = film(camera, seed);
+    const actual = read(truth, true);
+    const rebuilt = read(liftFrames(detected, ASPECT)!, true);
+    for (const metric of [...TURNS, ...BENDS, "chest_side_bend_top"]) {
+      means[metric] = (means[metric] ?? 0) + Math.abs(rebuilt.value(metric)! - actual.value(metric)!) / seeds.length;
+    }
+  }
+  return means;
+}
+
+describe("the rebuild over thirty takes", () => {
+  for (const view of VIEWS) {
+    it(`keeps every turn and bend under its ceiling, ${view.name}`, () => {
+      const errors = meanErrors(view.camera, seedRange(1, 30));
+      for (const [metric, ceiling] of Object.entries(CEILINGS[view.name]!)) {
+        assert.ok(errors[metric]! < ceiling, `${metric}: ${errors[metric]!.toFixed(2)} is not under ${ceiling}`);
+      }
+    });
+  }
+
+  it("keeps face-on impact turns under 8 degrees on takes it was not tuned on", () => {
+    const errors = meanErrors(FACE_ON, seedRange(31, 60));
+    for (const metric of ["chest_turn_impact", "pelvis_turn_impact"]) {
+      assert.ok(errors[metric]! < 8, `${metric}: ${errors[metric]!.toFixed(2)}`);
+    }
+  });
+
+  it("rebuilds a 128-frame clip in under a second", () => {
+    const { detected } = film(FACE_ON, 1);
+    const long = [...detected, ...detected].slice(0, 128).map((frame, k) => ({ ...frame, t: k / 60 }));
+    const started = performance.now();
+    assert.ok(liftFrames(long, ASPECT));
+    assert.ok(performance.now() - started < 1000);
+  });
+});
+
+describe("choosing which way a bone points", () => {
+  const steady = (count: number, value: number) => Array.from({ length: count }, () => value);
+  const all = (count: number) => Array.from({ length: count }, () => true);
+
+  it("holds a bone well out of the picture on one side through a noisy frame", () => {
+    const detector = steady(10, 0.08);
+    detector[5] = -0.02;
+    assert.deepEqual(chooseSigns(steady(10, 0.08), detector, all(10), steady(10, 0.02), 0.001), steady(10, 1));
+  });
+
+  it("lets it cross over where it lies flat in the picture", () => {
+    const magnitude = [0.08, 0.05, 0.02, 0, 0.02, 0.05, 0.08];
+    const detector = [0.08, 0.05, 0.02, 0, -0.02, -0.05, -0.08];
+    assert.deepEqual(chooseSigns(magnitude, detector, all(7), steady(7, 0.02), 0.001), [1, 1, 1, 1, -1, -1, -1]);
+  });
+
+  it("does not carry an answer across a frame where the bone was hidden", () => {
+    const detector = [0.08, 0.08, 0.08, 0, -0.08, -0.08];
+    const seen = [true, true, true, false, true, true];
+    assert.deepEqual(chooseSigns(steady(6, 0.08), detector, seen, steady(6, 0.02), 0.001), [1, 1, 1, 1, -1, -1]);
+  });
+
+  it("returns nothing for an empty clip", () => {
+    assert.deepEqual(chooseSigns([], [], [], [], 0.001), []);
+  });
+});

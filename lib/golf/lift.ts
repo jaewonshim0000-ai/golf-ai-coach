@@ -25,7 +25,8 @@ import { LM, type Landmark, type PoseFrame } from "./pose";
  *   when the bone points well out of the picture and badly conditioned when it
  *   lies nearly flat in it, so it is blended with the re-scaled detector depth,
  *   each weighted by the error it is likely to carry on this clip - measured
- *   from the clip's own jitter. The detector always decides which way.
+ *   from the clip's own jitter. The detector decides which way, over the
+ *   whole clip at once (`chooseSigns`), so noise cannot flip one frame.
  *
  * ponytail: the lens is assumed to be a phone's main camera (vertical field
  * of view about 64 degrees upright, 42 on its side). A clip shot zoomed in is
@@ -77,6 +78,13 @@ const SCALE_BONES = [2, 3, 6, 7];
 
 /** Below this the image position of a joint is a guess about a hidden limb. */
 const SEEN = 0.5;
+
+/** The hip and shoulder half-lines, by index in BONES: they turn right through the picture plane. */
+const LINES = new Set([0, 1, 11, 12]);
+/** Samples in the run a line's length is read over (see trueLength). */
+const LINE_WINDOW = 9;
+/** Fastest a bone swings round, in radians a second: the arms through impact. */
+const MAX_SPIN = 15;
 
 /** Focal length in picture heights: a phone main camera, upright or on its side. */
 const focalFor = (aspect: number) => (aspect < 1 ? 0.8 : 1.3);
@@ -260,6 +268,13 @@ export function liftFrames(frames: PoseFrame[], aspect: number): PoseFrame[] | n
     picture at some point in a swing - the hips face on at address, the
     shoulders down the line at the top - when their picture length is their
     real length. The 80th percentile keeps image noise from inflating that.
+
+    The shoulder and hip lines turn right through the picture plane, so they
+    may lie flat for less than a fifth of the clip and the 80th percentile
+    misses it: face on it put the shoulders 6% short, which read impact about
+    five degrees closed. For them the length is the longest the line looks
+    over any nine sampled frames in a row, less the one standard deviation of
+    picture noise that picking the longest of many averages adds.
   */
   const backProject = backProjectWith(focal);
   const trueLength = symmetric(
@@ -273,7 +288,13 @@ export function liftFrames(frames: PoseFrame[], aspect: number): PoseFrame[] | n
       });
       const fitted =
         quantile(lengths, 0.5) ?? quantile(world.map((points) => norm(sub(points[to]!, points[from]!))), 0.5)!;
-      return Math.max(fitted, quantile(flatLengths, 0.8) ?? 0);
+      if (!LINES.has(b)) return Math.max(fitted, quantile(flatLengths, 0.8) ?? 0);
+      let longest = 0;
+      for (let k = 0; k + LINE_WINDOW <= flatLengths.length; k += 1) {
+        const run = flatLengths.slice(k, k + LINE_WINDOW);
+        longest = Math.max(longest, run.reduce((sum, value) => sum + value, 0) / LINE_WINDOW);
+      }
+      return Math.max(fitted, longest - Math.sqrt((2 * imageVariance) / LINE_WINDOW));
     }),
   );
 
@@ -284,47 +305,38 @@ export function liftFrames(frames: PoseFrame[], aspect: number): PoseFrame[] | n
     }),
   );
 
-  const signs: (number | undefined)[] = BONES.map(() => undefined);
+  type Reading = {
+    seen: boolean;
+    /** The bone's in-picture part, in metres. */
+    dx: number;
+    dy: number;
+    /** How far it points out of the picture, without a sign. */
+    magnitude: number;
+    /** The detector's signed depth for it, at the body's length. */
+    detector: number;
+    guess: V3;
+    guessDepth: number;
+    guessLength: number;
+  };
 
-  /** Place every joint of one frame, given each joint's depth from the last pass. */
-  function place(index: number, depths: number[], firstPass: boolean): V3[] {
+  /** Read every bone of one frame, back-projecting each joint at the given depth. */
+  function readBones(index: number, depths: number[]): Reading[] {
     const w = world[index]!;
     const i = image[index]!;
-    // Back-project through the lens at the depth each joint is thought to be.
     const across = (joint: number) => {
       const reach = (distance + (depths[joint] ?? 0)) / focal;
       return { x: i[joint]!.x * reach, y: i[joint]!.y * reach };
     };
-    const placed: V3[] = [];
-    const root = across(ROOT);
-    placed[ROOT] = { x: root.x, y: root.y, z: 0 };
-
-    BONES.forEach(([from, to], bone) => {
-      const parent = placed[from]!;
+    return BONES.map(([from, to], bone) => {
       const bodyLength = trueLength[bone]!;
       const guess = sub(w[to]!, w[from]!);
       const guessDepth = (nearDepth[index]![to]! - nearDepth[index]![from]!) * gain;
       const guessLength = Math.hypot(guess.x, guess.y, guessDepth) || 1;
-
-      if (!seen(i[to]) || !seen(i[from])) {
-        // Hidden in the picture: trust the detector's direction, at the right length.
-        const k = bodyLength / guessLength;
-        placed[to] = { x: parent.x + guess.x * k, y: parent.y + guess.y * k, z: parent.z + guessDepth * k };
-        return;
-      }
-
       const a = across(from);
       const b = across(to);
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const flat = Math.hypot(dx, dy);
-
-      // Which way it points in depth. When the detector barely has an
-      // opinion, keep last frame's answer rather than flicker between them.
-      let sign = Math.sign(guessDepth) || 1;
-      if (Math.abs(guessDepth) < 0.25 * guessLength && signs[bone] !== undefined) sign = signs[bone]!;
-      if (firstPass) signs[bone] = sign;
-
       /*
         Two answers for how far it points out of the picture, each weighted by
         how wrong it is likely to be. Geometry's error is the picture's error
@@ -335,9 +347,67 @@ export function liftFrames(frames: PoseFrame[], aspect: number): PoseFrame[] | n
       const fromDetector = Math.abs(guessDepth) * (bodyLength / guessLength);
       const geometryVariance = (2 * imageVariance * flat * flat) / Math.max(fromGeometry * fromGeometry, 1e-6);
       const weight = (1 / geometryVariance) / (1 / geometryVariance + 1 / (2 * detectorVariance));
-      const depth = sign * (weight * fromGeometry + (1 - weight) * fromDetector);
+      return {
+        seen: seen(i[to]) && seen(i[from]),
+        dx,
+        dy,
+        magnitude: weight * fromGeometry + (1 - weight) * fromDetector,
+        detector: guessDepth * (bodyLength / guessLength),
+        guess,
+        guessDepth,
+        guessLength,
+      };
+    });
+  }
 
-      placed[to] = { x: parent.x + dx, y: parent.y + dy, z: parent.z + depth };
+  /*
+    Which way each bone points in depth is decided once for the whole clip,
+    from the first pass. A bone swings round at most about fifteen radians a
+    second, which sets how far its depth can move between two samples.
+  */
+  const firstDepths = world.map((points) => points.map((point) => point.z * gain));
+  const firstReadings = frames.map((_, index) => readBones(index, firstDepths[index]!));
+  const signs = BONES.map((_, bone) => {
+    const track = firstReadings.map((readings) => readings[bone]!);
+    const step = frames.map((frame, index) =>
+      index === 0 ? 0 : trueLength[bone]! * MAX_SPIN * Math.max(1e-3, frame.t - frames[index - 1]!.t),
+    );
+    return chooseSigns(
+      track.map((reading) => reading.magnitude),
+      track.map((reading) => reading.detector),
+      track.map((reading) => reading.seen),
+      step,
+      2 * detectorVariance,
+    );
+  });
+
+  /** Place every joint of one frame, given each joint's depth from the last pass. */
+  function place(index: number, depths: number[]): V3[] {
+    const w = world[index]!;
+    const i = image[index]!;
+    const readings = readBones(index, depths);
+    const reach = (distance + (depths[ROOT] ?? 0)) / focal;
+    const placed: V3[] = [];
+    placed[ROOT] = { x: i[ROOT]!.x * reach, y: i[ROOT]!.y * reach, z: 0 };
+
+    BONES.forEach(([from, to], bone) => {
+      const parent = placed[from]!;
+      const reading = readings[bone]!;
+      if (!reading.seen) {
+        // Hidden in the picture: trust the detector's direction, at the right length.
+        const k = trueLength[bone]! / reading.guessLength;
+        placed[to] = {
+          x: parent.x + reading.guess.x * k,
+          y: parent.y + reading.guess.y * k,
+          z: parent.z + reading.guessDepth * k,
+        };
+        return;
+      }
+      placed[to] = {
+        x: parent.x + reading.dx,
+        y: parent.y + reading.dy,
+        z: parent.z + signs[bone]![index]! * reading.magnitude,
+      };
     });
 
     for (const [point, anchor] of CARRIED) {
@@ -350,8 +420,8 @@ export function liftFrames(frames: PoseFrame[], aspect: number): PoseFrame[] | n
 
   return frames.map((frame, index) => {
     // Two passes: the second back-projects each joint at the depth the first found.
-    const first = place(index, world[index]!.map((point) => point.z * gain), true);
-    const placed = place(index, first.map((point) => point.z), false);
+    const first = place(index, firstDepths[index]!);
+    const placed = place(index, first.map((point) => point.z));
     return {
       t: frame.t,
       landmarks: frame.landmarks.map((point, joint) => ({
@@ -361,4 +431,65 @@ export function liftFrames(frames: PoseFrame[], aspect: number): PoseFrame[] | n
       imageLandmarks: frame.imageLandmarks,
     };
   });
+}
+
+/**
+ * Which way a bone points in depth in every frame: +1 away from the lens, -1
+ * toward it. Chosen over the whole clip at once (Viterbi over the two
+ * answers) rather than frame by frame, because frame by frame a noisy
+ * detector flips a bone that is well out of the picture - face on, one frame
+ * in twenty-five around impact.
+ *
+ * Each frame pays for disagreeing with the detector's signed depth. Changing
+ * answer between frames pays for the jump in depth it implies, against how
+ * far the depth can plausibly move in that time: nearly free while the bone
+ * lies flat in the picture, which is the only place it really crosses over,
+ * and dear when it points well out of it. Frames where the bone is hidden
+ * cost nothing either way and do not link to their neighbours.
+ *
+ * `magnitude` is how far the bone points out of the picture (>= 0), `detector`
+ * the detector's signed depth, `step` how far the depth can move since the
+ * previous frame, `variance` the detector's depth variance. All in metres.
+ */
+export function chooseSigns(
+  magnitude: number[],
+  detector: number[],
+  seen: boolean[],
+  step: number[],
+  variance: number,
+): number[] {
+  const count = magnitude.length;
+  if (count === 0) return [];
+  const SIGN = [1, -1] as const;
+  const emission = (t: number, s: 0 | 1) =>
+    seen[t] ? (SIGN[s] * magnitude[t]! - detector[t]!) ** 2 / (2 * variance) : 0;
+
+  let cost: [number, number] = [emission(0, 0), emission(0, 1)];
+  const from: [0 | 1, 0 | 1][] = [[0, 0]];
+  for (let t = 1; t < count; t += 1) {
+    const linked = seen[t] && seen[t - 1];
+    // No plausible move is smaller than the detector's own noise.
+    const spread = Math.max(step[t]!, Math.sqrt(variance));
+    const next: [number, number] = [0, 0];
+    const back: [0 | 1, 0 | 1] = [0, 0];
+    for (const s of [0, 1] as const) {
+      let best = Infinity;
+      for (const p of [0, 1] as const) {
+        const jump = SIGN[s] * magnitude[t]! - SIGN[p] * magnitude[t - 1]!;
+        const total = cost[p] + (linked ? (jump * jump) / (2 * spread * spread) : 0);
+        if (total < best) [best, back[s]] = [total, p];
+      }
+      next[s] = best + emission(t, s);
+    }
+    cost = next;
+    from.push(back);
+  }
+
+  const signs: number[] = new Array(count);
+  let state: 0 | 1 = cost[0] <= cost[1] ? 0 : 1;
+  for (let t = count - 1; t >= 0; t -= 1) {
+    signs[t] = SIGN[state];
+    state = from[t]![state];
+  }
+  return signs;
 }

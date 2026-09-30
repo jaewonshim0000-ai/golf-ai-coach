@@ -17,7 +17,7 @@ function read(frames: PoseFrame[], translations: boolean) {
   assert.ok(analysis, "the swing should analyse");
   return {
     value: (metric: string) => analysis.readings.find((row) => row.metric === metric)?.value,
-    skipped: analysis.skipped,
+    skipped: analysis.skipped.map((item) => item.metric),
   };
 }
 

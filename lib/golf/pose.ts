@@ -361,11 +361,25 @@ export type PoseReading = {
   confidence: number;
 };
 
+/** Why a position was left unmeasured, so the page can say so. */
+export type SkipReason = "hidden" | "along_lens" | "camera_moved" | "uncertain" | "implausible" | "no_rebuild";
+
+export const SKIP_REASON_LABELS: Record<SkipReason, string> = {
+  hidden: "hidden in the picture",
+  along_lens: "runs along the lens in this view",
+  camera_moved: "the camera moved",
+  uncertain: "this view can't pin it down",
+  implausible: "the reading was outside what a body can do",
+  no_rebuild: "the body could not be rebuilt from the picture",
+};
+
+export type SkippedMetric = { metric: string; reason: SkipReason };
+
 export type PoseAnalysis = {
   phases: SwingPhases;
   readings: PoseReading[];
-  /** Metric ids that were skipped because the landmarks were not visible. */
-  skipped: string[];
+  /** The positions left unmeasured, and why. */
+  skipped: SkippedMetric[];
 };
 
 const PLAUSIBLE_POSE_RANGE: Partial<Record<string, [number, number]>> = {
@@ -398,7 +412,7 @@ function visibility(frame: PoseFrame, indices: number[]): number {
  * sway and lift; down the line, thrust and lift. The rest would be read off
  * the depth the camera cannot see, so they are left out rather than guessed.
  */
-const IN_PICTURE = 0.82;
+export const IN_PICTURE = 0.82;
 
 export type AnalyseOptions = {
   /**
@@ -407,7 +421,44 @@ export type AnalyseOptions = {
    * lens. Detector world landmarks are pinned between the hips and cannot.
    */
   translations?: boolean;
+  /** The camera moved during the swing, so movement through the picture is not the body's. */
+  cameraMoved?: boolean;
+  /**
+   * The confidence of a reading, given the mean visibility of its landmarks.
+   * Null leaves it out as more uncertain than its band is wide. Without it,
+   * the visibility is the confidence.
+   */
+  confidence?: (metric: string, visibility: number) => number | null;
 };
+
+/**
+ * The address pose averaged over the frames within 100 ms of it. The player
+ * is still at address, so the average keeps the pose and loses most of the
+ * detector's noise - which matters for everything built on it, like the
+ * player's axes. Picture points are averaged too when every frame has them.
+ */
+export function steadyAddress(frames: PoseFrame[], index: number): PoseFrame {
+  const centre = frames[index]!.t;
+  const window = frames.filter((frame, k) => k === index || Math.abs(frame.t - centre) <= 0.1);
+  const average = (pick: (frame: PoseFrame) => Landmark[], joint: number): Landmark => {
+    const points = window.map((frame) => pick(frame)[joint]!);
+    const mean = (of: (point: Landmark) => number) => points.reduce((sum, point) => sum + of(point), 0) / points.length;
+    return {
+      x: mean((point) => point.x),
+      y: mean((point) => point.y),
+      z: mean((point) => point.z),
+      visibility: mean((point) => point.visibility ?? 1),
+    };
+  };
+  const pictured = window.every((frame) => frame.imageLandmarks && frame.imageLandmarks.length > 0);
+  return {
+    t: centre,
+    landmarks: frames[index]!.landmarks.map((_, joint) => average((frame) => frame.landmarks, joint)),
+    ...(pictured
+      ? { imageLandmarks: frames[index]!.imageLandmarks!.map((_, joint) => average((frame) => frame.imageLandmarks!, joint)) }
+      : {}),
+  };
+}
 
 export function analysePose(
   frames: PoseFrame[],
@@ -432,21 +483,7 @@ export function analysePose(
     return frames.filter((frame, k) => k === index || Math.abs(frame.t - centre) <= half);
   };
   // Address is still, so it is averaged into one steady reference body.
-  const addressWindow = around(phases.address, 0.1);
-  const addressFrame: PoseFrame = {
-    t: frames[phases.address]!.t,
-    landmarks: frames[phases.address]!.landmarks.map((_, joint) => {
-      const points = addressWindow.map((frame) => frame.landmarks[joint]!);
-      const mean = (pick: (point: Landmark) => number) =>
-        points.reduce((sum, point) => sum + pick(point), 0) / points.length;
-      return {
-        x: mean((point) => point.x),
-        y: mean((point) => point.y),
-        z: mean((point) => point.z),
-        visibility: mean((point) => point.visibility ?? 1),
-      };
-    }),
-  };
+  const addressFrame = steadyAddress(frames, phases.address);
   const topFrames = around(phases.top, 0.05);
   const impactFrames = around(phases.impact, 0.05);
 
@@ -454,7 +491,7 @@ export function analysePose(
   if (!base) return null;
 
   const readings: PoseReading[] = [];
-  const skipped: string[] = [];
+  const skipped: SkippedMetric[] = [];
 
   const push = (
     metric: string,
@@ -468,22 +505,25 @@ export function analysePose(
       .map(compute)
       .filter((value): value is number => value !== null && Number.isFinite(value))
       .sort((a, b) => a - b);
-    const value =
-      seen >= MIN_VISIBILITY && values.length > 0
-        ? values.length % 2
-          ? values[(values.length - 1) / 2]!
-          : (values[values.length / 2 - 1]! + values[values.length / 2]!) / 2
-        : null;
-    const range = PLAUSIBLE_POSE_RANGE[metric];
-    if (
-      value === null ||
-      !Number.isFinite(value) ||
-      (range && (value < range[0] || value > range[1]))
-    ) {
-      skipped.push(metric);
+    if (seen < MIN_VISIBILITY || values.length === 0) {
+      skipped.push({ metric, reason: "hidden" });
       return;
     }
-    readings.push({ metric, value: Math.round(value * 10) / 10, confidence: seen });
+    const value =
+      values.length % 2
+        ? values[(values.length - 1) / 2]!
+        : (values[values.length / 2 - 1]! + values[values.length / 2]!) / 2;
+    const range = PLAUSIBLE_POSE_RANGE[metric];
+    if (!Number.isFinite(value) || (range && (value < range[0] || value > range[1]))) {
+      skipped.push({ metric, reason: "implausible" });
+      return;
+    }
+    const confidence = options.confidence ? options.confidence(metric, seen) : seen;
+    if (confidence === null) {
+      skipped.push({ metric, reason: "uncertain" });
+      return;
+    }
+    readings.push({ metric, value: Math.round(value * 10) / 10, confidence });
   };
 
   const at = (frame: PoseFrame, index: number): Vec | null => frame.landmarks[index] ?? null;
@@ -527,8 +567,16 @@ export function analysePose(
     sign: 1 | -1,
   ) => {
     const direction = base[axis];
-    if (!options.translations || Math.hypot(direction.x, direction.y) < IN_PICTURE) {
-      skipped.push(metric);
+    if (!options.translations) {
+      skipped.push({ metric, reason: "no_rebuild" });
+      return;
+    }
+    if (Math.hypot(direction.x, direction.y) < IN_PICTURE) {
+      skipped.push({ metric, reason: "along_lens" });
+      return;
+    }
+    if (options.cameraMoved) {
+      skipped.push({ metric, reason: "camera_moved" });
       return;
     }
     push(metric, window, indices, (frame) => {

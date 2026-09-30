@@ -3,11 +3,13 @@ import { describe, it } from "node:test";
 
 import {
   LM,
+  SKIP_REASON_LABELS,
   analysePose,
   findPhases,
   golfFrame,
   modelSpace,
   packFrames,
+  steadyAddress,
   unpackFrames,
   type Landmark,
   type PoseFrame,
@@ -273,7 +275,12 @@ describe("reading the positions", () => {
       "pelvis_thrust_impact",
       "head_sway_impact",
     ];
-    assert.ok(unsupported.every((metric) => analysis?.skipped.includes(metric)));
+    for (const metric of unsupported) {
+      assert.deepEqual(
+        analysis?.skipped.find((item) => item.metric === metric),
+        { metric, reason: "no_rebuild" },
+      );
+    }
     assert.ok(unsupported.every((metric) => !analysis?.readings.some((row) => row.metric === metric)));
   });
 
@@ -299,7 +306,7 @@ describe("reading the positions", () => {
       index === LM.nose ? { ...point, visibility: 0.1 } : point,
     );
     const analysis = analysePose(frames, "right");
-    assert.ok(analysis!.skipped.includes("head_sway_impact"));
+    assert.ok(analysis!.skipped.some((item) => item.metric === "head_sway_impact"));
     assert.equal(
       analysis!.readings.some((row) => row.metric === "head_sway_impact"),
       false,
@@ -341,5 +348,62 @@ describe("the stored model", () => {
     assert.ok(space);
     assert.equal(space!.ballSide, -1);
     assert.ok(space!.toModel(lefty[LM.rightAnkle]!).x > 0, "lead foot toward the target");
+  });
+});
+
+describe("why a position was left out", () => {
+  it("says a hidden landmark was hidden", () => {
+    const frames = swing();
+    frames[4]!.landmarks = frames[4]!.landmarks.map((point, index) =>
+      index === LM.leftShoulder || index === LM.rightShoulder ? { ...point, visibility: 0.1 } : point,
+    );
+    const analysis = analysePose(frames, "right");
+    assert.deepEqual(
+      analysis!.skipped.find((item) => item.metric === "chest_turn_impact"),
+      { metric: "chest_turn_impact", reason: "hidden" },
+    );
+  });
+
+  it("leaves out a reading the caller cannot trust, and keeps the confidence it gives the rest", () => {
+    const analysis = analysePose(swing(), "right", undefined, {
+      confidence: (metric) => (metric === "chest_turn_top" ? null : 0.5),
+    });
+    assert.deepEqual(
+      analysis!.skipped.find((item) => item.metric === "chest_turn_top"),
+      { metric: "chest_turn_top", reason: "uncertain" },
+    );
+    assert.ok(analysis!.readings.length > 0);
+    assert.ok(analysis!.readings.every((row) => row.confidence === 0.5));
+  });
+
+  it("leaves movements out when the camera moved, and says which ran along the lens", () => {
+    // These frames are in golf axes: the target line lies in the "picture", the ball-ward line along the lens.
+    const analysis = analysePose(swing(), "right", undefined, { translations: true, cameraMoved: true });
+    const reason = (metric: string) => analysis!.skipped.find((item) => item.metric === metric)?.reason;
+    assert.equal(reason("pelvis_sway_top"), "camera_moved");
+    assert.equal(reason("pelvis_sway_impact"), "camera_moved");
+    assert.equal(reason("pelvis_thrust_impact"), "along_lens");
+  });
+
+  it("has words for every reason", () => {
+    for (const label of Object.values(SKIP_REASON_LABELS)) assert.ok(label.length > 5);
+  });
+});
+
+describe("the steady address pose", () => {
+  it("averages the frames within a tenth of a second, picture points included", () => {
+    const at = (t: number, x: number): PoseFrame => ({
+      t,
+      landmarks: Array.from({ length: 33 }, () => ({ x, y: 0, z: 0, visibility: 1 })),
+      imageLandmarks: Array.from({ length: 33 }, () => ({ x, y: 0, z: 0, visibility: 1 })),
+    });
+    const steady = steadyAddress([at(0, 0), at(0.05, 1), at(0.1, 2), at(0.5, 100)], 0);
+    assert.equal(steady.landmarks[0]!.x, 1);
+    assert.equal(steady.imageLandmarks![0]!.x, 1);
+  });
+
+  it("leaves the picture points out when a frame has none", () => {
+    const steady = steadyAddress(swing(), 0);
+    assert.equal(steady.imageLandmarks, undefined);
   });
 });

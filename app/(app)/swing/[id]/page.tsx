@@ -25,6 +25,7 @@ import { diagnoseSwing, formatMetricValue } from "@/lib/golf/swing-metrics";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
 import { formatDate } from "@/lib/utils";
+import { confidenceLevel } from "@/lib/golf/quality";
 
 export const metadata: Metadata = { title: "Swing" };
 export const dynamic = "force-dynamic";
@@ -86,6 +87,9 @@ export default async function SwingPage({ params }: { params: Promise<{ id: stri
                     {formatMetricValue(worst.value, worst.metric.unit)} &middot; band{" "}
                     {formatMetricValue(worst.metric.min, worst.metric.unit)} to{" "}
                     {formatMetricValue(worst.metric.max, worst.metric.unit)}
+                    {worst.source === "pose" && model?.quality ? (
+                      <> &middot; {confidenceLevel(worst.confidence)} confidence</>
+                    ) : null}
                   </p>
                   <p className="mt-3 text-[13px] leading-[1.55] text-ink-fg/80">{worst.note}</p>
                   {drill ? (
@@ -188,7 +192,12 @@ export default async function SwingPage({ params }: { params: Promise<{ id: stri
 
       {model ? <SwingModel model={model} sessionId={session.id} /> : null}
 
-      <SwingDiagnostic session={session} measurements={measurements} />
+      <SwingDiagnostic
+        session={session}
+        measurements={measurements}
+        quality={model?.quality ?? null}
+        skipped={model?.skipped ?? []}
+      />
       <MeasurementForm sessionId={session.id} />
 
       <div className="flex justify-end pt-2">

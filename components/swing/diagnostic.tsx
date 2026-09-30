@@ -11,6 +11,8 @@ import {
   type SwingPhase,
 } from "@/lib/golf/swing-metrics";
 import { cn, formatDate } from "@/lib/utils";
+import { SKIP_REASON_LABELS, type SkippedMetric } from "@/lib/golf/pose";
+import { confidenceLevel, type Quality } from "@/lib/golf/quality";
 import { Badge, Card, CardContent, CardHeader, CardTitle, Eyebrow } from "@/components/ui/primitives";
 
 /**
@@ -22,9 +24,15 @@ import { Badge, Card, CardContent, CardHeader, CardTitle, Eyebrow } from "@/comp
 export function SwingDiagnostic({
   session,
   measurements,
+  quality = null,
+  skipped = [],
 }: {
   session: SwingSession | null;
   measurements: SwingMeasurement[];
+  /** The recording check on the stored model. Levels are drawn only when there is one. */
+  quality?: Quality | null;
+  /** Why each unmeasured position was left out, from the stored model. */
+  skipped?: SkippedMetric[];
 }) {
   const diagnostic = diagnoseSwing(measurements);
   const phases: SwingPhase[] = ["address", "top", "impact"];
@@ -40,8 +48,8 @@ export function SwingDiagnostic({
                 {diagnostic.posed} of these {diagnostic.measured} were read off your body in the
                 video.
               </span>{" "}
-              A pose detector found your skeleton and measured it here on your device. One camera
-              has to infer depth, so the turns are the softest numbers; type over anything that
+              A pose detector found your skeleton here on your device and rebuilt it in 3D. Each
+              reading says how far this camera view lets it be trusted; type over anything that
               looks wrong. The bands are general references, not rules.
             </>
           ) : diagnostic.estimated > 0 ? (
@@ -134,7 +142,7 @@ export function SwingDiagnostic({
                 </CardHeader>
                 <CardContent className="space-y-3.5">
                   {rows.map((reading) => (
-                    <MetricRow key={reading.metric.id} reading={reading} />
+                    <MetricRow key={reading.metric.id} reading={reading} showLevel={quality !== null} />
                   ))}
                 </CardContent>
               </Card>
@@ -149,13 +157,19 @@ export function SwingDiagnostic({
             <CardTitle>Not measured</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-wrap gap-1.5">
-              {diagnostic.missing.map((metric) => (
-                <Badge key={metric.id} tone="neutral">
-                  {metric.label} · {PHASE_LABELS[metric.phase].toLowerCase()}
-                </Badge>
-              ))}
-            </div>
+            <ul className="space-y-1.5">
+              {diagnostic.missing.map((metric) => {
+                const reason = skipped.find((item) => item.metric === metric.id)?.reason;
+                return (
+                  <li key={metric.id} className="flex flex-wrap items-baseline gap-x-2 text-[12px]">
+                    <span className="text-fg">
+                      {metric.label} · {PHASE_LABELS[metric.phase].toLowerCase()}
+                    </span>
+                    {reason ? <span className="text-fg-subtle">{SKIP_REASON_LABELS[reason]}</span> : null}
+                  </li>
+                );
+              })}
+            </ul>
           </CardContent>
         </Card>
       ) : null}
@@ -163,7 +177,7 @@ export function SwingDiagnostic({
   );
 }
 
-function MetricRow({ reading }: { reading: MetricReading }) {
+function MetricRow({ reading, showLevel }: { reading: MetricReading; showLevel: boolean }) {
   const { metric, status } = reading;
   const inRange = status === "in_range";
 
@@ -177,6 +191,7 @@ function MetricRow({ reading }: { reading: MetricReading }) {
           ) : reading.source === "pose" ? (
             <span className="dsp ml-1.5 text-[9px] tracking-[0.14em] text-fg-subtle">pose</span>
           ) : null}
+          {showLevel && reading.source === "pose" ? <Level confidence={reading.confidence} /> : null}
         </span>
         <span
           className={cn(
@@ -217,5 +232,18 @@ function MetricRow({ reading }: { reading: MetricReading }) {
         <span className="tabular">{formatMetricValue(metric.max, metric.unit)}</span>
       </div>
     </div>
+  );
+}
+
+const LEVEL_MARK = { High: "●", Moderate: "◐", Low: "○" } as const;
+
+/** How far to trust a pose reading, in a word as well as a mark. */
+function Level({ confidence }: { confidence: number }) {
+  const level = confidenceLevel(confidence);
+  return (
+    <span className="ml-1.5 text-[10.5px] text-fg-muted">
+      <span aria-hidden>{LEVEL_MARK[level]}</span> {level}
+      <span className="sr-only"> confidence</span>
+    </span>
   );
 }

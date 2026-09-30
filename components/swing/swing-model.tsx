@@ -15,6 +15,7 @@ import {
   type SwingPhases,
 } from "@/lib/golf/pose";
 import { cn } from "@/lib/utils";
+import { qualitySummary } from "@/lib/golf/quality";
 import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui/primitives";
 
 /*
@@ -482,6 +483,9 @@ export function SwingModel({ model, sessionId }: { model: PoseModel; sessionId: 
             ) : null}
           </div>
         </div>
+        {model.quality ? (
+          <p className="text-[11px] leading-[1.5] text-fg-muted">{qualitySummary(model.quality)}</p>
+        ) : null}
         <p className="text-[11px] leading-[1.5] text-fg-subtle">
           Built from one camera, so depth is inferred: turns are the softest numbers. The club is
           not tracked.

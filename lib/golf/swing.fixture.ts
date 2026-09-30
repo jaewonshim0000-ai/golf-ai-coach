@@ -153,11 +153,13 @@ export const MAIN_LENS = 0.8; // focal length in picture heights
  */
 export const DETECTOR = { image: 0.003, world: 0.01, depth: 0.03, squash: 0.6, oversize: 1.05 };
 
-export function film(camera: Camera, seed: number, focal = MAIN_LENS, errors = DETECTOR) {
+/** `every` keeps one frame in that many: 2 films the 60 fps swing at 30 fps. */
+export function film(camera: Camera, seed: number, focal = MAIN_LENS, errors = DETECTOR, every = 1) {
   const gauss = random(seed);
   const truth: PoseFrame[] = [];
   const detected: PoseFrame[] = [];
   swing().forEach((joints, index) => {
+    if (index % every !== 0) return;
     const t = index / 60;
     const cam = joints.map(camera);
     truth.push({ t, landmarks: cam.map((p) => ({ ...p, visibility: 1 })) });

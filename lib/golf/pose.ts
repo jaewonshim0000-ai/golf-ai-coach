@@ -1,4 +1,5 @@
 import type { SwingPhase } from "./swing-metrics";
+import type { Quality } from "./quality";
 
 /**
  * Turning a pose skeleton into the twelve swing positions.
@@ -734,6 +735,10 @@ export type PoseModel = {
    * the body and are in camera axes, so movement can be measured on them.
    */
   lifted?: boolean;
+  /** The recording check, made when the model was first measured. */
+  quality?: Quality;
+  /** The positions left unmeasured on the last measurement, and why. */
+  skipped?: SkippedMetric[];
 };
 
 const mm = (value: number) => Math.round(value * 1000) / 1000;

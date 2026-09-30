@@ -14,6 +14,7 @@ import {
 import { FRAME_COUNT } from "@/lib/ai/vision";
 import { LM, packFrames, type Landmark, type PoseFrame } from "@/lib/golf/pose";
 import { readSwing } from "@/lib/pose-runner";
+import type { QualityIssue } from "@/lib/golf/quality";
 import { clampClip, clipWindow, getClip } from "@/lib/video-store";
 import { cn } from "@/lib/utils";
 import { browserClient } from "@/lib/db/supabase";
@@ -162,6 +163,7 @@ export function SwingVideo({
   const [analysing, setAnalysing] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [trackingPreview, setTrackingPreview] = useState<TrackingPreview | null>(null);
+  const [issues, setIssues] = useState<QualityIssue[]>([]);
   /*
     Reading frames off the canvas needs a cross-origin-enabled element, but a
     host that does not send the matching header will refuse to play at all
@@ -216,6 +218,7 @@ export function SwingVideo({
     setAnalysing(true);
     setAnalysis(null);
     setTrackingPreview(null);
+    setIssues([]);
     setProgress("Loading the pose detector");
     const wasTime = element.currentTime;
 
@@ -251,6 +254,7 @@ export function SwingVideo({
         // anything else - saved, or a real failure - is the answer.
         if (!saved.noSwing) {
           setAnalysis(saved);
+          setIssues(saved.issues ?? []);
           if (saved.ok) router.refresh();
           return;
         }
@@ -401,6 +405,16 @@ export function SwingVideo({
                 </>
               ) : null}
             </p>
+          ) : null}
+          {issues.length > 0 ? (
+            <ul className="mt-2 space-y-1" aria-label="Recording check">
+              {issues.map((issue) => (
+                <li key={issue.code} className="flex gap-2 text-[11.5px] leading-[1.5] text-fg-muted">
+                  <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-gold" aria-hidden />
+                  <span>{issue.message}</span>
+                </li>
+              ))}
+            </ul>
           ) : null}
           {trackingPreview ? <TrackingOverlay preview={trackingPreview} /> : null}
         </div>

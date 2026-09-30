@@ -24,7 +24,6 @@ import {
 import { METRICS_BY_ID } from "@/lib/golf/swing-metrics";
 import {
   POSE_CONFIDENCE_CAP,
-  analysePose,
   packFrames,
   unpackFrames,
   type PackedLandmark,
@@ -32,6 +31,7 @@ import {
   type SwingPhases,
 } from "@/lib/golf/pose";
 import { liftFrames } from "@/lib/golf/lift";
+import { measureWithQuality, type Quality, type QualityIssue } from "@/lib/golf/quality";
 import { holeShots, type HoleRow } from "@/lib/golf/hole-entry";
 import { DRILLS_BY_ID } from "@/lib/seed/drills";
 import { loadPlayerState } from "@/lib/player-state";
@@ -881,6 +881,8 @@ export type PoseState = ActionState & {
   skipped?: number;
   /** No swing was found in the skeleton, so there is nothing to keep. */
   noSwing?: boolean;
+  /** What to change about the recording, from the check made when it was measured. */
+  issues?: QualityIssue[];
 };
 
 export async function savePoseModelAction(input: {
@@ -910,6 +912,8 @@ export async function savePoseModelAction(input: {
     t: parsed.data.t,
     lifted: lifted !== null,
     phases: parsed.data.phases,
+    fps: parsed.data.fps ?? null,
+    aspect: parsed.data.aspect,
   });
 }
 
@@ -930,10 +934,12 @@ export async function retimeSwingAction(input: {
   if (parsed.data.phases.impact >= model.frames.length) {
     return { ok: false, message: "Impact is past the end of the clip." };
   }
+  // The recording was checked when the model was first stored; the stored model has no picture points to check again.
   return measureAndStore(user.id, parsed.data.swing_session_id, model.handedness, unpackFrames(model), {
     t: model.t,
     lifted: model.lifted === true,
     phases: parsed.data.phases,
+    quality: model.quality,
   });
 }
 
@@ -942,12 +948,28 @@ async function measureAndStore(
   sessionId: string,
   handedness: "right" | "left",
   frames: PoseFrame[],
-  options: { t: number[]; lifted: boolean; phases?: SwingPhases },
+  options: {
+    t: number[];
+    lifted: boolean;
+    phases?: SwingPhases;
+    fps?: number | null;
+    aspect?: number;
+    quality?: Quality;
+  },
 ): Promise<PoseState> {
-  const analysis = analysePose(frames, handedness, options.phases, { translations: options.lifted });
-  if (!analysis || analysis.readings.length === 0) {
+  const measured = measureWithQuality({
+    frames,
+    handedness,
+    lifted: options.lifted,
+    phases: options.phases,
+    fps: options.fps,
+    aspect: options.aspect,
+    quality: options.quality,
+  });
+  if (!measured || measured.analysis.readings.length === 0) {
     return { ok: false, noSwing: true, message: "No swing could be found in that body." };
   }
+  const { analysis, quality } = measured;
 
   const existing = await repo.getSwingMeasurements(userId);
   const manual = new Set(
@@ -986,6 +1008,8 @@ async function measureAndStore(
       t: options.t,
       frames: packFrames(frames).frames,
       ...(options.lifted ? { lifted: true } : {}),
+      quality,
+      skipped: analysis.skipped,
     });
     await repo.deleteSwingMeasurementsBySource(userId, sessionId, "pose");
     for (const row of rows) await repo.saveSwingMeasurement(row);
@@ -1002,10 +1026,11 @@ async function measureAndStore(
     ok: true,
     measurements: rows.length,
     skipped: heldBack,
+    issues: quality.issues,
     message:
       rows.length === 0
         ? "Built the 3D model."
-        : `Built the 3D model and measured ${rows.length} reliable position${rows.length === 1 ? "" : "s"}.${unavailable ? ` ${unavailable} ${unavailable === 1 ? "was" : "were"} left unmeasured because this camera view could not support ${unavailable === 1 ? "it" : "them"}.` : ""}`,
+        : `Built the 3D model and measured ${rows.length} position${rows.length === 1 ? "" : "s"}.${unavailable ? ` ${unavailable} ${unavailable === 1 ? "was" : "were"} left unmeasured; "Not measured" below says why.` : ""}`,
   };
 }
 

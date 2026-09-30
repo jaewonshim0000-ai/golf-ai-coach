@@ -113,9 +113,11 @@ export function assessQuality(
     const inside = (point: Landmark) =>
       (point.visibility ?? 1) >= SEEN &&
       point.x >= EDGE && point.x <= 1 - EDGE && point.y >= EDGE && point.y <= 1 - EDGE;
+    // Over the swing only: walking into the shot or a finish out of frame measures nothing.
+    const swing = frames.slice(phases.address, phases.impact + 1);
     bodyInFrame =
-      frames.filter((frame) => WHOLE_BODY.every((joint) => inside(frame.imageLandmarks![joint]!))).length /
-      frames.length;
+      swing.filter((frame) => WHOLE_BODY.every((joint) => inside(frame.imageLandmarks![joint]!))).length /
+      swing.length;
 
     const [nose, ankleL, ankleR] = [still[LM.nose]!, still[LM.leftAnkle]!, still[LM.rightAnkle]!];
     if ([nose, ankleL, ankleR].every((point) => (point.visibility ?? 1) >= SEEN)) {

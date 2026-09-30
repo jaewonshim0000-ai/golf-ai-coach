@@ -98,6 +98,20 @@ describe("checking a recording", () => {
     assert.ok(codes(quality).includes("body_cut_off"));
   });
 
+  it("judges framing over the swing, not the walk into the shot", () => {
+    const { detected } = film(FACE_ON, 3);
+    // A second of walking in beforehand, feet hidden.
+    const walkIn = detected.slice(0, 20).map((frame, k) => ({
+      ...frame,
+      t: -0.5 + k * 0.02,
+      imageLandmarks: frame.imageLandmarks!.map((point, joint) => (joint >= 27 ? { ...point, visibility: 0.1 } : point)),
+    }));
+    const phases: SwingPhases = { address: 20, top: 20 + PHASES.top, impact: 20 + PHASES.impact };
+    const quality = assessQuality(lift([...walkIn, ...detected]), phases, "right", 60, ASPECT, true);
+    assert.equal(quality.bodyInFrame, 1);
+    assert.deepEqual(codes(quality), []);
+  });
+
   it("flags a camera that moved, from the feet that should stay planted", () => {
     const quality = assessQuality(lift(panned(film(FACE_ON, 3).detected)), PHASES, "right", 60, ASPECT, true);
     assert.ok(quality.cameraDrift! > 0.05);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { estimateFps, nextVideoTimestamp } from "./pose-runner";
+import { estimateFps, nextVideoTimestamp, probeFrameRate } from "./pose-runner";
 
 describe("pose detector timestamps", () => {
   it("keep increasing when a later measurement tries to restart its clock", () => {
@@ -31,5 +31,27 @@ describe("the clip's frame rate", () => {
   it("will not guess from too few frames", () => {
     assert.equal(estimateFps([]), null);
     assert.equal(estimateFps([1, 1 + 1 / 30, 1 + 2 / 30]), null);
+  });
+});
+
+describe("timing the clip's frames", () => {
+  /** A clip at `fps` whose frame callbacks report the time of the frame each seek landed on. */
+  const clip = (fps: number) => async (time: number) => ({ time: Math.floor(time * fps) / fps, exact: true });
+
+  it("reads the frame rate from its own run of seeks, however sparse the detection was", async () => {
+    assert.equal(await probeFrameRate(clip(25), 2), 25);
+    assert.equal(await probeFrameRate(clip(30), 2), 30);
+    assert.equal(await probeFrameRate(clip(60), 2), 60);
+    assert.equal(await probeFrameRate(clip(240), 2), 120);
+  });
+
+  it("gives up quickly without the frames' own times", async () => {
+    let seeks = 0;
+    const blind = async (time: number) => {
+      seeks += 1;
+      return { time, exact: false };
+    };
+    assert.equal(await probeFrameRate(blind, 2), null);
+    assert.ok(seeks <= 4, `${seeks} seeks`);
   });
 });

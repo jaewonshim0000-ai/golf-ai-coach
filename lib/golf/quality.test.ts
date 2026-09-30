@@ -77,6 +77,17 @@ describe("checking a recording", () => {
     assert.deepEqual(codes(assessQuality(frames, PHASES, "right", null, ASPECT, true)), ["fps_unknown"]);
   });
 
+  it("treats a clip saved to play in slow motion as slow motion, whatever the file's frame rate", () => {
+    // Filmed at 240 fps and saved to play at 30: every moment lasts eight times as long.
+    const slowed = lift(film(FACE_ON, 3).detected).map((frame) => ({ ...frame, t: frame.t * 8 }));
+    const quality = assessQuality(slowed, PHASES, "right", 30, ASPECT, true);
+    assert.equal(quality.slowMotion, true);
+    assert.deepEqual(codes(quality), []);
+    assert.equal(expectedError("pelvis_turn_impact", quality), 12.5);
+    assert.equal(qualitySummary(quality), "Face on · slow motion");
+    assert.equal(assessQuality(lift(film(FACE_ON, 3).detected), PHASES, "right", 30, ASPECT, true).slowMotion, false);
+  });
+
   it("flags a player too small in the picture", () => {
     const quality = assessQuality(lift(film(far, 3).detected), PHASES, "right", 60, ASPECT, true);
     assert.ok(quality.bodyHeight! < 0.4);

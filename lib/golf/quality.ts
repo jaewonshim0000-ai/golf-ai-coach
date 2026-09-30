@@ -37,6 +37,11 @@ export type Quality = {
   view: View;
   /** Frames a second, or null when the browser could not tell. */
   fps: number | null;
+  /**
+   * Filmed in slow motion and saved to play slowed: the file's frame rate
+   * understates how many frames the downswing has. Missing on older models.
+   */
+  slowMotion?: boolean;
   /** Share of frames with the whole body visible and inside the picture; null without picture points. */
   bodyInFrame: number | null;
   /** Nose to ankles at address, in picture heights; null when that was not seen. */
@@ -48,6 +53,8 @@ export type Quality = {
 
 /** Below this the downswing is only a handful of frames. */
 const SLOW_FPS = 50;
+/** Seconds. No real downswing takes this long; one that does is slow-motion playback. */
+const SLOWED_DOWNSWING = 0.6;
 const MIN_IN_FRAME = 0.9;
 /** A player shorter than this share of the picture carries proportionally more picture noise. */
 const SMALL = 0.4;
@@ -132,13 +139,16 @@ export function assessQuality(
     }
   }
 
+  // A slow-motion clip has plenty of frames through the downswing, whatever rate the file plays at.
+  const slowMotion = frames[phases.impact]!.t - frames[phases.top]!.t > SLOWED_DOWNSWING;
+
   const issues: QualityIssue[] = [];
-  if (fps === null) {
+  if (!slowMotion && fps === null) {
     issues.push({
       code: "fps_unknown",
       message: "This browser could not report the frame rate, so impact is treated as less certain.",
     });
-  } else if (fps < SLOW_FPS) {
+  } else if (!slowMotion && fps !== null && fps < SLOW_FPS) {
     issues.push({
       code: "low_fps",
       message: `Filmed at about ${fps} fps, so impact is less certain. Film in slow motion (120 or 240 fps).`,
@@ -162,7 +172,7 @@ export function assessQuality(
   if (view === "angled") {
     issues.push({ code: "angled_view", message: "The camera is at an angle. Square it to face on or down the line." });
   }
-  return { view, fps, bodyInFrame, bodyHeight, cameraDrift, issues };
+  return { view, fps, slowMotion, bodyInFrame, bodyHeight, cameraDrift, issues };
 }
 
 type Band = "fast" | "slow";
@@ -212,7 +222,7 @@ export const EXPECTED_ERROR: Record<"face_on" | "down_the_line", Record<Band, Pa
  * since the detector's picture noise stays the same size as the body shrinks.
  */
 export function expectedError(metric: string, quality: Quality): number | null {
-  const band: Band = quality.fps !== null && quality.fps >= SLOW_FPS ? "fast" : "slow";
+  const band: Band = quality.slowMotion || (quality.fps !== null && quality.fps >= SLOW_FPS) ? "fast" : "slow";
   const views =
     quality.view === "face_on" || quality.view === "down_the_line"
       ? [quality.view]
@@ -265,7 +275,7 @@ const ISSUE_LABELS: Partial<Record<QualityCode, string>> = {
 export function qualitySummary(quality: Quality): string {
   return [
     VIEW_LABELS[quality.view],
-    quality.fps === null ? "frame rate unknown" : `about ${quality.fps} fps`,
+    quality.slowMotion ? "slow motion" : quality.fps === null ? "frame rate unknown" : `about ${quality.fps} fps`,
     ...quality.issues.flatMap((issue) => ISSUE_LABELS[issue.code] ?? []),
   ].join(" · ");
 }

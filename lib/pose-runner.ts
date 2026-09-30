@@ -128,13 +128,12 @@ function seek(video: FrameCallbackVideo, time: number): Promise<{ time: number; 
 }
 
 /**
- * The clip's frame rate, from the times of the distinct frames the dense pass
- * landed on: neighbouring distinct frames are one frame apart, so the typical
- * gap is one frame. Only times the browser reported for the frame it showed
- * may be passed in; a requested time says nothing about the frame rate, and
- * with fewer than four there is no answer. A clip faster than the sampling
- * reads as the sampling rate, which is still fast enough for every use of
- * the number.
+ * The clip's frame rate, from the times of the distinct frames a run of seeks
+ * landed on: with seeks closer together than the frames, neighbouring
+ * distinct frames are one frame apart, so the typical gap is one frame. Only
+ * times the browser reported for the frame it showed may be passed in; a
+ * requested time says nothing about the frame rate, and with fewer than four
+ * there is no answer. A clip faster than the seeks reads as their rate.
  */
 export function estimateFps(times: number[]): number | null {
   const distinct = [...new Set(times.map((time) => Math.round(time * 100_000)))].sort((a, b) => a - b);
@@ -145,6 +144,30 @@ export function estimateFps(times: number[]): number | null {
     .sort((a, b) => a - b);
   const typical = gaps[Math.floor(gaps.length / 2)]!;
   return typical > 0 ? Math.round(1 / typical) : null;
+}
+
+/** Seeks in the timing run, 1/120 s apart: about 0.2 s, four frames even at 24 fps. */
+const PROBE_SEEKS = 24;
+const PROBE_STEP = 1 / 120;
+
+/**
+ * Time the clip's frames with a run of seeks that detect nothing. It is kept
+ * apart from the detection passes because their spacing depends on how long
+ * the downswing is and how many samples are left, and a thin pass read a 60
+ * fps clip as 30. Stops early when the browser cannot say which frame it
+ * showed.
+ */
+export async function probeFrameRate(
+  seekTo: (time: number) => Promise<{ time: number; exact: boolean }>,
+  from: number,
+): Promise<number | null> {
+  const times: number[] = [];
+  for (let k = 0; k < PROBE_SEEKS; k += 1) {
+    const shown = await seekTo(from + k * PROBE_STEP);
+    if (shown.exact) times.push(shown.time);
+    if (k === 3 && times.length === 0) return null;
+  }
+  return estimateFps(times);
 }
 
 export type PoseProgress = (done: number, total: number) => void;
@@ -171,11 +194,11 @@ export async function readSwing(
 
   const frames: PoseFrame[] = [];
   const seenFrames = new Set<number>();
-  /** Detect the body at one moment, unless that video frame was already read; returns the frame shown. */
+  /** Detect the body at one moment, unless that video frame was already read. */
   const readAt = async (time: number) => {
     const shown = await seek(video, time);
     const key = Math.round(shown.time * 1000);
-    if (seenFrames.has(key)) return shown;
+    if (seenFrames.has(key)) return;
     seenFrames.add(key);
     // The graph is cached across measurements, so this must remain strictly
     // increasing across separate runs as well as within this loop.
@@ -189,10 +212,8 @@ export async function readSwing(
         imageLandmarks: imageLandmarks?.map((point) => ({ ...point })),
       });
     }
-    return shown;
   };
-  /** Times of the frames the dense pass landed on, as the browser reported them. */
-  const denseTimes: number[] = [];
+  let fps: number | null = null;
   try {
     // First pass: the whole clip, evenly, to find the swing in it.
     const coarse = Math.min(COARSE_SAMPLES_MAX, Math.max(POSE_SAMPLES, Math.ceil(span * 20)));
@@ -220,17 +241,18 @@ export async function readSwing(
       for (let index = 0; index < steps; index += 1) {
         const time = from + ((until - from) * index) / Math.max(1, steps - 1);
         // Skip times the first pass already covered.
-        if (!frames.some((frame) => Math.abs(frame.t - time) < 0.5 / DENSE_RATE)) {
-          const shown = await readAt(time);
-          if (shown.exact) denseTimes.push(shown.time);
-        }
+        if (!frames.some((frame) => Math.abs(frame.t - time) < 0.5 / DENSE_RATE)) await readAt(time);
         onProgress?.(coarse + index + 1, coarse + steps);
       }
     }
+
+    // Timed last, in the middle of the clip, apart from the detection budget.
+    const middle = start + Math.max(0, span / 2 - (PROBE_SEEKS * PROBE_STEP) / 2);
+    fps = await probeFrameRate((time) => seek(video, time), middle);
   } finally {
     video.currentTime = wasTime;
     if (!wasPaused) void video.play().catch(() => undefined);
   }
 
-  return { frames: smoothFrames(frames.sort((a, b) => a.t - b.t)), fps: estimateFps(denseTimes) };
+  return { frames: smoothFrames(frames.sort((a, b) => a.t - b.t)), fps };
 }

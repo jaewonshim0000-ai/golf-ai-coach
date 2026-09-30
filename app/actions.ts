@@ -890,6 +890,8 @@ export async function savePoseModelAction(input: {
   imageFrames?: PackedLandmark[][];
   /** The video's width over its height; needed to rebuild from the picture. */
   aspect?: number;
+  /** The clip's frame rate, measured in the browser; null when it could not tell. */
+  fps?: number | null;
   phases?: SwingPhases;
 }): Promise<PoseState> {
   const user = await requireUser();

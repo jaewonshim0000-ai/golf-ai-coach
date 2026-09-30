@@ -45,6 +45,14 @@ describe("3D swing model validation", () => {
     );
   });
 
+  it("accepts a frame rate, or none, and rejects an impossible one", () => {
+    const three = model([frame(), frame(), frame()]);
+    assert.equal(poseModelSchema.safeParse({ ...three, fps: 60 }).success, true);
+    assert.equal(poseModelSchema.safeParse({ ...three, fps: null }).success, true);
+    assert.equal(poseModelSchema.safeParse({ ...three, fps: 0 }).success, false);
+    assert.equal(poseModelSchema.safeParse({ ...three, fps: 5000 }).success, false);
+  });
+
   it("rejects missing landmarks, impossible coordinates and mismatched times", () => {
     assert.equal(poseModelSchema.safeParse(model([frame(), frame(), frame().slice(1)])).success, false);
     const far = frame();

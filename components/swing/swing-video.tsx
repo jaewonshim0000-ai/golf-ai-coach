@@ -225,11 +225,12 @@ export function SwingVideo({
       }
       const span: [number, number] = end > start ? [start, end] : [0, element.duration];
 
-      let posed: Awaited<ReturnType<typeof readSwing>> = [];
+      let posed: PoseFrame[] = [];
+      let fps: number | null = null;
       try {
-        posed = await readSwing(element, span[0], span[1], (done, total) =>
+        ({ frames: posed, fps } = await readSwing(element, span[0], span[1], (done, total) =>
           setProgress(`Looking for your body: ${Math.round((done / total) * 100)}%`),
-        );
+        ));
       } catch {
         // No detector - blocked download, no WebGL, an old browser. The
         // estimate below still works, so this is not the end of the attempt.
@@ -244,6 +245,7 @@ export function SwingVideo({
           ...packFrames(posed),
           // Picture x and y are fractions of different lengths; the rebuild needs both.
           aspect: element.videoWidth / element.videoHeight,
+          fps,
         });
         // A body with no swing in it falls through to the estimate below;
         // anything else - saved, or a real failure - is the answer.

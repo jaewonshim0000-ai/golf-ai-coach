@@ -213,6 +213,8 @@ export const poseModelSchema = z
     imageFrames: z.array(packedPoseFrame).min(3).max(128).optional(),
     // Width over height of the video; phone clips run from 9:16 to 16:9.
     aspect: z.number().finite().min(0.3).max(3.5).optional(),
+    // Frames a second, measured in the browser; null when it could not tell.
+    fps: z.number().finite().min(1).max(1000).nullable().optional(),
     phases: z
       .object({
         address: z.number().int().min(0).max(127),

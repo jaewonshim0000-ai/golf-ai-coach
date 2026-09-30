@@ -99,31 +99,52 @@ type FrameCallbackVideo = HTMLVideoElement & {
  * Seek and wait for the frame to be there, or give up on that sample.
  * Resolves with the time of the frame actually on screen: a seek lands on the
  * nearest real frame, not the time asked for, and the analysis should know
- * which moment it is looking at. Browsers without frame callbacks fall back
- * to the requested time.
+ * which moment it is looking at. `exact` says the browser reported that
+ * frame's own time; without frame callbacks, or when one never comes, the
+ * time is only the one asked for.
  */
-function seek(video: FrameCallbackVideo, time: number): Promise<number> {
+function seek(video: FrameCallbackVideo, time: number): Promise<{ time: number; exact: boolean }> {
   return new Promise((resolve) => {
     let settled = false;
-    const finish = (at: number) => {
+    const finish = (at: number, exact: boolean) => {
       if (settled) return;
       settled = true;
       window.clearTimeout(timer);
       video.removeEventListener("seeked", onSeeked);
-      resolve(at);
+      resolve({ time: at, exact });
     };
-    const timer = window.setTimeout(() => finish(video.currentTime), 2000);
+    const timer = window.setTimeout(() => finish(video.currentTime, false), 2000);
     const onSeeked = () => {
-      if (!video.requestVideoFrameCallback) return finish(video.currentTime);
-      const fallback = window.setTimeout(() => finish(video.currentTime), 150);
+      if (!video.requestVideoFrameCallback) return finish(video.currentTime, false);
+      const fallback = window.setTimeout(() => finish(video.currentTime, false), 150);
       video.requestVideoFrameCallback((_, meta) => {
         window.clearTimeout(fallback);
-        finish(meta.mediaTime);
+        finish(meta.mediaTime, true);
       });
     };
     video.addEventListener("seeked", onSeeked);
     video.currentTime = time;
   });
+}
+
+/**
+ * The clip's frame rate, from the times of the distinct frames the dense pass
+ * landed on: neighbouring distinct frames are one frame apart, so the typical
+ * gap is one frame. Only times the browser reported for the frame it showed
+ * may be passed in; a requested time says nothing about the frame rate, and
+ * with fewer than four there is no answer. A clip faster than the sampling
+ * reads as the sampling rate, which is still fast enough for every use of
+ * the number.
+ */
+export function estimateFps(times: number[]): number | null {
+  const distinct = [...new Set(times.map((time) => Math.round(time * 100_000)))].sort((a, b) => a - b);
+  if (distinct.length < 4) return null;
+  const gaps = distinct
+    .slice(1)
+    .map((time, k) => (time - distinct[k]!) / 100_000)
+    .sort((a, b) => a - b);
+  const typical = gaps[Math.floor(gaps.length / 2)]!;
+  return typical > 0 ? Math.round(1 / typical) : null;
 }
 
 export type PoseProgress = (done: number, total: number) => void;
@@ -138,11 +159,11 @@ export async function readSwing(
   from: number,
   to: number,
   onProgress?: PoseProgress,
-): Promise<PoseFrame[]> {
+): Promise<{ frames: PoseFrame[]; fps: number | null }> {
   const landmarker = await loadLandmarker();
   const span = to > from ? to - from : video.duration;
   const start = to > from ? from : 0;
-  if (!Number.isFinite(span) || span <= 0) return [];
+  if (!Number.isFinite(span) || span <= 0) return { frames: [], fps: null };
 
   const wasTime = video.currentTime;
   const wasPaused = video.paused;
@@ -150,11 +171,11 @@ export async function readSwing(
 
   const frames: PoseFrame[] = [];
   const seenFrames = new Set<number>();
-  /** Detect the body at one moment; false when that video frame was already read. */
+  /** Detect the body at one moment, unless that video frame was already read; returns the frame shown. */
   const readAt = async (time: number) => {
-    const t = await seek(video, time);
-    const key = Math.round(t * 1000);
-    if (seenFrames.has(key)) return;
+    const shown = await seek(video, time);
+    const key = Math.round(shown.time * 1000);
+    if (seenFrames.has(key)) return shown;
     seenFrames.add(key);
     // The graph is cached across measurements, so this must remain strictly
     // increasing across separate runs as well as within this loop.
@@ -163,13 +184,15 @@ export async function readSwing(
     const imageLandmarks = result.landmarks?.[0];
     if (landmarks && landmarks.length >= 33) {
       frames.push({
-        t,
+        t: shown.time,
         landmarks: landmarks.map((point) => ({ ...point })),
         imageLandmarks: imageLandmarks?.map((point) => ({ ...point })),
       });
     }
+    return shown;
   };
-
+  /** Times of the frames the dense pass landed on, as the browser reported them. */
+  const denseTimes: number[] = [];
   try {
     // First pass: the whole clip, evenly, to find the swing in it.
     const coarse = Math.min(COARSE_SAMPLES_MAX, Math.max(POSE_SAMPLES, Math.ceil(span * 20)));
@@ -197,7 +220,10 @@ export async function readSwing(
       for (let index = 0; index < steps; index += 1) {
         const time = from + ((until - from) * index) / Math.max(1, steps - 1);
         // Skip times the first pass already covered.
-        if (!frames.some((frame) => Math.abs(frame.t - time) < 0.5 / DENSE_RATE)) await readAt(time);
+        if (!frames.some((frame) => Math.abs(frame.t - time) < 0.5 / DENSE_RATE)) {
+          const shown = await readAt(time);
+          if (shown.exact) denseTimes.push(shown.time);
+        }
         onProgress?.(coarse + index + 1, coarse + steps);
       }
     }
@@ -206,5 +232,5 @@ export async function readSwing(
     if (!wasPaused) void video.play().catch(() => undefined);
   }
 
-  return smoothFrames(frames.sort((a, b) => a.t - b.t));
+  return { frames: smoothFrames(frames.sort((a, b) => a.t - b.t)), fps: estimateFps(denseTimes) };
 }

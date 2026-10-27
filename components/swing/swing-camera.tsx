@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Circle, Loader2, RotateCcw, Square, X } from "lucide-react";
+import { openFastestCamera } from "@/lib/camera";
 import { checkFraming, type Framing } from "@/lib/golf/framing";
 import type { MotionView } from "@/lib/golf/motion-analysis";
 import { createSwingDetector } from "@/lib/pose-worker-client";
@@ -14,6 +15,64 @@ const COUNTDOWN = 5;
 const MAX_SECONDS = 12;
 /** MP4 plays everywhere; WebM is Chrome's fallback. */
 const RECORDER_TYPES = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+/** The take replays in slow motion, like the swing page's replay of a real-speed clip. */
+const REVIEW_SPEED = 0.5;
+
+/**
+ * A golfer at address, 200 units tall with the feet at the bottom; down the
+ * line is right-handed. Head, torso and limbs merge into one outline; the club
+ * and ball are drawn on their own.
+ */
+type Figure = { width: number; head: [number, number, number]; torso: string; limbs: [string, number][]; club: string; ball: [number, number] };
+const FACE_ON: Figure = {
+  width: 100,
+  head: [50, 14, 11],
+  torso: "M30 36 Q50 29 70 36 L70 50 Q66 70 64 94 L36 94 Q34 70 30 50 Z",
+  limbs: [["M50 22 L50 34", 10], ["M34 42 Q38 72 47 101", 9], ["M66 42 Q62 72 53 101", 9], ["M47 103 L53 103", 10],
+    ["M43 94 L38 145 L30 189", 15], ["M57 94 L62 145 L70 189", 15], ["M24 193 L32 193", 8], ["M68 193 L76 193", 8]],
+  club: "M51 105 L53 190 L59 191",
+  ball: [62, 191],
+};
+const DOWN_THE_LINE: Figure = {
+  width: 120,
+  head: [79, 36, 10],
+  torso: "M20 94 L54 46 Q68 38 76 54 L48 104 Q34 114 20 108 Q14 101 20 94 Z",
+  limbs: [["M66 52 L72 42", 10], ["M66 56 Q66 82 70 106", 9], ["M68 107 L72 108", 10], ["M32 102 L54 146 L46 188", 15], ["M44 193 L62 193", 8]],
+  club: "M71 109 L104 190 L111 190",
+  ball: [115, 190],
+};
+/** Where the outline sits in the picture: head room for the club, feet clear of the bottom edge. */
+const FIGURE_TOP = 0.2;
+const FIGURE_HEIGHT = 0.7;
+
+/**
+ * Where to stand, scaled to the camera picture. The SVG letterboxes exactly
+ * like the `object-contain` video beneath it, so the outline lands on the same
+ * pixels whatever the screen shape.
+ */
+function GolferOutline({ view, frame, ok }: { view: MotionView; frame: [number, number]; ok: boolean }) {
+  const mask = useId().replace(/[^\w-]/g, "");
+  const figure = view === "down_the_line" ? DOWN_THE_LINE : FACE_ON;
+  const [width, height] = frame;
+  const scale = height * FIGURE_HEIGHT / 200;
+  const shapes = (paint: string, grow: number) => <>
+    <circle cx={figure.head[0]} cy={figure.head[1]} r={figure.head[2] + grow} fill={paint} />
+    <path d={figure.torso} fill={paint} stroke={paint} strokeWidth={grow * 2} strokeLinejoin="round" />
+    {figure.limbs.map(([d, thickness]) => <path key={d} d={d} fill="none" stroke={paint} strokeWidth={thickness + grow * 2} strokeLinecap="round" strokeLinejoin="round" />)}
+  </>;
+  return (
+    <svg aria-hidden viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet"
+      className={cn("pointer-events-none absolute inset-0 h-full w-full transition-colors", ok ? "text-good" : "text-white/80")}>
+      <defs><mask id={mask}>{shapes("white", 1.2)}{shapes("black", 0)}</mask></defs>
+      <g transform={`translate(${width / 2 - figure.width / 2 * scale} ${height * FIGURE_TOP}) scale(${scale})`}>
+        <g opacity={0.15}>{shapes("currentColor", 0)}</g>
+        <rect x={-10} y={-10} width={figure.width + 20} height={220} fill="currentColor" mask={`url(#${mask})`} />
+        <path d={figure.club} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx={figure.ball[0]} cy={figure.ball[1]} r={2.6} fill="none" stroke="currentColor" strokeWidth={1.2} />
+      </g>
+    </svg>
+  );
+}
 
 /** A secure page with a camera and a recorder. Otherwise the phone's own camera app records. */
 export function canRecordInApp(): boolean {
@@ -25,7 +84,8 @@ type Stage = "starting" | "ready" | "countdown" | "recording" | "review" | "erro
 /**
  * Records a swing in the browser at the highest frame rate the phone's browser
  * offers (often 30–60 fps; browsers do not expose the camera's slow-motion
- * mode). Clips play back in real time, so the analysis treats them as real speed.
+ * mode). Clips are stored at real speed, so the analysis treats them as real
+ * speed; only the review replays them slowly.
  */
 export function SwingCamera({ open, view, onUse, onClose }: {
   open: boolean; view: MotionView; onUse: (file: File, fps: number | null) => void; onClose: () => void;
@@ -38,6 +98,8 @@ export function SwingCamera({ open, view, onUse, onClose }: {
   const sound = useRef<AudioContext | null>(null);
   const [stage, setStage] = useState<Stage>("starting");
   const [fps, setFps] = useState<number | null>(null);
+  /** The camera picture's width and height, once known. */
+  const [frame, setFrame] = useState<[number, number] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [framing, setFraming] = useState<Framing | null>(null);
   const [count, setCount] = useState(0);
@@ -63,19 +125,10 @@ export function SwingCamera({ open, view, onUse, onClose }: {
     setStage("starting"); setError(null); setFraming(null); setTake(null); setFps(null);
     (async () => {
       try {
-        const media = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          // Frame rate matters more than pixels: the body model reads a small image anyway.
-          video: { facingMode: { ideal: "environment" }, frameRate: { ideal: 240 }, height: { ideal: 720 } },
-        });
+        const media = await openFastestCamera();
         if (cancelled) { media.getTracks().forEach((track) => track.stop()); return; }
         stream.current = media;
-        const track = media.getVideoTracks()[0]!;
-        const highest = track.getCapabilities?.().frameRate?.max;
-        if (highest && highest > (track.getSettings().frameRate ?? 0)) {
-          await track.applyConstraints({ frameRate: { ideal: highest } }).catch(() => undefined);
-        }
-        setFps(Math.round(track.getSettings().frameRate ?? 0) || null);
+        setFps(Math.round(media.getVideoTracks()[0]!.getSettings().frameRate ?? 0) || null);
         if (live.current) { live.current.srcObject = media; await live.current.play().catch(() => undefined); }
         setStage("ready");
       } catch (cause) {
@@ -181,13 +234,13 @@ export function SwingCamera({ open, view, onUse, onClose }: {
       className="m-0 h-[100svh] max-h-none w-screen max-w-none bg-black p-0 text-white backdrop:bg-black">
       <div className="relative flex h-full flex-col">
         <div className="relative min-h-0 flex-1">
-          <video ref={live} playsInline muted autoPlay className={cn("absolute inset-0 h-full w-full object-contain", take && "hidden")} />
-          {take ? <video src={take.url} playsInline controls autoPlay loop className="absolute inset-0 h-full w-full object-contain" /> : null}
-          {!take && stage !== "error" ? (
-            // Where the whole body and the club should fit.
-            <div aria-hidden className={cn("pointer-events-none absolute inset-x-[12%] bottom-[4%] top-[10%] rounded-3xl border-2 border-dashed",
-              framing?.ok ? "border-good" : "border-white/50")} />
-          ) : null}
+          {/* Turning the phone swaps the picture's width and height mid-stream. */}
+          <video ref={live} playsInline muted autoPlay className={cn("absolute inset-0 h-full w-full object-contain", take && "hidden")}
+            onLoadedMetadata={(event) => setFrame([event.currentTarget.videoWidth, event.currentTarget.videoHeight])}
+            onResize={(event) => setFrame([event.currentTarget.videoWidth, event.currentTarget.videoHeight])} />
+          {take ? <video src={take.url} playsInline controls autoPlay loop className="absolute inset-0 h-full w-full object-contain"
+            onLoadedMetadata={(event) => { event.currentTarget.defaultPlaybackRate = REVIEW_SPEED; event.currentTarget.playbackRate = REVIEW_SPEED; }} /> : null}
+          {!take && stage !== "error" && frame?.[0] && frame[1] ? <GolferOutline view={view} frame={frame} ok={Boolean(framing?.ok)} /> : null}
           <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-4">
             <div className="space-y-1.5">
               {fps ? <p className="w-fit rounded-full bg-black/60 px-2.5 py-1 text-[11px] tabular-nums">{fps} fps</p> : null}
@@ -208,8 +261,8 @@ export function SwingCamera({ open, view, onUse, onClose }: {
           {stage === "error" ? <p role="alert" className="absolute inset-x-6 top-1/3 rounded-xl bg-black/70 p-4 text-center text-[13px] leading-relaxed">{error}</p> : null}
         </div>
         <div className="space-y-3 bg-black px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-          {stage === "ready" ? <p className="text-center text-[12px] leading-relaxed text-white/75">{tip} Tap record, walk to the ball and swing after the beeps. It stops by itself after {MAX_SECONDS} seconds.</p> : null}
-          {stage === "review" ? <p className="text-center text-[12px] text-white/75">Check the whole swing is in the clip.</p> : null}
+          {stage === "ready" ? <p className="text-center text-[12px] leading-relaxed text-white/75">{tip} Stand inside the outline; it turns green when your whole body is in view. Then tap record, walk to the ball and swing after the beeps. It stops by itself after {MAX_SECONDS} seconds.</p> : null}
+          {stage === "review" ? <p className="text-center text-[12px] text-white/75">Playing at half speed. Check the whole swing is in the clip.</p> : null}
           <div className="flex items-center justify-center gap-3">
             {stage === "ready" ? <Button type="button" size="lg" onClick={record}><Circle className="h-4 w-4 fill-current" /> Record</Button> : null}
             {stage === "countdown" ? <Button type="button" variant="secondary" onClick={() => { clearTimers(); setStage("ready"); }}>Cancel</Button> : null}

@@ -16,10 +16,13 @@ it("keeps GolfPosePro's phases, key frames at phase middles, and a bounded overl
     assert.equal(key.frame, Math.floor((start + end) / 2));
     assert.equal(key.pose?.length, 33);
   }
-  assert.ok(track.length >= 8 && track.length <= 96);
+  assert.ok(track.length >= 8 && track.length <= 128);
   // Video time, offset by the trim's first frame.
   assert.equal(frameTime(result, 0), 0.2);
-  assert.ok(track.every((frame, n) => frame.t >= frameTime(result, result.swingStart - 15) && (!n || frame.t > track[n - 1]!.t)));
+  // Two seconds before the swing, so the resting setup before the takeaway is in the track.
+  const first = Math.min(result.swingStart, result.phases.Top[0]) - 60;
+  assert.ok(Math.abs(track[0]!.t - frameTime(result, first)) < 0.07);
+  assert.ok(track.every((frame, n) => frame.t >= frameTime(result, first) && (!n || frame.t > track[n - 1]!.t)));
 });
 
 it("finds no swing where the notebook would raise", () => {

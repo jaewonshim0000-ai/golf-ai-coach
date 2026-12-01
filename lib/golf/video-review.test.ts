@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { faceOnSwing } from "./__fixtures__/face-on";
 import { analyseVideoModel, buildVideoModel } from "./video-review";
+import { GPP_VERSION, type GolfPoseProResult } from "../golfposepro/result";
 import { compactMotionModel, expandMotionModel } from "./motion-storage";
 import { getSwingFocus } from "./swing-focus";
 
@@ -83,5 +84,27 @@ describe("saved 2D video review", () => {
     const confirmed = analyseVideoModel(expandMotionModel(compactMotionModel(restored))!);
     assert.equal(confirmed.timing?.impactWindow, undefined);
     assert.equal(getSwingFocus(confirmed).id, "head");
+  });
+});
+
+describe("rhythm from GolfPosePro's every-frame wrist height", () => {
+  // The track samples every 40 ms; GolfPosePro read 100 frames a second and saw the top at 1.46 s and contact at 1.75 s.
+  const handY = (t: number) => t <= 0.24 ? 0.66 : t <= 1.46 ? 0.66 - (t - 0.24) / 1.22 * 0.41 :
+    t <= 1.75 ? 0.25 + (t - 1.46) / 0.29 * 0.41 : Math.max(0.12, 0.66 - (t - 1.75) * 0.8);
+  const gpp = (wristY: (number | null)[]): GolfPoseProResult => ({ version: GPP_VERSION, fps: 100, width: 720, height: 1280, startFrame: 0,
+    wristY, phases: {} as GolfPoseProResult["phases"], swingStart: 0, swingEnd: 0, keyFrames: [] });
+  const wrists = Array.from({ length: 241 }, (_, frame) => handY(frame / 100) * 1280);
+
+  it("times the top and contact on every frame and the backswing from the resting setup", () => {
+    const tempo = analyseVideoModel({ ...buildVideoModel(faceOnSwing(), options), golfPosePro: gpp(wrists) }).tempo;
+    assert.ok(tempo);
+    assert.ok(Math.abs(tempo.backswing - 1.22) < 1e-9 && Math.abs(tempo.downswing - 0.29) < 1e-9);
+    assert.equal(tempo.ratio, 4.2);
+    assert.ok(tempo.ratioRange![0] < 4.2 && tempo.ratioRange![1] > 4.2);
+  });
+
+  it("keeps the track's timing when the wrists are unseen beside contact", () => {
+    const blurred = wrists.map((y, frame) => frame === 176 ? null : y);
+    assert.equal(analyseVideoModel({ ...buildVideoModel(faceOnSwing(), options), golfPosePro: gpp(blurred) }).tempo?.ratio, 3.7);
   });
 });

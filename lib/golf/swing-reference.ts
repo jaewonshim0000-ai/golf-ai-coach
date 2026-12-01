@@ -18,6 +18,13 @@ export function currentSwingModel(model: PoseModel | null, session: Pick<SwingSe
       (session.clip_end === null || Math.abs(model.clip[1] - session.clip_end) <= 0.1))));
 }
 
+/** The saved model the swing page reviews: current for this clip, with the swing row's view when the model has none. */
+export function reviewedSwingModel(model: PoseModel | null, session: Pick<SwingSession, "clip_start" | "clip_end" | "camera_angle">): PoseModel | null {
+  if (!currentSwingModel(model, session)) return null;
+  const view = session.camera_angle === "face_on" || session.camera_angle === "down_the_line" ? session.camera_angle : "other";
+  return { ...model, cameraAngle: model.cameraAngle ?? view };
+}
+
 export function readSwingReference(session: SwingSession, model: PoseModel | null): SwingReference | null {
   if (!currentSwingModel(model, session)) return null;
   const metadata = swingReferenceSchema.safeParse(model.reference);

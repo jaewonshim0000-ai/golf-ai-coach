@@ -717,6 +717,8 @@ export type PoseModel = {
   clip?: [number, number];
   /** Belongs to these tracks: a new review or a trim change starts without it. */
   setup?: SetupMarks;
+  /** Coaching written for these tracks; `key` says which measurements, club and model it was written for. */
+  feedback?: { key: string; data: unknown };
   /** GolfPosePro's analysis of every frame. */
   golfPosePro?: GolfPoseProResult;
   /**

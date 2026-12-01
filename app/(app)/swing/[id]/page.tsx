@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ChevronLeft } from "lucide-react";
 import { SwingVideo } from "@/components/swing/swing-video";
-import { SwingResultCard } from "@/components/swing/swing-result";
+import { SwingCoach } from "@/components/swing/swing-coach";
 import { AnalysisProgress } from "@/components/swing/analysis-progress";
 import { DeleteSwingButton } from "@/components/swing/delete-swing";
 import { PhaseStrip } from "@/components/swing/phase-strip";
@@ -11,7 +11,9 @@ import { ActionBar, ButtonLink, RoundButton, Sheet, barButton } from "@/componen
 import { slowMotionOf } from "@/lib/golf/pose";
 import { GPP_VERSION, frameTime } from "@/lib/golfposepro/result";
 import { swingResult } from "@/lib/swing/result";
-import { currentSwingModel } from "@/lib/golf/swing-reference";
+import { currentSwingModel, reviewedSwingModel } from "@/lib/golf/swing-reference";
+import { getProvider } from "@/lib/ai/provider";
+import { savedSwingFeedback, swingFacts, swingFeedbackKey, swingFeedbackView, swingMoments } from "@/lib/ai/swing-feedback";
 import { loadSwingComparison } from "@/lib/swing-comparison";
 import { SwingReferenceEditor } from "@/components/swing/reference-editor";
 import { SwingComparisonPanel } from "@/components/swing/swing-comparison";
@@ -23,6 +25,8 @@ import { relativeDays } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Swing review" };
 export const dynamic = "force-dynamic";
+/** Room for the coach's feedback, which this page's action writes. */
+export const maxDuration = 60;
 
 /* The four stops of the design's phase strip, from GolfPosePro's six phases. */
 const STOPS = [
@@ -42,9 +46,7 @@ export default async function SwingPage({ params, searchParams }: {
   const [state, model] = await Promise.all([loadPlayerState(user.id), repo.getSwingModel(user.id, id)]);
   const session = state.swingSessions.find((s) => s.id === id);
   if (!session) notFound();
-  const view = session.camera_angle === "face_on" || session.camera_angle === "down_the_line" ? session.camera_angle : "other";
-  const current = currentSwingModel(model, session)
-    ? { ...model, cameraAngle: model.cameraAngle ?? view } : null;
+  const current = reviewedSwingModel(model, session);
   const editingReference = search.reference === "new";
   const requestedReference = !editingReference && search.reference && search.reference.length <= 80 ? search.reference : undefined;
   const context = current && !editingReference ? await loadSwingComparison(user.id, session, current, requestedReference) : null;
@@ -58,7 +60,12 @@ export default async function SwingPage({ params, searchParams }: {
         return key ? [{ label, at: frameTime(gpp, key.frame) }] : [];
       })
     : [];
-  const fixGoal = result?.drills[0]?.id;
+  // The coach's feedback, saved once written; without it the checks' result shows while it is written.
+  const provider = getProvider();
+  const key = result && current ? swingFeedbackKey(swingFacts(current, session.club), provider.model) : null;
+  const saved = key ? savedSwingFeedback(current!.feedback, key) : null;
+  const coach = saved ? swingFeedbackView(saved) : null;
+  const fixGoal = coach?.drills[0]?.drill.id ?? result?.drills[0]?.id;
 
   // The score against the player's previous swing from the same side.
   const previous = [...state.swingSessions]
@@ -104,7 +111,8 @@ export default async function SwingPage({ params, searchParams }: {
         ) : (
           <AnalysisProgress id={id} hasResult={Boolean(result)}>
             {result ? (
-              <SwingResultCard result={result} change={lastChange} />
+              <SwingCoach key={key} sessionId={id} result={result} change={lastChange} moments={swingMoments(current!)}
+                halfFrame={0.5 / gpp!.fps} initial={coach} pending={!coach && Boolean(provider.model)} />
             ) : (
               <section className="flex flex-col gap-2 rounded-[22px] bg-surface-2 p-5">
                 <h2 className="dsp text-[22px] leading-none">Analysing your swing</h2>

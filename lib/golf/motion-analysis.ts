@@ -232,10 +232,11 @@ function findHandArc(frames: PoseFrame[], aspect: number, view: MotionView, maxi
         (locked && value > previous && value > lowest && next > value));
       // Hands blurred or behind the body just after contact, as at 30 fps, do
       // not hide contact once a rising sample has bracketed the bottom, or the
-      // hands were last seen back at their setup height, and they return
-      // clearly higher into the follow-through.
+      // hands were last seen back near their setup height (85% of the rise: at
+      // contact they sit a little higher), and they return clearly higher into
+      // the follow-through.
       const pastContact = completes(value) && frames[index]!.t - frames[previousHand]!.t <= 0.401 &&
-        ((previousHand > impact && path[previousHand]! < lowest) || (previousHand === impact && lowest >= baseline - 0.06));
+        ((previousHand > impact && path[previousHand]! < lowest) || (previousHand === impact && lowest >= highest + (baseline - highest) * 0.85));
       if (pastContact) return arc();
       if (frames[index]!.t - frames[previousHand]!.t > 0.201 || !continues || !hidden.length ||
           !hidden.every((frame, n) => visibleBody(frame) && frame.t - frames[previousHand + n]!.t <= 0.101) ||
@@ -461,7 +462,11 @@ export function analyseMotion(
   const frames = trustworthyFrames(input, aspect, view);
   const { hips, shoulders, feet, head, visibleBody } = motionGeometry(frames, aspect, view);
   const automatic = override === undefined ? findAutomaticTiming(frames, aspect, view) : null;
-  const phases = override === undefined ? automatic?.phases ?? null : override;
+  // Every reading compares with the resting setup, where rhythm starts too. The hand arc's address
+  // can fall in the takeaway: down the line the hands first move toward the camera while the
+  // shoulders already turn, so the torso reads several degrees upright there.
+  const rested = automatic ? setupBefore(frames, aspect, view, automatic.phases.top) : -1;
+  const phases = override !== undefined ? override : automatic ? { ...automatic.phases, address: rested >= 0 ? rested : automatic.phases.address } : null;
   const validPhases = phases && Number.isInteger(phases.address) && Number.isInteger(phases.top) &&
     Number.isInteger(phases.impact) && phases.address >= 0 && phases.address < phases.top &&
     phases.top < phases.impact && phases.impact < frames.length;
@@ -562,7 +567,7 @@ export function analyseMotion(
   const nearby = (index: number) => Math.max(frames[index]!.t - (frames[index - 1]?.t ?? frames[index]!.t),
     (frames[index + 1]?.t ?? frames[index]!.t) - frames[index]!.t);
   // Rhythm times the backswing from the resting setup; a recording that starts mid-takeaway has none.
-  const setup = override ? phases.address : setupBefore(frames, aspect, view, phases.top), start = setup >= 0 ? setup : phases.address;
+  const setup = override || rested >= 0 ? phases.address : -1, start = phases.address;
   const uncertainty = Math.max(report.timing?.uncertainty ?? 0, nearby(start), nearby(phases.top), nearby(phases.impact));
   if (report.timing) report.timing.uncertainty = uncertainty;
   const backswing = t("top") - frames[start]!.t, downswing = t("impact") - t("top");

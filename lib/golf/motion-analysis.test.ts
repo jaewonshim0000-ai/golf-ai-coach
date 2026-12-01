@@ -474,6 +474,15 @@ describe("rhythm from the setup", () => {
   });
 });
 
+describe("address", () => {
+  it("measures from the resting setup, not from a takeaway frame where the hands have begun to move", () => {
+    // The hands rest until 0.24 s, then rise; the hand arc's own address sits a few frames later.
+    const report = analyseMotion(faceOnSwing(), 1, "face_on");
+    assert.equal(report.phases!.address, 6);
+    assert.equal(report.readings.find((row) => row.id === "torso_address")!.time, 0.24);
+  });
+});
+
 describe("hands hidden just after contact", () => {
   it("times the swing when a rising sample brackets contact before the hands disappear", () => {
     const frames = faceOnSwing();

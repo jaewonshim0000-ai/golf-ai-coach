@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { GPP_PHASES } from "./phases";
 import { ironPoses, reference } from "./__fixtures__/poses";
+import { faceOnSwing } from "../golf/__fixtures__/face-on";
 import { frameTime, followGolfer, golfPoseProResult } from "./result";
 
 
@@ -23,6 +24,16 @@ it("keeps GolfPosePro's phases, key frames at phase middles, and a bounded overl
   const first = Math.min(result.swingStart, result.phases.Top[0]) - 60;
   assert.ok(Math.abs(track[0]!.t - frameTime(result, first)) < 0.07);
   assert.ok(track.every((frame, n) => frame.t >= frameTime(result, first) && (!n || frame.t > track[n - 1]!.t)));
+});
+
+it("keeps the downswing in the track when one unseen wrist ends GolfPosePro's segmentation", () => {
+  // One frame without wrists mid-backswing carries NaN through the notebook's smoothing.
+  const poses = faceOnSwing().map((frame) => frame.imageLandmarks!.map(({ x, y, visibility }, joint) =>
+    ({ x, y, visibility: (joint === 15 || joint === 16) && Math.abs(frame.t - 0.8) < 0.01 ? 0.1 : visibility })));
+  const { result, track } = golfPoseProResult(poses, 25, 720, 1280)!;
+  assert.ok(frameTime(result, result.swingEnd) < 1);
+  // Contact is at 1.76 s; the follow-through after it completes the hand arc.
+  assert.ok(track.at(-1)!.t >= 2.2);
 });
 
 it("finds no swing where the notebook would raise", () => {

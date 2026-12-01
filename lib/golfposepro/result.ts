@@ -1,4 +1,5 @@
 import type { PoseFrame } from "../golf/pose";
+import { swingSamplingWindow, trustworthyFrames } from "../golf/motion-analysis";
 import { GPP_PHASES, detectSwingPhases, wristY, type GppLandmark, type GppPhase, type GppPhaseRanges } from "./phases";
 
 /** Bump when capture or segmentation changes, so saved swings are read again. */
@@ -89,7 +90,14 @@ export function golfPoseProResult(all: (GppLandmark[] | null)[], fps: number, wi
   // Frames around the swing, evenly thinned, for the stored overlay track. GolfPosePro's swing
   // start often fires near the top, so the track reaches LEAD_SECONDS further back: rhythm times
   // the backswing from the resting setup before the takeaway.
-  const first = Math.min(swingStart, phases.Top[0]) - Math.round(LEAD_SECONDS * fps), last = swingEnd + Math.round(fps / 2);
+  let first = Math.min(swingStart, phases.Top[0]) - Math.round(LEAD_SECONDS * fps), last = swingEnd + Math.round(fps / 2);
+  // One unseen wrist ends GolfPosePro's segmentation (its smoothing carries the gap forward), which
+  // can cut the downswing off. The app's own hand arc over every frame widens the window to cover it.
+  const aspect = width / height;
+  const frames = poses.flatMap((pose, frame) => pose ? [{ t: frame / fps, landmarks: [],
+    imageLandmarks: pose.map((p) => ({ x: p.x, y: p.y, z: 0, visibility: p.visibility ?? 0 })) }] : []);
+  const arc = (["other", "down_the_line"] as const).map((view) => swingSamplingWindow(trustworthyFrames(frames, aspect, view), aspect, view)).find(Boolean);
+  if (arc) [first, last] = [Math.min(first, Math.round((arc[0] - 1) * fps)), Math.max(last, Math.round((arc[2] + 0.7) * fps))];
   let around = poses.flatMap((pose, frame) => pose && frame >= first && frame <= last ? [frame] : []);
   if (around.length < 8) around = poses.flatMap((pose, frame) => pose ? [frame] : []);
   if (around.length < 8) return { result, track: [] };

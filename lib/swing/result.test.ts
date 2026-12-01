@@ -16,7 +16,8 @@ const golfPosePro = golfPoseProResult(ironPoses(), 30, 720, 1280)!.result;
 it("scores the swing checks, keeping rhythm for GolfPosePro tracks, and gives drills even for a clean swing", () => {
   const model = { ...buildVideoModel(faceOnSwing(), options), golfPosePro };
   const { report } = reviewSwing(model);
-  assert.equal(report.tempo?.ratio, 3.4);
+  // The fixture rests until 0.24 s, tops at 1.44 s and reaches impact at 1.76 s: 1.2 s back, 0.32 s down.
+  assert.equal(report.tempo?.ratio, 3.7);
   const result = swingResult(model);
   assert.equal(result.score, scoreSwing(report).total! / 10);
   assert.ok(result.score! >= 8.5 && result.score! <= 10);

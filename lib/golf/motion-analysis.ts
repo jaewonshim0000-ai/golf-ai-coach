@@ -135,6 +135,43 @@ export function hasStableFoot(frames: PoseFrame[], reference: PoseFrame, aspect:
   });
 }
 
+/** Seconds the hands rest at setup, and how far they may drift meanwhile, in shoulder-to-feet lengths. */
+const SETUP_HOLD = 0.25, SETUP_STILL = 0.02;
+
+/**
+ * The setup frame before `top`: walking back from the top, the first frame whose preceding
+ * SETUP_HOLD seconds keep the hands (relative to the hips) within SETUP_STILL of where they are on
+ * it, well below the top. That is where the takeaway begins, not where the hands have clearly
+ * moved. -1 when no resting hands precede the backswing, as in a recording that starts mid-takeaway.
+ */
+export function setupBefore(frames: PoseFrame[], aspect: number, view: MotionView, top: number): number {
+  const { hips, shoulders, feet } = motionGeometry(frames, aspect, view);
+  const body = median(frames.flatMap((frame) => {
+    const s = shoulders(frame, aspect), f = feet(frame, aspect);
+    return s && f ? [distance(s, f)] : [];
+  }));
+  if (!body) return -1;
+  const path = frames.map((frame) => {
+    const h = hands(frame, aspect), p = hips(frame, aspect);
+    return h && p ? { x: (h.x - p.x) / body, y: (h.y - p.y) / body } : null;
+  });
+  const peak = path[top];
+  if (!peak) return -1;
+  for (let index = top - 1; index >= 0; index--) {
+    const here = path[index];
+    if (!here || here.y - peak.y < 0.2) continue;
+    let earliest = frames[index]!.t, still = true;
+    for (let n = index - 1; n >= 0 && frames[index]!.t - frames[n]!.t <= SETUP_HOLD; n--) {
+      if (!path[n]) continue;
+      if (distance(path[n]!, here) > SETUP_STILL) { still = false; break; }
+      earliest = frames[n]!.t;
+    }
+    // Allow one sample of slack at 20 fps.
+    if (still && frames[index]!.t - earliest >= SETUP_HOLD - 0.05) return index;
+  }
+  return -1;
+}
+
 /** One complete visible hand arc. Never fill in impact for a truncated clip. */
 export function findMotionPhases(frames: PoseFrame[], aspect = 1, view: MotionView = "other"): SwingPhases | null {
   return findHandArc(frames, aspect, view, 0.101);
@@ -194,10 +231,11 @@ function findHandArc(frames: PoseFrame[], aspect: number, view: MotionView, maxi
         ((!locked && value < previous && value < highest && next < value) ||
         (locked && value > previous && value > lowest && next > value));
       // Hands blurred or behind the body just after contact, as at 30 fps, do
-      // not hide contact once a rising sample has bracketed the bottom and the
-      // hands return clearly higher into the follow-through.
-      const pastContact = completes(value) && previousHand > impact && path[previousHand]! < lowest &&
-        frames[index]!.t - frames[previousHand]!.t <= 0.401;
+      // not hide contact once a rising sample has bracketed the bottom, or the
+      // hands were last seen back at their setup height, and they return
+      // clearly higher into the follow-through.
+      const pastContact = completes(value) && frames[index]!.t - frames[previousHand]!.t <= 0.401 &&
+        ((previousHand > impact && path[previousHand]! < lowest) || (previousHand === impact && lowest >= baseline - 0.06));
       if (pastContact) return arc();
       if (frames[index]!.t - frames[previousHand]!.t > 0.201 || !continues || !hidden.length ||
           !hidden.every((frame, n) => visibleBody(frame) && frame.t - frames[previousHand + n]!.t <= 0.101) ||
@@ -413,6 +451,9 @@ export function describeMotionReading(reading: MotionReading, report: MotionRepo
   return reading.note;
 }
 
+export const rhythmObservation = (tempo: NonNullable<MotionReport["tempo"]>) => ({ title: "Swing rhythm",
+  detail: `Backswing-to-downswing timing is approximately ${tempo.ratio}:1. In real swing time that is ${tempo.backswing.toFixed(2)}s back and ${tempo.downswing.toFixed(2)}s down, using the playback speed detected for this clip. Contact timing is estimated from the hand path.` });
+
 /** All geometry below is projected x/y. No inferred depth, inches or 3D turn. */
 export function analyseMotion(
   input: PoseFrame[], aspect: number, view: MotionView, handedness: "right" | "left" = "right", override?: SwingPhases | null,
@@ -520,21 +561,23 @@ export function analyseMotion(
   const t = (phase: keyof SwingPhases) => frames[phases[phase]]!.t;
   const nearby = (index: number) => Math.max(frames[index]!.t - (frames[index - 1]?.t ?? frames[index]!.t),
     (frames[index + 1]?.t ?? frames[index]!.t) - frames[index]!.t);
-  const uncertainty = Math.max(report.timing?.uncertainty ?? 0, nearby(phases.address), nearby(phases.top), nearby(phases.impact));
+  // Rhythm times the backswing from the resting setup; a recording that starts mid-takeaway has none.
+  const setup = override ? phases.address : setupBefore(frames, aspect, view, phases.top), start = setup >= 0 ? setup : phases.address;
+  const uncertainty = Math.max(report.timing?.uncertainty ?? 0, nearby(start), nearby(phases.top), nearby(phases.impact));
   if (report.timing) report.timing.uncertainty = uncertainty;
-  const backswing = t("top") - t("address"), downswing = t("impact") - t("top");
+  const backswing = t("top") - frames[start]!.t, downswing = t("impact") - t("top");
   // Times are real swing seconds. A real downswing takes about 0.2–0.5 s, so a
   // reading far outside that means the detected playback speed is wrong or the clip ramps its slow motion.
   if (downswing > 0 && (downswing < 0.15 || downswing > 0.6) && uncertainty <= downswing / 2) {
     report.warnings.push(`The downswing measured ${downswing.toFixed(2)}s, outside the usual 0.2–0.5s of a real swing. The detected playback speed may be wrong, or the slow motion speeds up and slows down within the clip. Rhythm may be off; body positions are unaffected.`);
   }
-  if (downswing >= uncertainty * 2 && uncertainty <= 0.12 && report.quality.largestGap <= 0.12 &&
-      (Boolean(override) || [phases.address, phases.top, phases.impact].every((index) => hands(frames[index]!, aspect)))) {
+  if (setup >= 0 && downswing >= uncertainty * 2 && uncertainty <= 0.12 && report.quality.largestGap <= 0.12 &&
+      (Boolean(override) || [setup, phases.top, phases.impact].every((index) => hands(frames[index]!, aspect)))) {
     // Propagate each event's sample interval jointly: moving the top changes
     // both durations in opposite directions. These are sampling bounds, not
     // calibrated accuracy bounds or proof of ball contact.
     const bounds = (phase: keyof SwingPhases): [number, number] => {
-      const index = phases[phase], time = frames[index]!.t;
+      const index = phase === "address" ? setup : phases[phase], time = frames[index]!.t;
       const bracket = phase === "top" ? report.timing?.topWindow : phase === "impact" ? report.timing?.impactWindow : undefined;
       return bracket ? [frames[bracket[0]]!.t, frames[bracket[1]]!.t] :
         [(time + (frames[index - 1]?.t ?? time)) / 2, (time + (frames[index + 1]?.t ?? time)) / 2];
@@ -543,9 +586,7 @@ export function analyseMotion(
     if (t0 > a1 && i0 > t1) report.tempo = { backswing, downswing, ratio: rounded(backswing / downswing), uncertainty,
       ratioRange: [(t0 - a1) / (i1 - t0), (t1 - a0) / (i0 - t1)] };
   }
-  if (report.tempo) {
-    report.observations.push({ title: "Swing rhythm", detail: `Backswing-to-downswing timing is approximately ${report.tempo.ratio}:1. In real swing time that is ${backswing.toFixed(2)}s back and ${downswing.toFixed(2)}s down, using the playback speed detected for this clip. Contact timing is estimated from the hand path.` });
-  }
+  if (report.tempo) report.observations.push(rhythmObservation(report.tempo));
   const hip = report.readings.find((reading) => reading.id === "hips_impact");
   if (hip) report.observations.push({ title: "Hip movement", detail: view === "face_on" ?
     `At the impact marker, the hip centre is ${Math.abs(hip.value)}% of stance width ${hip.value < 0 ? "toward the trail foot" : "toward the lead foot"} from address. Compare the green hip line with the dashed address guide; this does not establish pressure transfer or a swing fault.` :

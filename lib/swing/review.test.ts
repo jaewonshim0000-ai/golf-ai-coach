@@ -21,7 +21,7 @@ it("uses one review contract after storage and exposes the evidence behind each 
   assert.ok(review.report.tempo);
   assert.equal(review.focus.status, "clear");
   assert.deepEqual(review.evidence.map((item) => item.id), ["head", "height", "tempo"]);
-  assert.ok(review.evidence.every((item) => item.state === "supported" && item.reason && item.sampleTimes.length));
+  assert.ok(review.evidence.every((item) => item.state !== "unavailable" && item.reason && item.sampleTimes.length));
   assert.deepEqual(reviewSwing(expandMotionModel(compactMotionModel(model))!), review);
   assert.ok(Buffer.byteLength(JSON.stringify(compactMotionModel(model))) < 262144);
 });

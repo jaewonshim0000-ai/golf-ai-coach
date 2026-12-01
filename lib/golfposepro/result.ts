@@ -5,6 +5,8 @@ import { GPP_PHASES, detectSwingPhases, wristY, type GppLandmark, type GppPhase,
 export const GPP_VERSION = 1;
 /** ponytail: a minute at 30 fps, about five minutes of reading; longer clips need a trim. */
 export const MAX_FRAMES = 1800;
+/** The stored track: at most the 128 frames a saved model allows, from this long before the swing. */
+const TRACK_FRAMES = 128, LEAD_SECONDS = 2;
 
 /** Everything GolfPosePro produces for one clip, as stored with the swing. */
 export type GolfPoseProResult = {
@@ -84,13 +86,15 @@ export function golfPoseProResult(all: (GppLandmark[] | null)[], fps: number, wi
     wristY: wrist,
     phases, swingStart, swingEnd, keyFrames,
   };
-  // Frames around the swing, evenly thinned, for the stored overlay track.
-  const margin = Math.round(fps / 2);
-  let around = poses.flatMap((pose, frame) => pose && frame >= swingStart - margin && frame <= swingEnd + margin ? [frame] : []);
+  // Frames around the swing, evenly thinned, for the stored overlay track. GolfPosePro's swing
+  // start often fires near the top, so the track reaches LEAD_SECONDS further back: rhythm times
+  // the backswing from the resting setup before the takeaway.
+  const first = Math.min(swingStart, phases.Top[0]) - Math.round(LEAD_SECONDS * fps), last = swingEnd + Math.round(fps / 2);
+  let around = poses.flatMap((pose, frame) => pose && frame >= first && frame <= last ? [frame] : []);
   if (around.length < 8) around = poses.flatMap((pose, frame) => pose ? [frame] : []);
   if (around.length < 8) return { result, track: [] };
-  const step = Math.max(1, around.length / 96);
-  const chosen = [...new Set(Array.from({ length: Math.min(96, around.length) }, (_, n) => around[Math.floor(n * step)]!))];
+  const step = Math.max(1, around.length / TRACK_FRAMES);
+  const chosen = [...new Set(Array.from({ length: Math.min(TRACK_FRAMES, around.length) }, (_, n) => around[Math.floor(n * step)]!))];
   const track = chosen.map((frame) => ({
     t: frameTime(result, frame), landmarks: [],
     imageLandmarks: poses[frame]!.map((p) => ({ x: p.x, y: p.y, z: 0, visibility: p.visibility ?? 0 })),

@@ -443,6 +443,37 @@ describe("projected swing movement", () => {
   });
 });
 
+/** Hands on an arc around the shoulders: still until 0.5 s, a takeaway that starts slowly and
+ * sideways, top at 1.3 s, impact at 1.55 s, then the finish. Rhythm is 3.2:1. */
+function arcSwing(rate: number, from = 0): PoseFrame[] {
+  const angle = (t: number) => t <= 0.5 ? 0 : t <= 1.3 ? 150 * ((t - 0.5) / 0.8) ** 2 :
+    t <= 1.55 ? 150 * (1 - ((t - 1.3) / 0.25) ** 2) : -150 * Math.min(1, (t - 1.55) / 0.4);
+  return Array.from({ length: Math.round((2.2 - from) * rate) + 1 }, (_, n) => {
+    const frame = structuredClone(swing()[0]!), t = from + n / rate, a = angle(t) * Math.PI / 180;
+    frame.t = t;
+    for (const joint of [15, 16]) Object.assign(frame.imageLandmarks![joint]!, { x: 0.5 + 0.3 * Math.sin(a), y: 0.36 + 0.3 * Math.cos(a) });
+    return frame;
+  });
+}
+
+describe("rhythm from the setup", () => {
+  it("starts the backswing where the hands leave a still setup, not once they have clearly moved", () => {
+    for (const rate of [30, 60]) {
+      const frames = arcSwing(rate);
+      const report = analyseMotion(frames, 1, "face_on");
+      // The hands barely move in the first tenth of a second, so the measured start lags a little.
+      assert.ok(report.tempo && Math.abs(report.tempo.backswing - 0.8) <= 0.1, `${rate} fps: ${report.tempo?.backswing}s back`);
+      assert.ok(Math.abs(report.tempo.ratio - 3.2) <= 0.45, `${rate} fps: ${report.tempo.ratio}:1`);
+    }
+  });
+
+  it("withholds rhythm when the recording starts after the takeaway", () => {
+    const report = analyseMotion(arcSwing(30, 0.75), 1, "face_on");
+    assert.ok(report.phases, "body positions are still read");
+    assert.equal(report.tempo, null);
+  });
+});
+
 describe("hands hidden just after contact", () => {
   it("times the swing when a rising sample brackets contact before the hands disappear", () => {
     const frames = faceOnSwing();
@@ -452,6 +483,11 @@ describe("hands hidden just after contact", () => {
     assert.ok(timing);
     assert.equal(frames[timing.phases.top]!.t.toFixed(2), "1.44");
     assert.equal(frames[timing.phases.impact]!.t.toFixed(2), "1.76");
+    // At 60 fps the hands can vanish right after the bottom; back at setup height, that bottom is contact.
+    const atSetup = faceOnSwing();
+    for (const frame of atSetup) if (frame.t > 1.77 && frame.t < 2.07) for (const joint of [15, 16]) frame.imageLandmarks![joint]!.visibility = 0.1;
+    const timed = findAutomaticTiming(atSetup, 1, "face_on");
+    assert.equal(atSetup[timed!.phases.impact]!.t.toFixed(2), "1.76");
     // Hidden contact itself is still never bridged.
     const hiddenContact = faceOnSwing();
     for (const frame of hiddenContact) if (frame.t > 1.65 && frame.t < 1.95) for (const joint of [15, 16]) frame.imageLandmarks![joint]!.visibility = 0.1;

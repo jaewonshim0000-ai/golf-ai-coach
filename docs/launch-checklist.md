@@ -1,0 +1,211 @@
+# Launch checklist
+
+Written 2026-12-02 against `main` at `0efaa71` (after PR #52). It lists what is still needed before strangers can sign up, pay, and install the phone apps. It replaces the "Decisions only you can make" list in `commercial-readiness.md`.
+
+The phone apps load the website, so every website step below also fixes the apps. Do Part 1 first.
+
+## What was checked
+
+- **Production settings on Vercel.**
+  - Set: Supabase, Stripe, the Anthropic key, `AI_MODEL=claude-sonnet-5` and `ENABLE_DEMO_MODE=false`.
+  - Not set: `NEXT_PUBLIC_SENTRY_DSN`.
+- **Production database.** Read-only requests with the public key:
+  - Migrations 0001–0012 are applied.
+  - **0013 is not.** The `claim_ai_answer` function is missing.
+- **Live pages.** The home page, pricing, privacy, terms, sign-in and sign-up pages, signed out. Pricing shows $9.99 a month, which comes from Stripe.
+- **AI calls.** The real model was called with the app's request settings. Answers finish normally. Ask Coach costs about half a cent an answer, and swing feedback about 3–5¢ a swing.
+- **Not checked:** any signed-in page on production, because Claude can't sign in as you. Also not checked: whether Stripe is in test or live mode, and whether Supabase sends email through custom SMTP.
+
+## Part 1: make the website real
+
+### 1. Apply migration 0013 (5 minutes, do it today)
+
+**Why:** without it, Ask Coach never calls the AI. Every question, even the first of the day, gets the rule-based answer and the note "You've used today's 5 AI coach answers".
+
+1. Open Supabase, select the project, then **SQL Editor → New query**.
+2. Paste all of `supabase/migrations/0013_ask_limit.sql`, then click **Run**.
+3. Open a new query, paste all of `supabase/seed/seed.sql`, and click **Run**. It is safe to re-run. It makes sure all 30 practice tests exist.
+4. **Check:** open Ask Coach and ask a question. You should get a written answer with no "used today's answers" note.
+
+### 2. Move to paid hosting plans
+
+- **Vercel:** the Hobby plan is for non-commercial use only. Upgrade the team to **Pro**, which costs about $20 a month per member.
+- **Supabase:** Free projects pause after a week without traffic and have no daily backups. Upgrade to **Pro**, about $25 a month, which keeps daily backups for 7 days.
+- Check both prices on vercel.com/pricing and supabase.com/pricing.
+
+### 3. Choose the domain before the apps go to the stores
+
+You can stay on `golf-ai-coach-alpha.vercel.app`, but a custom domain is needed for branded email (step 4). The store apps have the domain built in, so changing it later means shipping app updates.
+
+If you buy a domain:
+
+1. Add it in **Vercel → Project → Settings → Domains**.
+2. Tell Claude the domain. These need updating in code:
+   - `mobile/android/twa-manifest.json`
+   - `public/.well-known/assetlinks.json`
+   - `mobile/ios/capacitor.config.json`
+3. In **Supabase → Authentication → URL Configuration**:
+   - Set the Site URL to `https://<domain>`.
+   - Add `https://<domain>/auth/callback**` to the redirect URLs.
+4. In Stripe, point the webhook at `https://<domain>/api/stripe/webhook` (step 6).
+
+### 4. Make sign-up emails reach everyone
+
+Supabase's built-in mailer only sends to your project's team members. Strangers who sign up never get the confirmation email and can't reset a password.
+
+1. Create an account with an email service such as Resend, Postmark or Amazon SES.
+2. Verify your domain with it. Add the SPF, DKIM and DMARC DNS records it gives you.
+3. In **Supabase → Authentication → Emails → SMTP Settings**, turn on custom SMTP and enter the service's details.
+4. In **Supabase → Authentication → Sign In / Providers → Email**:
+   - Keep **Confirm email** on.
+   - Set the minimum password length to **8**, to match the sign-up form.
+5. **Check:** sign up with an address that is not on your Supabase team, such as a second Gmail. Confirm it, then try **Forgot password**.
+
+**Do not** turn on Supabase's CAPTCHA option yet. The app's forms don't send a CAPTCHA token, so every sign-in would fail. If you want bot protection, Claude can add Cloudflare Turnstile to the forms first.
+
+### 5. Finish the privacy policy and terms
+
+`/privacy` and `/terms` still show a "Draft for review" banner and bracketed placeholders. Send Claude these details, or edit `lib/legal.ts` yourself:
+
+- **Company or legal name** (your own name if you sell as an individual).
+- **Postal address.**
+- **Support email.** Use one on your domain.
+- **Governing law and courts**, for example "the laws of the State of California, courts of Santa Clara County".
+- **Supabase region:** Supabase → Project Settings → General.
+- **Backup days:** 7 on Supabase Pro.
+- **Refund policy.**
+- **Minimum age:** currently 16.
+
+Have a lawyer read both pages if you can. Then Claude sets `draft: false` and today's date, and the banner disappears.
+
+This PR already fixes one false statement. The policy said Anthropic never receives video frames. Since PR #52 it does: six still frames per swing, to write the swing feedback.
+
+### 6. Turn on real payments (Stripe live mode)
+
+The Stripe keys in Vercel date from the Nov 3 billing setup, so they are almost certainly test keys. To check, open **Upgrade**: a test-mode checkout shows a "Test mode" badge.
+
+**First, one test purchase:**
+
+1. On the live site, click **Upgrade**.
+2. Pay with card `4242 4242 4242 4242`, any future date and any CVC.
+3. **Profile** should show Premium.
+4. Click **Manage billing** and cancel. Profile should show "Premium ends …".
+
+If any step fails, stop and tell Claude.
+
+**Then switch to live:**
+
+1. In the Stripe dashboard, finish account activation: business details, bank account and identity.
+2. Turn off **Test mode**.
+3. Create the **Premium** product with a **$9.99 monthly** price. Copy its `price_…` id.
+4. Go to **Developers → Webhooks → Add endpoint**:
+   - URL: `https://<your domain>/api/stripe/webhook`
+   - Events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
+   - Copy its signing secret (`whsec_…`). The live secret is different from the test one.
+5. Go to **Settings → Billing → Customer portal** and save it in live mode. Allow cancelling, and updating the payment method.
+6. Set your public business name, statement descriptor and support email.
+7. Decide on tax. To collect it, turn on Stripe Tax and tell Claude, because Checkout then needs `automatic_tax`.
+8. In **Vercel → Settings → Environment Variables (Production)**, replace `STRIPE_SECRET_KEY` (`sk_live_…`), `STRIPE_PRICE_ID` and `STRIPE_WEBHOOK_SECRET`.
+9. In the Supabase SQL editor, run `delete from public.subscriptions;` to remove the test-mode rows. A leftover test customer makes live checkout fail.
+10. Redeploy in Vercel: **Deployments → … → Redeploy**.
+11. Buy Premium once with your own card, then refund yourself in Stripe.
+
+### 7. Cap the AI bill
+
+1. In the Anthropic Console, under **Settings → Limits**, set a monthly spend limit for the workspace that holds the production key. For example, $100 to start.
+2. Expected cost per player:
+   - Ask Coach: about $0.005 an answer.
+   - Swing feedback: about $0.03–0.05 a swing.
+   - A Premium player who uses every allowance (100 swings and 50 answers a day) could cost about $12 a month, more than the $9.99 price. Most players will use far less.
+   - If usage shows heavy users, lower Premium's 50 answers a day.
+
+### 8. See errors when they happen
+
+1. Create a free Sentry project for Next.js.
+2. In Vercel, set `NEXT_PUBLIC_SENTRY_DSN` to its DSN, then redeploy.
+
+Without it, failures such as the missing migration in step 1 go unnoticed.
+
+### 9. Final run-through with two accounts
+
+Use your account and the second test account from step 4, on a phone:
+
+- **Sign-up:** sign up, confirm the email, and complete onboarding.
+- **Swing:** record a swing and upload one. Each gets a score and written feedback.
+- **Practice:** run a practice test.
+- **Rounds:** log a round both ways (shot by shot and as a scorecard).
+- **Ask Coach:** ask a question.
+- **Isolation:** the second account must not see the first account's data.
+- **Account deletion:** delete the second account from **Profile**.
+
+## Part 2: Google Play (Android)
+
+The app is built and signed: `Desktop\Golf AI Coach Android\golf-ai-coach-1.0.0.aab`. The signing key is in `Documents\Golf AI Coach signing`. Back that folder up somewhere safe, because every future update must be signed with the same key.
+
+1. **Create a Play Console account.** It costs $25 once.
+   - **Personal account:** before the app can go public, it needs a **closed test with at least 12 testers, opted in for 14 days in a row**. That adds about two weeks.
+   - **Organization account:** skips the closed test, but needs a D-U-N-S number, which can take weeks.
+2. **Create the app** with package `com.golfaicoach.app` and upload the `.aab` to a closed test. Keep **Play App Signing** on.
+3. **Send Claude the app-signing SHA-256** from **App integrity → App signing** (the "App signing key certificate"). It must be added to `assetlinks.json`, or the app shows a browser address bar.
+4. **Store listing:**
+   - a 512 × 512 icon (`mobile/android/store_icon.png`)
+   - a 1024 × 500 feature graphic
+   - at least 2 phone screenshots
+   - a short and a full description (Claude can draft these and make the screenshots)
+5. **App content:**
+   - **Privacy policy URL:** `https://<domain>/privacy`.
+   - **Data safety:** the app collects email and name, photos and videos (swing clips), app activity and in-app purchase history. Data is encrypted in transit, and players can delete it.
+   - **Account deletion URL:** `https://<domain>/profile`. Signing in leads to **Delete account**.
+   - Content rating questionnaire, target age (16+), ads: none.
+6. **Payments:** see "Selling Premium inside the store apps" below. It must be settled before production review.
+7. **Release:** after the closed test, apply for production access, then send the release to review.
+
+## Part 3: Apple App Store (iPhone)
+
+Today's iPhone build is unsigned. It is only for sideloading and stops working after 7 days.
+
+1. **Join the Apple Developer Program.** It costs $99 a year, as an individual or as an organization with a D-U-N-S number.
+2. **Create an App Store Connect API key:** **Users and Access → Integrations → App Store Connect API**, role "App Manager". Add three GitHub secrets: the key's id, its issuer id and the `.p8` file. Claude then changes `.github/workflows/ios.yml` to sign the app and upload every build to TestFlight. No Mac or password is needed.
+3. **In App Store Connect, create the app** with bundle id `com.golfaicoach.app`.
+4. **Listing:**
+   - iPhone 6.9-inch screenshots (1320 × 2868)
+   - description and keywords
+   - support URL and privacy policy URL
+   - age rating
+   - the **App Privacy** answers, the same data as Play's Data safety form
+5. **App Review information:** give the reviewer the email and password of a working account with some data in it. Apple rejects apps it cannot sign in to.
+6. **Two rejection risks to plan for:**
+   - **Guideline 4.2, minimum functionality:** Apple rejects apps that are only a website in a wrapper. The camera recording and swing analysis help. If it is rejected, native additions such as push reminders or offline round logging are the usual fix.
+   - **Payments:** today the iOS app opens Stripe Checkout inside the app (`*.stripe.com` is allowed in `capacitor.config.json`). Outside the US, that is a rejection. See the next section.
+
+## Selling Premium inside the store apps
+
+Apple and Google take a fee on digital subscriptions sold inside their apps. Their rules differ by country. Pick one option before submitting:
+
+- **A. The store apps don't sell (simplest).** Hide Upgrade and Pricing in the store apps. Players subscribe on the website, and Premium then works in the app too.
+  - Small code change.
+  - Widely used, but Apple can still ask for in-app purchase.
+- **B. US-only launch, link out to the website.**
+  - On US storefronts, Apple currently allows a button that opens your own checkout in Safari.
+  - Google allows the same through its external content links program, which needs enrollment and charges its own fee.
+  - Small code change.
+- **C. In-app purchase:** Apple In-App Purchase plus Google Play Billing, for example through RevenueCat.
+  - Allowed everywhere.
+  - The stores take 15% under their small-business programs.
+  - The biggest build: weeks, and native code in both apps.
+
+Starting with A, and adding B or C if store sales matter, is the lowest-risk path.
+
+## Decisions only you can make
+
+1. **Domain:** keep the vercel.app address or buy one (step 3).
+2. **Legal details** (step 5).
+3. **Tax collection and refund policy** (steps 5 and 6).
+4. **Play account type:** personal (12 testers for 14 days) or organization (D-U-N-S).
+5. **Store payments:** option A, B or C.
+6. **Premium's AI answers:** keep 50 a day or lower it (step 7).
+
+## What stays as it is
+
+- **Demo mode** (`ENABLE_DEMO_MODE`): a switch for local development only. It runs only when Supabase is not configured, so production can't reach it. The unit tests use its in-memory store.
+- **Score calibration** (`/swing/calibrate`): returns 404 outside `npm run dev`.

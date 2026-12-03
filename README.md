@@ -13,6 +13,8 @@ Without a database connection, the app shows a setup screen. For disposable samp
 
 ## Connect real accounts and deploy
 
+Before inviting players or submitting the phone apps, work through [docs/launch-checklist.md](docs/launch-checklist.md).
+
 Public app: [golf-ai-coach-alpha.vercel.app](https://golf-ai-coach-alpha.vercel.app). The existing Vercel project is connected to this GitHub repository; pushes to `main` create a production deployment. Players use that HTTPS address and their own accounts. The local development server is not needed for the public app.
 
 1. Create or use a Supabase project.

@@ -19,8 +19,8 @@ export const CHAPTERS: Chapter[] = [
     kicker: "Swing Lab",
     title: "Every swing,",
     em: "scored.",
-    lede: "Film a swing on your phone, face on or down the line. Your body is tracked frame by frame right in the browser, the swing is scored out of 10, and you get the one fault to fix first, with drills for it. A trend line shows whether it is getting better.",
-    stats: [["5", "swing checks"], ["1", "fix at a time"], ["0", "video sent to AI"]],
+    lede: "Film a swing on your phone, face on or down the line. Your body is tracked frame by frame right in the browser and the swing is scored out of 10. The coach then reads six frames of it with the measurements and tells you what to fix first, with drills for it. A trend line shows whether it is getting better.",
+    stats: [["5", "swing checks"], ["6", "frames the coach reads"], ["3", "fixes, worst first"]],
   },
   {
     num: "02",

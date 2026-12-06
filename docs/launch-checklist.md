@@ -4,6 +4,25 @@ Written 2026-12-02 against `main` at `0efaa71` (after PR #52). It lists what is 
 
 The phone apps load the website, so every website step below also fixes the apps. Do Part 1 first.
 
+## Status on 2026-12-05
+
+Everything Claude can do without your accounts is done. What's left needs you to sign in somewhere, pay, or decide.
+
+| Step | State |
+|---|---|
+| 1. Migration 0013 | **Not applied** in production (checked 2026-12-05). Yours: 5 minutes in the Supabase SQL editor. |
+| 2. Paid hosting | Yours: Vercel Pro and Supabase Pro. |
+| 3. Domain | Yours to decide. Once you tell Claude, Claude updates the three app files. |
+| 4. Sign-up email | Yours: email service, DNS records, Supabase SMTP. |
+| 5. Privacy and terms | Supabase region filled in (North Virginia, found from the database address). The rest needs your details. |
+| 6. Stripe | Yours: one test purchase, then live mode. |
+| 7. AI spend limit | Yours: Anthropic Console. |
+| 8. Sentry | Code ready. Yours: create the project, set the DSN. |
+| 9. Run-through | Yours, with two accounts on a phone. |
+| Google Play | Listing, screenshots and feature graphic drafted (`mobile/android/store/`). One swing screenshot needed from you. |
+| App Store | Listing and iPhone screenshots drafted (`mobile/ios/store/`). Signing workflow ready (`.github/workflows/testflight.yml`); needs your four secrets. |
+| Store payments | Option A built (PR #54). |
+
 ## What was checked
 
 - **Production settings on Vercel.**
@@ -71,7 +90,6 @@ Supabase's built-in mailer only sends to your project's team members. Strangers 
 - **Postal address.**
 - **Support email.** Use one on your domain.
 - **Governing law and courts**, for example "the laws of the State of California, courts of Santa Clara County".
-- **Supabase region:** Supabase → Project Settings → General.
 - **Backup days:** 7 on Supabase Pro.
 - **Refund policy.**
 - **Minimum age:** currently 16.
@@ -161,18 +179,13 @@ The app is built and signed: `Desktop\Golf AI Coach Android\golf-ai-coach-1.0.0.
 Today's iPhone build is unsigned. It is only for sideloading and stops working after 7 days.
 
 1. **Join the Apple Developer Program.** It costs $99 a year, as an individual or as an organization with a D-U-N-S number.
-2. **Create an App Store Connect API key:** **Users and Access → Integrations → App Store Connect API**, role "App Manager". Add three GitHub secrets: the key's id, its issuer id and the `.p8` file. Claude then changes `.github/workflows/ios.yml` to sign the app and upload every build to TestFlight. No Mac or password is needed.
+2. **Create an App Store Connect API key and add four GitHub secrets.** The steps are in `mobile/README.md` → "TestFlight and the App Store from Windows". Then **Actions → TestFlight → Run workflow** signs the app and uploads it. No Mac or password is needed.
 3. **In App Store Connect, create the app** with bundle id `com.golfaicoach.app`.
-4. **Listing:**
-   - iPhone 6.9-inch screenshots (1320 × 2868)
-   - description and keywords
-   - support URL and privacy policy URL
-   - age rating
-   - the **App Privacy** answers, the same data as Play's Data safety form
-5. **App Review information:** give the reviewer the email and password of a working account with some data in it. Apple rejects apps it cannot sign in to.
+4. **Listing:** everything is drafted in `mobile/ios/store/listing.md`: name, subtitle, keywords, description, App Privacy answers, reviewer notes, and four 6.9-inch screenshots. The app is iPhone-only, so no iPad screenshots are needed.
+5. **App Review information:** give the reviewer the email and password of a working account with some data in it, ideally Premium. Apple rejects apps it cannot sign in to.
 6. **Two rejection risks to plan for:**
    - **Guideline 4.2, minimum functionality:** Apple rejects apps that are only a website in a wrapper. The camera recording and swing analysis help. If it is rejected, native additions such as push reminders or offline round logging are the usual fix.
-   - **Payments:** today the iOS app opens Stripe Checkout inside the app (`*.stripe.com` is allowed in `capacitor.config.json`). Outside the US, that is a rejection. See the next section.
+   - **Payments:** the app no longer sells or links to Premium (option A). Apple can still ask for in-app purchase. See the next section.
 
 ## Selling Premium inside the store apps
 

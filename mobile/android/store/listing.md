@@ -42,7 +42,7 @@ Download everything you've recorded, or delete your account and all of it from P
 | Feature graphic | `feature-graphic.png` | 1024 × 500 |
 | Phone screenshots (2–8) | `1-practice.png`, `2-round.png`, `3-strokes-gained.png`, `4-handicap.png` | 1080 × 1920 |
 
-The screenshots use the app's demo player, Alex Mercer, who is made up. **A swing screenshot is missing**, and the swing is the main feature. The demo player has no swing video, and a tour pro's clip can't go in a store listing. Analyse one of your own swings on your phone, take a screenshot of the result, and send it to Claude. Claude frames it like the others with `frame.html` and `shoot.mjs` (headless Chrome).
+The screenshots use the app's demo player, Alex Mercer, who is made up. **A swing screenshot is missing**, and the swing is the main feature. The demo player has no swing video, and a tour pro's clip can't go in a store listing. Analyse one of your own swings on your phone, take a screenshot of the result, and send it to Claude. Claude frames it like the others with `mobile/store-art/` (headless Chrome).
 
 ## App content answers
 

@@ -53,9 +53,21 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+/**
+ * Flags the store apps before first paint, so `.web-only` purchase buttons
+ * never flash. Android's TWA opens with an android-app:// referrer, the iOS
+ * shell injects window.Capacitor; sessionStorage keeps the flag for the rest
+ * of the app's session, which the website in a browser tab never shares.
+ */
+const STORE_APP = `try{var s=sessionStorage;if(s.storeApp||document.referrer.indexOf("android-app://com.golfaicoach.app")===0||window.Capacitor){s.storeApp=1;document.documentElement.setAttribute("data-store-app","")}}catch(e){}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${anton.variable} ${interTight.variable}`}>
+    // The script above adds an attribute React didn't render.
+    <html lang="en" className={`${anton.variable} ${interTight.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: STORE_APP }} />
+      </head>
       <body>{children}</body>
     </html>
   );

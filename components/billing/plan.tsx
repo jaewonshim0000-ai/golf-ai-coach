@@ -35,7 +35,7 @@ function Submit({
 /** Opens Stripe Checkout; a player who already pays lands in the billing portal instead. */
 export function UpgradeButton({ size, variant, className }: { size?: Size; variant?: "primary" | "gold"; className?: string }) {
   return (
-    <form action={upgradeAction}>
+    <form action={upgradeAction} className="web-only">
       <Submit size={size} variant={variant} className={className}>
         <Sparkle className={cn("h-3.5 w-3.5", variant !== "gold" && "text-gold")} /> Upgrade to Premium
       </Submit>
@@ -46,7 +46,7 @@ export function UpgradeButton({ size, variant, className }: { size?: Size; varia
 /** Stripe's customer portal: card, invoices, cancelling. */
 export function ManageBillingButton({ size, variant = "secondary" }: { size?: Size; variant?: ButtonProps["variant"] }) {
   return (
-    <form action={manageBillingAction}>
+    <form action={manageBillingAction} className="web-only">
       <Submit variant={variant} size={size}>Manage billing</Submit>
     </form>
   );
@@ -148,17 +148,17 @@ export function UpgradeProvider({ price, children }: { price: Price | null; chil
             <h2 id="upgrade-title" className="dsp text-[34px] leading-[0.98]">{reason?.title}</h2>
             <p className="text-[14px] leading-normal text-fg-muted">{reason?.message}</p>
           </div>
-          <div className="rounded-[22px] bg-surface px-4 py-1.5">
+          <div className="web-only rounded-[22px] bg-surface px-4 py-1.5">
             <PlanTable compact />
           </div>
-          <div className="flex flex-col gap-2">
+          <div className="web-only flex flex-col gap-2">
             <UpgradeButton size="lg" className="shadow-[var(--shadow-accent)]" />
             <p className="text-center text-[13px] text-fg-subtle">{priceText(price)} · cancel any time</p>
           </div>
           <Link
             href="/pricing"
             onClick={() => setReason(null)}
-            className="self-center text-[13px] font-bold text-accent underline underline-offset-[3px]"
+            className="web-only self-center text-[13px] font-bold text-accent underline underline-offset-[3px]"
           >
             Compare plans
           </Link>
@@ -187,7 +187,7 @@ export function UpgradePrompt({ title, message }: UpgradeReason) {
           </p>
           <p className="mt-1 text-[13px] leading-relaxed text-fg-muted">{message}</p>
         </div>
-        <Button type="button" size="sm" onClick={() => upgrade({ title, message })}>
+        <Button type="button" size="sm" onClick={() => upgrade({ title, message })} className="web-only">
           <Sparkle className="h-3.5 w-3.5 text-gold" /> Unlock with Premium
         </Button>
       </CardContent>
@@ -253,7 +253,7 @@ export function PlanCard({ billing, askedToday, notice }: { billing: Billing; as
         <h2 id="plan-title" className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#c9ccbf]">
           {premium ? "Premium" : "Free plan"} · this month
         </h2>
-        <Link href="/pricing" className="text-[12px] font-bold text-gold underline underline-offset-2">
+        <Link href="/pricing" className="web-only text-[12px] font-bold text-gold underline underline-offset-2">
           Compare plans
         </Link>
       </div>
@@ -275,12 +275,12 @@ export function PlanCard({ billing, askedToday, notice }: { billing: Billing; as
       </p>
       {premium ? (
         billing.status ? (
-          <form action={manageBillingAction}>
+          <form action={manageBillingAction} className="web-only">
             <InkSubmit className="border-[1.5px] border-white/60 bg-transparent">Manage billing</InkSubmit>
           </form>
         ) : null
       ) : (
-        <form action={upgradeAction}>
+        <form action={upgradeAction} className="web-only">
           <InkSubmit className="bg-accent">
             <Sparkle className="h-[13px] w-[13px] text-gold" /> Upgrade to Premium
           </InkSubmit>

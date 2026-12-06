@@ -82,8 +82,10 @@ export function AuthShell({ hero, children }: { hero: Hero; children: React.Reac
       <div className="sheet-rise relative z-10 -mt-8 min-h-[calc(100svh-368px)] rounded-t-[32px] bg-surface px-5 pb-32 pt-6 md:mx-auto md:max-w-md md:rounded-[32px] md:pb-6">
         {children}
         <p className="mt-6 text-center text-[12px] text-fg-subtle">
-          <Link href="/pricing" className="underline underline-offset-2">Pricing</Link>
-          {" · "}
+          <span className="web-only">
+            <Link href="/pricing" className="underline underline-offset-2">Pricing</Link>
+            {" · "}
+          </span>
           <Link href="/privacy" className="underline underline-offset-2">Privacy</Link>
           {" · "}
           <Link href="/terms" className="underline underline-offset-2">Terms</Link>

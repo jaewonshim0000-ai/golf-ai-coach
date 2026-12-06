@@ -59,7 +59,7 @@ export function MobileLanding() {
         );
       })}
 
-      <Link href="/pricing" className="self-center py-1.5 text-[14px] font-bold text-accent underline underline-offset-[3px]">
+      <Link href="/pricing" className="web-only self-center py-1.5 text-[14px] font-bold text-accent underline underline-offset-[3px]">
         Free to start. See plans and pricing
       </Link>
 

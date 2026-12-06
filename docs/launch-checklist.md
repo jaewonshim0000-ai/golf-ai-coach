@@ -147,11 +147,7 @@ The app is built and signed: `Desktop\Golf AI Coach Android\golf-ai-coach-1.0.0.
    - **Organization account:** skips the closed test, but needs a D-U-N-S number, which can take weeks.
 2. **Create the app** with package `com.golfaicoach.app` and upload the `.aab` to a closed test. Keep **Play App Signing** on.
 3. **Send Claude the app-signing SHA-256** from **App integrity → App signing** (the "App signing key certificate"). It must be added to `assetlinks.json`, or the app shows a browser address bar.
-4. **Store listing:**
-   - a 512 × 512 icon (`mobile/android/store_icon.png`)
-   - a 1024 × 500 feature graphic
-   - at least 2 phone screenshots
-   - a short and a full description (Claude can draft these and make the screenshots)
+4. **Store listing:** everything is drafted in `mobile/android/store/listing.md`: name, descriptions, the icon, a 1024 × 500 feature graphic and four phone screenshots. One swing screenshot from your own phone is still needed.
 5. **App content:**
    - **Privacy policy URL:** `https://<domain>/privacy`.
    - **Data safety:** the app collects email and name, photos and videos (swing clips), app activity and in-app purchase history. Data is encrypted in transit, and players can delete it.
@@ -196,13 +192,15 @@ Apple and Google take a fee on digital subscriptions sold inside their apps. The
 
 Starting with A, and adding B or C if store sales matter, is the lowest-risk path.
 
+**Option A is built.** Inside the store apps, every Upgrade, Manage billing and Pricing button or link is hidden (the `web-only` class, flagged in `app/layout.tsx`), and the iOS app no longer opens Stripe pages. The website is unchanged. The limit messages still say "Upgrade to Premium for …" as text, with no button, because the database returns the same words. If a reviewer objects, that wording needs a migration.
+
 ## Decisions only you can make
 
 1. **Domain:** keep the vercel.app address or buy one (step 3).
 2. **Legal details** (step 5).
 3. **Tax collection and refund policy** (steps 5 and 6).
 4. **Play account type:** personal (12 testers for 14 days) or organization (D-U-N-S).
-5. **Store payments:** option A, B or C.
+5. **Store payments:** option A is built. Switch to B or C only if store sales matter.
 6. **Premium's AI answers:** keep 50 a day or lower it (step 7).
 
 ## What stays as it is

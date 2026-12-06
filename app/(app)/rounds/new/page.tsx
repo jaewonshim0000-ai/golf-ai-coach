@@ -51,7 +51,7 @@ export default async function NewRoundPage() {
             {left !== null ? (
               <p className="text-[13px] text-fg-muted">
                 {left} of your free rounds left this month.{" "}
-                <Link href="/pricing" className="text-accent">
+                <Link href="/pricing" className="web-only text-accent">
                   Premium is unlimited.
                 </Link>
               </p>

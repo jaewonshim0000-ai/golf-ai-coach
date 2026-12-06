@@ -181,7 +181,7 @@ export function AskAgent() {
                   <button
                     type="button"
                     onClick={() => upgrade({ title: "More AI coach answers", message: `${askLimitMessage("free")}.` })}
-                    className="press dsp inline-flex h-9 items-center gap-1.5 self-start rounded-full bg-accent-soft px-3.5 text-[11px] text-accent-strong"
+                    className="web-only press dsp inline-flex h-9 items-center gap-1.5 self-start rounded-full bg-accent-soft px-3.5 text-[11px] text-accent-strong"
                   >
                     <Sparkles className="h-3.5 w-3.5" /> {ASK_PER_DAY.premium} a day with Premium
                   </button>

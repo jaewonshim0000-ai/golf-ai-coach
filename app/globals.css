@@ -580,3 +580,12 @@ body {
 .menu-sheet[open] .menu-section:nth-of-type(4) {
   animation-delay: 0.46s;
 }
+
+/*
+  Inside the Play Store and App Store apps (flagged in app/layout.tsx) nothing
+  may sell Premium or link to where it is sold: the stores require their own
+  payments for that. Players subscribe on the website instead.
+*/
+[data-store-app] .web-only {
+  display: none !important;
+}

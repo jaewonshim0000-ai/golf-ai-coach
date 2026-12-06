@@ -5,6 +5,6 @@
   "backgroundColor": "#ece9e0",
   "server": {
     "url": "https://golf-ai-coach-alpha.vercel.app/practice",
-    "allowNavigation": ["golf-ai-coach-alpha.vercel.app", "*.stripe.com"]
+    "allowNavigation": ["golf-ai-coach-alpha.vercel.app"]
   }
 }

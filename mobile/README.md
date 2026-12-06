@@ -92,7 +92,7 @@ Camera recording, uploads and MediaPipe work there as they do in Safari.
 ### The App Store app: needs a Mac and an Apple account
 
 `mobile/ios` holds a Capacitor 8 project. It loads `/practice` on the live site and keeps
-the site and `*.stripe.com` inside the app. It has camera, microphone and photo-library
+the site inside the app (Stripe pages open in Safari). It has camera, microphone and photo-library
 permission text, the app icon and a launch screen, and it uses Swift Package Manager, so
 no CocoaPods are needed. CI builds an unsigned iPhone `.ipa` whenever `mobile/ios` changes
 (`.github/workflows/ios.yml`).
@@ -112,9 +112,27 @@ In Xcode, select the **App** target → Signing & Capabilities, and choose your 
 - **Apple Developer Program ($99/yr):** use Product → Archive → Distribute App → App
   Store Connect, then TestFlight or App Review.
 
-No Mac? A cloud Mac service such as Codemagic, Ionic Appflow, or a GitHub Actions
-`macos` runner with your signing certificate and provisioning profile stored as secrets
-can run the same steps. Either way you need the developer account to sign.
+### TestFlight and the App Store from Windows
+
+`.github/workflows/testflight.yml` signs the app and uploads it to App Store Connect on a
+GitHub macOS runner. It needs the Apple Developer Program and four repository secrets
+(GitHub → Settings → Secrets and variables → Actions):
+
+1. In App Store Connect → Users and Access → Integrations → **App Store Connect API**,
+   create a Team key with the **Admin** role (cloud signing needs it). Download the
+   `.p8` file; Apple only lets you download it once.
+2. Add the secrets:
+   - `ASC_KEY_ID`: the key's Key ID.
+   - `ASC_ISSUER_ID`: the Issuer ID shown above the keys list.
+   - `ASC_KEY_P8`: the whole text of the `.p8` file, including the BEGIN and END lines.
+   - `APPLE_TEAM_ID`: Membership details → Team ID, at developer.apple.com/account.
+3. Create the app in App Store Connect (bundle id `com.golfaicoach.app`), then run
+   **Actions → TestFlight → Run workflow**. The build appears under TestFlight after
+   Apple processes it, usually within 30 minutes.
+
+The run number is the build number, so every run is a new build. The app is iPhone-only
+(no iPad screenshots needed) and declares that it uses no non-exempt encryption, so
+uploads skip the export compliance question.
 
 ### Your own iPhone from Windows, with a free Apple ID
 
@@ -139,10 +157,10 @@ it; nothing in the app is lost. A free ID can hold 3 such apps at a time.
 
 - **Guideline 4.2, minimum functionality.** Apple rejects apps that are "just a
   website". The camera-driven swing analysis helps, but expect questions.
-- **Guideline 3.1.1, in-app purchase.** Selling Premium through Stripe inside the iOS
-  app is allowed on the US storefront, as an external purchase link. Most other
-  storefronts need in-app purchase, or Premium has to be unavailable for purchase inside
-  the app. Decide this before you submit.
+- **Guideline 3.1.1, in-app purchase.** The store apps don't sell Premium: every
+  Upgrade, Manage billing and Pricing button is hidden inside them (option A in
+  `docs/launch-checklist.md`). Players subscribe on the website and Premium works in the
+  app too.
 - **Email links.** Sign-up confirmation and password-reset links open in Safari, not the
   app. The player then signs in inside the app with their password. Making them open the
   app needs Universal Links (an `apple-app-site-association` file plus an Associated

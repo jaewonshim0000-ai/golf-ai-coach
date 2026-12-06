@@ -12,11 +12,12 @@ ws.onmessage = (e) => {
 };
 const send = (method, params = {}) => new Promise((r) => (waiting.set(++id, r), ws.send(JSON.stringify({ id, method, params }))));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+await send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
 await send("Emulation.setDeviceMetricsOverride", { width: +w, height: +h, deviceScaleFactor: +scale, mobile: +w < 600 });
 for (const shot of shots) {
   const [name, url] = shot.split(/=(.*)/);
   await send("Page.navigate", { url });
-  await sleep(6000);
+  await sleep(url.startsWith("file:") ? 1500 : 6000);
   await send("Runtime.evaluate", { expression: "document.querySelectorAll('nextjs-portal').forEach(e => e.remove())" });
   await sleep(300);
   const { data } = await send("Page.captureScreenshot", { format: "png" });

@@ -130,6 +130,47 @@ export function missPattern(points: [number, number][], goal: PracticeGoal, tole
   };
 }
 
+/**
+ * The shot pattern as a launch monitor draws it: an oval round the balls,
+ * fitted from their spread, two standard deviations along each of its own
+ * axes (about 86% of a normal pattern falls inside). It comes out long and
+ * thin when the misses are, and tilts when long misses also go one way.
+ * Points are [left/right, short/long]; null under three balls.
+ */
+export function dispersionOval(points: [number, number][]) {
+  if (points.length < 3) return null;
+  const n = points.length;
+  const cx = points.reduce((sum, [x]) => sum + x, 0) / n;
+  const cy = points.reduce((sum, [, y]) => sum + y, 0) / n;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const [x, y] of points) {
+    sxx += (x - cx) ** 2;
+    syy += (y - cy) ** 2;
+    sxy += (x - cx) * (y - cy);
+  }
+  [sxx, syy, sxy] = [sxx / (n - 1), syy / (n - 1), sxy / (n - 1)];
+  const mid = (sxx + syy) / 2;
+  const half = Math.hypot((sxx - syy) / 2, sxy);
+  // Radians from the left-right line to the oval's long axis.
+  const angle = Math.atan2(2 * sxy, sxx - syy) / 2;
+  // A floor keeps misses typed as sideways-only an oval rather than a line.
+  const rx = Math.max(0.5, 2 * Math.sqrt(mid + half));
+  const ry = Math.max(0.5, 2 * Math.sqrt(Math.max(0, mid - half)));
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return {
+    cx,
+    cy,
+    rx,
+    ry,
+    angle,
+    /** Left to right and short to long, edge to edge. */
+    width: 2 * Math.hypot(rx * cos, ry * sin),
+    depth: 2 * Math.hypot(rx * sin, ry * cos),
+  };
+}
+
+export type DispersionOval = NonNullable<ReturnType<typeof dispersionOval>>;
+
 /** The goal that attacks a weakness, by where on the course it costs strokes. */
 export function goalForWeakness(weakness: { category: string; key: string } | null): GoalId {
   if (!weakness) return "iron_accuracy";

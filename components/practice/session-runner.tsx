@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useState, type ReactNode } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, RotateCcw, X } from "lucide-react";
 
 import { completeSessionAction, recordAttemptAction } from "@/app/actions";
@@ -69,20 +69,59 @@ export function SessionRunner({
     (id: string, value: boolean) => setDirty((now) => (now[id] === value ? now : { ...now, [id]: value })),
     [],
   );
-  // ponytail: the clock lives in this tab; a reload restarts the block's
-  // count. Store the start time if players come to rely on it across reloads.
-  const [elapsed, setElapsed] = useState<Record<string, number>>({});
-  const [running, setRunning] = useState(false);
+  // The clock runs from a start time, not from ticks, so a phone locked
+  // between shots (which stops timers) still counts, and it is kept on the
+  // device so a reload does not start the block again.
+  const [banked, setBanked] = useState<Record<string, number>>({});
+  const [run, setRun] = useState<{ id: string; since: number } | null>(null);
+  const [now, setNow] = useState(0);
+  const loaded = useRef(false);
+  const clockKey = `practice-clock:${session.id}`;
   const item = items[current];
+  const running = run !== null;
 
   useEffect(() => {
-    if (!running || !item) return;
-    const timer = window.setInterval(
-      () => setElapsed((now) => ({ ...now, [item.id]: (now[item.id] ?? 0) + 1 })),
-      1000,
-    );
+    try {
+      const saved = JSON.parse(localStorage.getItem(clockKey) ?? "null");
+      if (saved) {
+        setBanked(saved.banked ?? {});
+        setRun(saved.run ?? null);
+      }
+    } catch {
+      // A clock is not worth failing the session over.
+    }
+    loaded.current = true;
+  }, [clockKey]);
+  useEffect(() => {
+    if (loaded.current) localStorage.setItem(clockKey, JSON.stringify({ banked, run }));
+  }, [clockKey, banked, run]);
+  useEffect(() => {
+    if (!run) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [running, item]);
+  }, [run]);
+
+  const bank = (from: { id: string; since: number }) =>
+    setBanked((was) => ({ ...was, [from.id]: (was[from.id] ?? 0) + Math.max(0, Math.round((Date.now() - from.since) / 1000)) }));
+  // A running clock follows the drill on screen, and stops at the wrap-up.
+  useEffect(() => {
+    if (!run || run.id === item?.id) return;
+    bank(run);
+    setRun(item ? { id: item.id, since: Date.now() } : null);
+  }, [run, item]);
+  const toggleClock = () => {
+    if (run) {
+      bank(run);
+      setRun(null);
+    } else if (item) setRun({ id: item.id, since: Date.now() });
+  };
+  const elapsed = Object.fromEntries(
+    items.map((block) => [
+      block.id,
+      (banked[block.id] ?? 0) + (run?.id === block.id ? Math.max(0, Math.floor((now - run.since) / 1000)) : 0),
+    ]),
+  );
 
   const tests = items.filter((candidate) => candidate.block === "skill");
   const canFinish = attempts.length > 0 && tests.every(logged) && Object.values(dirty).every((value) => !value);
@@ -165,14 +204,14 @@ export function SessionRunner({
                 <RoundButton
                   tone="hero"
                   label="Reset the clock"
-                  onClick={() => setElapsed((now) => ({ ...now, [item.id]: 0 }))}
+                  onClick={() => setBanked((was) => ({ ...was, [item.id]: 0 }))}
                 >
                   <RotateCcw className="h-4 w-4" />
                 </RoundButton>
               ) : null}
               <button
                 type="button"
-                onClick={() => setRunning((on) => !on)}
+                onClick={toggleClock}
                 aria-label={`${running ? "Pause" : "Start"} the clock, ${clock} ${seconds < 0 ? "over" : "left"}`}
                 role="timer"
                 className={cn(
@@ -465,6 +504,8 @@ function FinishStep({
   footer?: ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(completeSessionAction, IDLE);
+  // Kept in state: React empties a form's own fields after its action runs, even when it fails.
+  const [reflection, setReflection] = useState("");
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
@@ -482,6 +523,8 @@ function FinishStep({
         <GroupLabel>Reflection</GroupLabel>
         <Textarea
           name="reflection"
+          value={reflection}
+          onChange={(event) => setReflection(event.target.value)}
           maxLength={1000}
           rows={3}
           placeholder="What clicked? What felt off?"

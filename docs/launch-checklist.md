@@ -156,6 +156,27 @@ Use your account and the second test account from step 4, on a phone:
 - **Isolation:** the second account must not see the first account's data.
 - **Account deletion:** delete the second account from **Profile**.
 
+### 10. Closed test with 10 Premium testers
+
+`npm run testers` makes tester accounts that already have Premium, without
+Stripe. Run it from the main checkout, where `.env.local` has the Supabase URL:
+
+```powershell
+$env:SUPABASE_SERVICE_ROLE_KEY = "<Supabase → Project Settings → API → service_role>"
+npm run testers -- you@gmail.com 10
+```
+
+- The accounts are `you+tester01@gmail.com` to `you+tester10@gmail.com`. Mail
+  to them lands in your own inbox, so a tester who forgets a password asks you.
+- They are confirmed already. Passwords go to `test-accounts.csv` (not
+  committed); give each tester one line of it.
+- The plan card says Premium is free for testing and shows no billing button.
+- Before launch, take Premium back in the Supabase SQL editor:
+  `update public.subscriptions set status = 'canceled' where stripe_customer_id like 'comp_%';`
+
+Ask testers to try every area in step 9 and to report anything slow,
+confusing or broken, with the screen and what they tapped.
+
 ## Part 2: Google Play (Android)
 
 The app is built and signed: `Desktop\Golf AI Coach Android\golf-ai-coach-1.0.0.aab`. The signing key is in `Documents\Golf AI Coach signing`. Back that folder up somewhere safe, because every future update must be signed with the same key.

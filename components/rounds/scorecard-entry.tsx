@@ -3,7 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import { ChevronLeft, Loader2, Minus, Plus } from "lucide-react";
 
-import { finishScorecardAction, saveHoleAction } from "@/app/actions";
+import { clearHoleAction, finishScorecardAction, saveHoleAction } from "@/app/actions";
 import { IDLE } from "@/lib/action-state";
 import { lineFromStat } from "@/lib/analytics/classic";
 import type { HoleSpec, HoleStat, Round } from "@/types/rounds";
@@ -101,6 +101,20 @@ export function ScorecardEntry({ round, holes }: { round: Round; holes: HoleSpec
       setIndex(target);
       setDraft(draftFor(result.hole_stats[target], holes[target]!));
     });
+
+  const clear = () => {
+    if (!window.confirm(`Clear hole ${hole.hole_number}? Its score comes off the card.`)) return;
+    startSaving(async () => {
+      const result = await clearHoleAction({ round_id: round.id, hole_number: hole.hole_number });
+      if (!result.ok) {
+        setError(result.message ?? "Could not clear this hole. Check your signal and try again.");
+        return;
+      }
+      setStats((now) => now.map((stat, i) => (i === index ? null : stat)));
+      setDraft(draftFor(null, hole));
+      setError(null);
+    });
+  };
 
   const live = lineFromStat(
     { score: draft.score, putts: draft.putts, fairway: draft.fairway, penalties: draft.penalties },
@@ -266,10 +280,22 @@ export function ScorecardEntry({ round, holes }: { round: Round; holes: HoleSpec
         </div>
       </div>
 
-      <p className="text-[12.5px] text-fg-subtle" aria-live="polite">
-        {live.gir ? "Green in regulation." : `Missed the green in regulation${draft.score <= hole.par ? " — but scrambled for par or better." : "."}`}
-        {current ? " · Saved" : ""}
-      </p>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[12.5px] text-fg-subtle" aria-live="polite">
+          {live.gir ? "Green in regulation." : `Missed the green in regulation${draft.score <= hole.par ? " — but scrambled for par or better." : "."}`}
+          {current ? " · Saved" : ""}
+        </p>
+        {current ? (
+          <button
+            type="button"
+            onClick={clear}
+            disabled={saving}
+            className="shrink-0 text-[12px] font-semibold text-fg-subtle underline underline-offset-2"
+          >
+            Clear hole
+          </button>
+        ) : null}
+      </div>
 
       {error ? (
         <p role="alert" className="rounded-2xl bg-bad-soft px-3.5 py-2.5 text-[13px] text-bad">

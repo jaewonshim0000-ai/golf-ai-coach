@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import { unstable_cache } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 
-import { formatPrice, planFor, type Price } from "./plans";
+import { COMP_PREFIX, formatPrice, planFor, type Price } from "./plans";
 
 /**
  * Server-only Stripe wiring. The service-role key is used for one table,
@@ -111,7 +111,7 @@ export async function deleteCustomer(userId: string): Promise<void> {
   if (!billingConfigured()) return;
   const { data, error } = await admin().from("subscriptions").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
   if (error) throw new Error(`deleteCustomer: ${error.message}`);
-  if (!data) return;
+  if (!data || data.stripe_customer_id.startsWith(COMP_PREFIX)) return;
   try {
     await stripe().customers.del(data.stripe_customer_id);
   } catch (cause) {

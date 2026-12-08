@@ -21,7 +21,7 @@ import type { PoseModel } from "../golf/pose";
 import { compactMotionModel, expandMotionModel } from "../golf/motion-storage";
 import { readSwingReference, swingReferenceSchema, type SwingReference, type SwingReferenceMetadata } from "../golf/swing-reference";
 import { DEMO_USER_ID, newId, store } from "./demo-store";
-import { LIMIT_ERROR, monthStart, planFor, type Billing, type Metered } from "../billing/plans";
+import { COMP_PREFIX, LIMIT_ERROR, monthStart, planFor, type Billing, type Metered } from "../billing/plans";
 
 /**
  * Single data-access layer.
@@ -141,18 +141,24 @@ export async function getBilling(userId: string): Promise<Billing> {
   const count = (kind: Metered) =>
     sb.from("usage_events").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("kind", kind).gte("created_at", since);
   const [sub, swings, rounds] = await Promise.all([
-    sb.from("subscriptions").select("status,current_period_end,cancel_at_period_end").eq("user_id", userId).maybeSingle(),
+    sb.from("subscriptions").select("stripe_customer_id,status,current_period_end,cancel_at_period_end").eq("user_id", userId).maybeSingle(),
     count("swing"),
     count("round"),
   ]);
   const failed = sub.error ?? swings.error ?? rounds.error;
   if (failed) throw new Error(`getBilling: ${failed.message}`);
-  const row = sub.data as { status: string | null; current_period_end: string | null; cancel_at_period_end: boolean } | null;
+  const row = sub.data as {
+    stripe_customer_id: string;
+    status: string | null;
+    current_period_end: string | null;
+    cancel_at_period_end: boolean;
+  } | null;
   return {
     plan: planFor(row?.status),
     status: row?.status ?? null,
     periodEnd: row?.current_period_end ?? null,
     cancelAtPeriodEnd: row?.cancel_at_period_end ?? false,
+    comp: row?.stripe_customer_id.startsWith(COMP_PREFIX) ?? false,
     used: { swing: swings.count ?? 0, round: rounds.count ?? 0 },
   };
 }
@@ -397,6 +403,7 @@ export async function replaceHoleShots(
     .eq("round_id", roundId)
     .eq("hole_number", holeNumber);
   if (removed.error) throw new Error(`replaceHoleShots: ${removed.error.message}`);
+  if (rows.length === 0) return;
   const { error } = await sb.from("shots").insert(rows);
   if (error) throw new Error(`replaceHoleShots: ${error.message}`);
 }

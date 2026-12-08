@@ -314,6 +314,52 @@ export async function saveHoleAction(input: {
   return { ok: true, hole_stats: stats };
 }
 
+/**
+ * Wipe one hole, from either entry screen: its shots, or its line on the
+ * card. A card missing a hole is no longer a finished round, so it reopens.
+ */
+export async function clearHoleAction(input: { round_id: string; hole_number: number }): Promise<HoleState> {
+  const user = await requireUser();
+  const parsed = holeShotsSchema.pick({ round_id: true, hole_number: true }).safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Could not clear that hole." };
+  const { round_id, hole_number } = parsed.data;
+
+  let stats: (HoleStat | null)[] | undefined;
+  try {
+    const round = await repo.getRound(user.id, round_id);
+    if (!round) return { ok: false, message: "Round not found." };
+    await repo.replaceHoleShots(user.id, round_id, hole_number, []);
+    const card =
+      round.hole_stats ??
+      round.hole_scores?.map((score) => (score ? { score, putts: null, fairway: null, penalties: 0 } : null));
+    if (card?.[hole_number - 1]) {
+      stats = card.map((stat, index) => (index === hole_number - 1 ? null : stat));
+      const played = stats.filter((stat): stat is HoleStat => stat !== null);
+      await repo.updateRound(user.id, round.id, {
+        hole_stats: stats,
+        holes_played: played.length,
+        score: played.length ? played.reduce((sum, stat) => sum + stat.score, 0) : null,
+        hole_scores: null,
+        status: "in_progress",
+      });
+    } else if (round.status === "complete") {
+      // A shot-tracked round's totals are counted from its shots, as when it was finished.
+      const shots = await repo.getShots(user.id, round_id);
+      const strokes = shots.length + shots.reduce((sum, shot) => sum + shot.penalty_strokes, 0);
+      await repo.updateRound(user.id, round_id, {
+        holes_played: new Set(shots.map((shot) => shot.hole_number)).size,
+        score: strokes || null,
+      });
+    }
+  } catch (error) {
+    return asError(error);
+  }
+
+  revalidatePath(`/rounds/${round_id}`);
+  revalidatePath("/rounds");
+  return { ok: true, hole_stats: stats };
+}
+
 export async function finishScorecardAction(
   _prev: ActionState,
   formData: FormData,

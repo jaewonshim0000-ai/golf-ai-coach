@@ -38,6 +38,9 @@ export function TargetPlot({
   landing?: boolean;
 }) {
   const [typing, setTyping] = useState(false);
+  // What is in each typed box while it is being edited, so a box can be
+  // emptied or start with a minus sign before it holds a number again.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const chip = goal.id === "chip_accuracy";
   const unit = goal.unit === "feet" ? "ft" : "yd";
   // Half the plot's width in the goal's unit: room for a wide miss either side.
@@ -61,6 +64,7 @@ export function TargetPlot({
   }
 
   function edit(index: number, axis: 0 | 1, raw: string) {
+    setDrafts((now) => ({ ...now, [`${index}:${axis}`]: raw }));
     const value = Number(raw);
     if (raw.trim() === "" || !Number.isFinite(value)) return;
     const next = points.map((point) => [...point] as Point);
@@ -184,8 +188,9 @@ export function TargetPlot({
                   disabled={disabled || index > points.length}
                   aria-label={`Ball ${index + 1} ${axis === 0 ? `${unit} left (negative) or right` : `${unit} short (negative) or long`}`}
                   placeholder={axis === 0 ? "L− / R+" : "S− / L+"}
-                  value={points[index]?.[axis] ?? ""}
+                  value={drafts[`${index}:${axis}`] ?? points[index]?.[axis] ?? ""}
                   onChange={(event) => edit(index, axis, event.target.value)}
+                  onBlur={() => setDrafts((now) => Object.fromEntries(Object.entries(now).filter(([key]) => key !== `${index}:${axis}`)))}
                   className="h-9 min-w-0 px-2 text-center"
                 />
               ))}

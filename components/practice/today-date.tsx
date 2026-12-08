@@ -1,13 +1,20 @@
 "use client";
 
-/** Today's date as the eyebrow over the greeting, in the player's own time zone. */
+import { useEffect, useState } from "react";
+
+const label = (now: Date) =>
+  `${now.toLocaleDateString("en-US", { weekday: "long" })} · ${now.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+
+/**
+ * Today's date as the eyebrow over the greeting, in the player's own time
+ * zone: the server renders its own (UTC) day, the browser corrects it.
+ */
 export function TodayDate({ className }: { className?: string }) {
-  const now = new Date();
-  const weekday = now.toLocaleDateString("en-US", { weekday: "long" });
-  const day = now.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const [text, setText] = useState(() => label(new Date()));
+  useEffect(() => setText(label(new Date())), []);
   return (
     <span suppressHydrationWarning className={className}>
-      {weekday} · {day}
+      {text}
     </span>
   );
 }

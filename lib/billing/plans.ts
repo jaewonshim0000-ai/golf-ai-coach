@@ -14,6 +14,13 @@ export type Metered = "swing" | "round";
 /** SQLSTATE the usage trigger raises; its message is written for the player. */
 export const LIMIT_ERROR = "GC402";
 
+/**
+ * Premium given rather than bought, e.g. to testers: a subscriptions row with
+ * this customer prefix and no Stripe subscription, so the webhook never
+ * touches it and there is no Stripe customer behind it.
+ */
+export const COMP_PREFIX = "comp_";
+
 /** Only a paid or trialing subscription unlocks Premium. */
 export function planFor(status: string | null | undefined): Plan {
   return status === "active" || status === "trialing" ? "premium" : "free";
@@ -26,6 +33,8 @@ export type Billing = {
   /** When the paid period renews, or ends if cancelled. */
   periodEnd: string | null;
   cancelAtPeriodEnd: boolean;
+  /** Premium given free (COMP_PREFIX): there is no Stripe billing to manage. */
+  comp?: boolean;
   used: Record<Metered, number>;
 };
 

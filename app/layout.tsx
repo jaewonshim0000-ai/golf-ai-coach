@@ -61,12 +61,20 @@ export const viewport: Viewport = {
  */
 const STORE_APP = `try{var s=sessionStorage;if(s.storeApp||document.referrer.indexOf("android-app://com.golfaicoach.app")===0||window.Capacitor){s.storeApp=1;document.documentElement.setAttribute("data-store-app","")}}catch(e){}`;
 
+/**
+ * Tapping a number box selects the whole number, so typing replaces it and one
+ * Backspace clears it. Without this a tap drops the caret mid-number on a
+ * small box and "250" typed over 389 reads 25089. Re-selected on the tap's own
+ * click, because the mouseup that follows focus collapses the selection.
+ */
+const SELECT_NUMBERS = `(function(){var f=null;function n(t){return t&&t.tagName==="INPUT"&&t.type==="number"}document.addEventListener("focusin",function(e){if(n(e.target)){f=e.target;f.select()}});document.addEventListener("click",function(e){if(e.target===f)f.select();f=null})})()`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // The script above adds an attribute React didn't render.
     <html lang="en" className={`${anton.variable} ${interTight.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: STORE_APP }} />
+        <script dangerouslySetInnerHTML={{ __html: `${STORE_APP};${SELECT_NUMBERS}` }} />
       </head>
       <body>{children}</body>
     </html>

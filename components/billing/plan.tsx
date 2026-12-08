@@ -272,9 +272,10 @@ export function PlanCard({ billing, askedToday, notice }: { billing: Billing; as
       <p className="text-[11px] text-[#a9ad9f]">
         Allowances reset on the 1st of each month, answers every day (UTC).
         {premium && end ? ` ${billing.cancelAtPeriodEnd ? `Premium ends ${end}.` : `Renews ${end}.`}` : ""}
+        {billing.comp ? " Premium is on us for testing; there is nothing to pay." : ""}
       </p>
       {premium ? (
-        billing.status ? (
+        billing.status && !billing.comp ? (
           <form action={manageBillingAction} className="web-only">
             <InkSubmit className="border-[1.5px] border-white/60 bg-transparent">Manage billing</InkSubmit>
           </form>

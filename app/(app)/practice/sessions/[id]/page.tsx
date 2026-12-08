@@ -5,6 +5,8 @@ import type { Metadata } from "next";
 import { X } from "lucide-react";
 
 import { ReadoutSkeleton, SourceBadge } from "@/components/dashboard/sections";
+import { DispersionSummary } from "@/components/practice/dispersion-summary";
+import { LocalDate } from "@/components/ui/local-date";
 import { SessionRunner } from "@/components/practice/session-runner";
 import { ResultRow } from "@/components/practice/tracker-parts";
 import { DeletePracticeSessionButton } from "@/components/practice/delete-session";
@@ -108,7 +110,7 @@ export default async function PracticeSessionPage({
             <X className="h-[18px] w-[18px]" strokeWidth={2.2} />
           </RoundButton>
         }
-        center={formatDate(session.completed_at ?? session.scheduled_for)}
+        center={session.completed_at ? <LocalDate iso={session.completed_at} /> : formatDate(session.scheduled_for)}
       />
       <ScreenTitle>
         Session
@@ -132,6 +134,8 @@ export default async function PracticeSessionPage({
           </ul>
         </section>
       ) : null}
+
+      <DispersionSummary attempts={attempts} history={state.drillAttempts} drills={state.drills} />
 
       {session.reflection ? (
         <section className="flex flex-col gap-2">

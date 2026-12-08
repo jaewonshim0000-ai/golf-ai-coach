@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { ChevronLeft, Loader2, Minus, Plus } from "lucide-react";
 
-import { finishRoundAction, saveHoleShotsAction } from "@/app/actions";
+import { clearHoleAction, finishRoundAction, saveHoleShotsAction } from "@/app/actions";
 import { IDLE } from "@/lib/action-state";
 import { START_OPTIONS, optionFor, unitFor, type StartOption } from "@/lib/golf/hole-entry";
 import type { HoleSpec, Round, Shot } from "@/types/rounds";
@@ -210,6 +210,27 @@ export function HoleEntry({ round, holes, initialShots }: { round: Round; holes:
     });
   }
 
+  function clearHole() {
+    if (!window.confirm(`Clear hole ${hole.hole_number}? Every shot on it is removed.`)) return;
+    startTransition(async () => {
+      const result = await clearHoleAction({ round_id: round.id, hole_number: hole.hole_number });
+      if (!result.ok) {
+        setError(result.message ?? "Could not clear this hole.");
+        return;
+      }
+      setSaved((current) => {
+        const next = new Map(current);
+        next.delete(hole.hole_number);
+        return next;
+      });
+      const fresh = freshHole(hole);
+      setDraft(fresh);
+      setEditing(0);
+      setDirty(false);
+      setError(null);
+    });
+  }
+
   function nextShot() {
     if (!valid) {
       setError(`How far from the hole was shot ${editing + 1}?`);
@@ -384,9 +405,10 @@ export function HoleEntry({ round, holes, initialShots }: { round: Round; holes:
                   max={700}
                   value={row.distance}
                   placeholder="—"
-                  onChange={(event) => editRow({ distance: event.target.value })}
+                  enterKeyHint="done"
+                  onChange={(event) => editRow({ distance: event.target.value.slice(0, 3) })}
                   autoFocus={dirty && row.distance === ""}
-                  className="tabular w-[3.2ch] bg-transparent text-right outline-none [appearance:textfield] focus:underline [&::-webkit-inner-spin-button]:appearance-none"
+                  className="tabular h-11 w-[3.6ch] bg-transparent text-right outline-none [appearance:textfield] focus:underline [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <span>{unit}</span>
               </label>
@@ -440,13 +462,23 @@ export function HoleEntry({ round, holes, initialShots }: { round: Round; holes:
             strokes
           </span>
           <span className="flex gap-3">
+            {saved.has(hole.hole_number) ? (
+              <button type="button" onClick={clearHole} disabled={pending} className="font-semibold text-fg-subtle">
+                Clear hole
+              </button>
+            ) : null}
             {saved.size === 0 && !dirty ? (
               <Link href={`/rounds/${round.id}/score`} className="font-semibold text-accent">
                 Score only
               </Link>
             ) : null}
             {!last ? (
-              <button type="button" onClick={finish} disabled={pending} className="font-semibold text-accent">
+              <button
+                type="button"
+                onClick={() => window.confirm(`End the round after ${played.size} hole${played.size === 1 ? "" : "s"}?`) && finish()}
+                disabled={pending}
+                className="font-semibold text-accent"
+              >
                 End round
               </button>
             ) : null}

@@ -9,3 +9,6 @@ next-env.d.ts
 .vercel
 .env*
 !.env.example
+
+# Tester sign-in details from npm run testers
+test-accounts.csv

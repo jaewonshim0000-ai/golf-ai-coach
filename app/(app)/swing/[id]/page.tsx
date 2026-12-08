@@ -9,11 +9,11 @@ import { DeleteSwingButton } from "@/components/swing/delete-swing";
 import { PhaseStrip } from "@/components/swing/phase-strip";
 import { ActionBar, ButtonLink, RoundButton, Sheet, barButton } from "@/components/ui/primitives";
 import { slowMotionOf } from "@/lib/golf/pose";
-import { GPP_VERSION, frameTime } from "@/lib/golfposepro/result";
+import { GPP_VERSION } from "@/lib/golfposepro/result";
 import { swingResult } from "@/lib/swing/result";
 import { currentSwingModel, reviewedSwingModel } from "@/lib/golf/swing-reference";
 import { getProvider } from "@/lib/ai/provider";
-import { savedSwingFeedback, swingFacts, swingFeedbackKey, swingFeedbackView, swingMoments } from "@/lib/ai/swing-feedback";
+import { savedSwingFeedback, swingFacts, swingFeedbackKey, swingFeedbackView, swingMoments, type SwingMoment } from "@/lib/ai/swing-feedback";
 import { loadSwingComparison } from "@/lib/swing-comparison";
 import { SwingReferenceEditor } from "@/components/swing/reference-editor";
 import { SwingComparisonPanel } from "@/components/swing/swing-comparison";
@@ -28,13 +28,8 @@ export const dynamic = "force-dynamic";
 /** Room for the coach's feedback, which this page's action writes. */
 export const maxDuration = 60;
 
-/* The four stops of the design's phase strip, from GolfPosePro's six phases. */
-const STOPS = [
-  ["Address", "Address"],
-  ["Top", "Top"],
-  ["Impact", "Impact"],
-  ["Follow Through", "Finish"],
-] as const;
+/* The four stops of the design's phase strip, from the coach's six moments. */
+const STOPS: Partial<Record<SwingMoment["label"], string>> = { Setup: "Address", Top: "Top", Impact: "Impact", Finish: "Finish" };
 
 export default async function SwingPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -54,12 +49,13 @@ export default async function SwingPage({ params, searchParams }: {
   // A swing read by anything older than the current GolfPosePro is read again by the player.
   const gpp = current?.golfPosePro?.version === GPP_VERSION ? current.golfPosePro : null;
   const result = gpp && !editingReference ? swingResult(current!) : null;
-  const stops = gpp
-    ? STOPS.flatMap(([phase, label]) => {
-        const key = gpp.keyFrames.find((frame) => frame.phase === phase);
-        return key ? [{ label, at: frameTime(gpp, key.frame) }] : [];
-      })
-    : [];
+  // The strip and the coach's frames share the review's own timing, which finds the top and contact
+  // far more often than GolfPosePro's phases. Half a frame in, so a seek lands on that frame.
+  const moments = gpp ? swingMoments(current!) : [];
+  const stops = moments.flatMap((moment) => {
+    const label = STOPS[moment.label];
+    return label ? [{ label, at: moment.time + 0.5 / gpp!.fps }] : [];
+  });
   // The coach's feedback, saved once written; without it the checks' result shows while it is written.
   const provider = getProvider();
   const key = result && current ? swingFeedbackKey(swingFacts(current, session.club), provider.model) : null;
@@ -111,7 +107,7 @@ export default async function SwingPage({ params, searchParams }: {
         ) : (
           <AnalysisProgress id={id} hasResult={Boolean(result)}>
             {result ? (
-              <SwingCoach key={key} sessionId={id} result={result} change={lastChange} moments={swingMoments(current!)}
+              <SwingCoach key={key} sessionId={id} result={result} change={lastChange} moments={moments}
                 halfFrame={0.5 / gpp!.fps} initial={coach} pending={!coach && Boolean(provider.model)} />
             ) : (
               <section className="flex flex-col gap-2 rounded-[22px] bg-surface-2 p-5">

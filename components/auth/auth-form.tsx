@@ -74,12 +74,12 @@ export function AuthForm({
           options: {
             // When they agreed, kept with the account.
             data: { name, terms_accepted_at: new Date().toISOString(), ...(wantsPremium ? { wants_premium: true } : {}) },
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
           },
         });
         if (signUpError) throw signUpError;
         if (!result.session) {
-          setNotice("Check your inbox and spam folder to confirm your email, then sign in. You can resend it from the sign-in page.");
+          // Only when Supabase still has "Confirm email" on; it is off for now.
+          setNotice("Your account needs email confirmation before you can sign in. Please contact support.");
           return;
         }
       } else {

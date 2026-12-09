@@ -76,7 +76,7 @@ Supabase's built-in mailer only sends to your project's team members. Strangers 
 2. Verify your domain with it. Add the SPF, DKIM and DMARC DNS records it gives you.
 3. In **Supabase → Authentication → Emails → SMTP Settings**, turn on custom SMTP and enter the service's details.
 4. In **Supabase → Authentication → Sign In / Providers → Email**:
-   - Keep **Confirm email** on.
+   - Turn **Confirm email** back on. It is off for now, so sign-up works without SMTP, and the app no longer offers to resend a confirmation email.
    - Set the minimum password length to **8**, to match the sign-up form.
 5. **Check:** sign up with an address that is not on your Supabase team, such as a second Gmail. Confirm it, then try **Forgot password**.
 

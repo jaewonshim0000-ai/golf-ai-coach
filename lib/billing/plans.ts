@@ -64,7 +64,7 @@ export const ASK_PER_DAY = { free: 5, premium: 50 } as const satisfies Record<Pl
 export function askLimitMessage(plan: Plan): string {
   return plan === "premium"
     ? `You've used today's ${ASK_PER_DAY.premium} AI coach answers; more tomorrow`
-    : `You've used today's ${ASK_PER_DAY.free} AI coach answers; Premium has ${ASK_PER_DAY.premium} a day`;
+    : `You've used today's ${ASK_PER_DAY.free} AI coach answers. Premium has ${ASK_PER_DAY.premium} a day`;
 }
 
 const perMonth = (limit: number | null) => (limit === null ? "Unlimited" : `${limit} a month`);

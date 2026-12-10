@@ -16,8 +16,8 @@ import { summarizeRound } from "../golf/strokes-gained";
  * summary of the player. Every number here was produced by deterministic code.
  */
 export type CoachingContext = {
+  /** No name: the model coaches the golf, not the person, and the less it is sent the better. */
   playerProfile: {
-    name: string;
     handicap: number | null;
     experience: string;
     hand: string;
@@ -127,7 +127,6 @@ export function buildCoachingContext(input: ContextInput): CoachingContext {
 
   return {
     playerProfile: {
-      name: input.profile.display_name,
       handicap: input.profile.handicap_index,
       experience: input.profile.experience_level,
       hand: input.profile.dominant_hand,

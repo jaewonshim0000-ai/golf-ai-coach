@@ -12,7 +12,7 @@ import { CLUBS, CLUB_LABELS, type Club } from "@/types/golf";
 import { ActionBar, Button, barButton } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 import { canRecordInApp, FilmingGuide, SwingCamera } from "@/components/swing/swing-camera";
-import { useUpgrade } from "@/components/billing/plan";
+import { PlanMessage, storeApp, useUpgrade } from "@/components/billing/plan";
 import { limitMessage, type Plan } from "@/lib/billing/plans";
 
 /**
@@ -42,9 +42,9 @@ export function AddSwing({ reference = false, left = null, plan = "premium", aut
   const camera = useRef<HTMLInputElement>(null);
   const upgrade = useUpgrade();
 
-  /** A Free player with no analyses left is offered Premium rather than a form that cannot save. */
+  /** A Free player with no analyses left is offered Premium rather than a form that cannot save; the store apps, which may not sell, say why instead. */
   const start = () => {
-    if (left === 0 && plan === "free") upgrade({ title: "No swing analyses left", message: limitMessage(plan, "swing") });
+    if (left === 0 && plan === "free" && !storeApp()) upgrade({ title: "No swing analyses left", message: limitMessage(plan, "swing") });
     else setOpen(true);
   };
 
@@ -145,7 +145,7 @@ export function AddSwing({ reference = false, left = null, plan = "premium", aut
         </h2>
         {left === 0 ? (
           <div className="flex flex-col gap-4 rounded-[22px] bg-surface p-5">
-            <p className="text-[14px] leading-relaxed">{limitMessage(plan, "swing")}</p>
+            <p className="text-[14px] leading-relaxed"><PlanMessage text={limitMessage(plan, "swing")} /></p>
           </div>
         ) : (
         <form id="new-swing" onSubmit={save} className="flex flex-col gap-4">

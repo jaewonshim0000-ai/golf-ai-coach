@@ -34,6 +34,8 @@ export type DemoStore = {
   /** 3D swing models by swing id. */
   swingModels: Record<string, PoseModel>;
   practiceDrillPriorities: string[];
+  /** The demo player's answer to AI coaching; null until asked, like a new account. */
+  aiConsent: boolean | null;
 };
 
 declare global {
@@ -58,6 +60,7 @@ function create(): DemoStore {
     swingMeasurements: [...data.swingMeasurements],
     swingModels: {},
     practiceDrillPriorities: [],
+    aiConsent: null,
   };
 }
 

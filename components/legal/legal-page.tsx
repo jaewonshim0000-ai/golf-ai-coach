@@ -4,8 +4,8 @@ import { ChevronLeft } from "lucide-react";
 import { RoundButton, ScreenTitle, TopBar } from "@/components/ui/primitives";
 import { LEGAL } from "@/lib/legal";
 
-/** A readable page of legal text: back button, title, the draft notice, then sections. */
-export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
+/** A readable page of legal text: back button, title, the draft notice, then sections. `legal={false}` drops the dated header and notice, for help pages. */
+export function LegalPage({ title, legal = true, children }: { title: string; legal?: boolean; children: React.ReactNode }) {
   return (
     <main className="mx-auto flex min-h-svh max-w-2xl flex-col gap-5 bg-bg px-5 pb-16 pt-4">
       <TopBar
@@ -16,10 +16,12 @@ export function LegalPage({ title, children }: { title: string; children: React.
         }
       />
       <ScreenTitle className="leading-none">{title}</ScreenTitle>
-      <p className="text-[13px] text-fg-muted">
-        {LEGAL.company} · Last updated {LEGAL.updated}
-      </p>
-      {LEGAL.draft ? (
+      {legal ? (
+        <p className="text-[13px] text-fg-muted">
+          {LEGAL.company} · Last updated {LEGAL.updated}
+        </p>
+      ) : null}
+      {legal && LEGAL.draft ? (
         <p role="note" className="rounded-2xl bg-warn-soft px-3.5 py-2.5 text-[13px] font-semibold text-warn">
           Draft for review. This text has not yet been checked by a lawyer.
         </p>

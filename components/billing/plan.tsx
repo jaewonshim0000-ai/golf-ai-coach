@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Loader2, X } from "lucide-react";
 
@@ -90,7 +90,29 @@ export function PlanTable({ className, compact = false }: { className?: string; 
 /** What the player reached, in their words: the popup's heading and why. */
 export type UpgradeReason = { title: string; message: string };
 
-const UpgradeContext = createContext<(reason: UpgradeReason) => void>(() => window.location.assign("/pricing"));
+/** The Play Store and App Store apps, flagged in app/layout.tsx: they may not sell, so nothing there opens a sales popup. */
+export const storeApp = () => document.documentElement.hasAttribute("data-store-app");
+
+/**
+ * A plan message with its pitch ("Upgrade to Premium for …", "Premium has …")
+ * wrapped in `.web-only`, so the store apps show only what happened. The
+ * pitch is the database's own wording too (0012's usage trigger), which is
+ * why it is split here rather than rewritten.
+ */
+export function PlanMessage({ text }: { text: string }) {
+  const at = text.search(/ (Upgrade to Premium|Premium has)\b/);
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <span className="web-only">{text.slice(at)}</span>
+    </>
+  );
+}
+
+const UpgradeContext = createContext<(reason: UpgradeReason) => void>(() => {
+  if (!storeApp()) window.location.assign("/pricing");
+});
 
 /** Opens the upgrade popup. Outside an UpgradeProvider it goes to the pricing page instead. */
 export const useUpgrade = () => useContext(UpgradeContext);
@@ -103,6 +125,9 @@ export const useUpgrade = () => useContext(UpgradeContext);
 export function UpgradeProvider({ price, children }: { price: Price | null; children: React.ReactNode }) {
   const [reason, setReason] = useState<UpgradeReason | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const open = useCallback((next: UpgradeReason) => {
+    if (!storeApp()) setReason(next);
+  }, []);
 
   useEffect(() => {
     const element = dialog.current;
@@ -112,7 +137,7 @@ export function UpgradeProvider({ price, children }: { price: Price | null; chil
   }, [reason]);
 
   return (
-    <UpgradeContext.Provider value={setReason}>
+    <UpgradeContext.Provider value={open}>
       {children}
       <dialog
         ref={dialog}
@@ -183,9 +208,9 @@ export function UpgradePrompt({ title, message }: UpgradeReason) {
       <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="min-w-0 flex-1 basis-60">
           <p className="flex items-center gap-2 text-[15px] font-semibold">
-            {title} <Badge tone="accent">Premium</Badge>
+            {title} <Badge tone="accent" className="web-only">Premium</Badge>
           </p>
-          <p className="mt-1 text-[13px] leading-relaxed text-fg-muted">{message}</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-fg-muted"><PlanMessage text={message} /></p>
         </div>
         <Button type="button" size="sm" onClick={() => upgrade({ title, message })} className="web-only">
           <Sparkle className="h-3.5 w-3.5 text-gold" /> Unlock with Premium

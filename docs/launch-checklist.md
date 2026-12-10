@@ -4,6 +4,25 @@ Written 2026-12-02 against `main` at `0efaa71` (after PR #52). It lists what is 
 
 The phone apps load the website, so every website step below also fixes the apps. Do Part 1 first.
 
+## Update on 2026-12-09: App Store pass
+
+An audit for the first App Store submission. Fixed in code:
+
+- **AI consent (App Review 5.1.2(i)).** Since November 2025, Apple requires apps to say when personal data goes to a third-party AI and to ask first. Every signed-in player now sees a one-time sheet that says what goes to Anthropic. **Allow** or **Not now** is saved on the account, in Supabase auth user metadata, so no migration is needed. Until a player says yes, the server sends Anthropic nothing (`aiAllowed()` in `lib/ai/provider.ts`), and coaching is written by rules. Profile → AI coaching changes the answer. The privacy policy says the same. The model no longer receives the player's name either.
+- **No selling left in the store apps.** The upgrade popup no longer opens there. The "Upgrade to Premium for …" and "Premium has …" sentences, and the Premium badge on locked cards, are hidden. On a Free account with no analyses left, Record now explains the limit instead of doing nothing.
+- **Help page** at `/support`, for the App Store's Support URL. It is linked from Profile, the sign-in screens and the sitemap.
+- **Renewal wording** under the website's Upgrade button, and in the terms: Premium renews monthly, and players cancel on the website.
+- **Pricing page:** a "Coming soon: on-course GPS" note in the Premium card.
+
+Still yours, in order:
+
+1. **Fill in `lib/legal.ts`** (step 5). The privacy, terms and Help pages show `[bracketed]` placeholders, and App Review rejects incomplete legal and support pages.
+2. **Apply migration 0013** (step 1). It was still missing on 2026-12-05.
+3. **Custom SMTP, then turn Confirm email back on** (step 4). With confirmation off, anyone can sign up with someone else's email address, and bots can create free accounts to use up the AI allowance.
+4. **App Store Connect:** the app record, the listing from `mobile/ios/store/listing.md` (Support URL `/support`; age rating 16+ to match the terms), App Privacy answers, and a **Free** reviewer account.
+5. **Stripe test purchase, then live mode** (step 6). Run the tester revoke SQL (step 10) before launch.
+6. **Anthropic spend limit, Sentry DSN, paid hosting** (steps 2, 7, 8).
+
 ## Status on 2026-12-05
 
 Everything Claude can do without your accounts is done. What's left needs you to sign in somewhere, pay, or decide.
@@ -203,7 +222,7 @@ Today's iPhone build is unsigned. It is only for sideloading and stops working a
 2. **Create an App Store Connect API key and add four GitHub secrets.** The steps are in `mobile/README.md` → "TestFlight and the App Store from Windows". Then **Actions → TestFlight → Run workflow** signs the app and uploads it. No Mac or password is needed.
 3. **In App Store Connect, create the app** with bundle id `com.golfaicoach.app`.
 4. **Listing:** everything is drafted in `mobile/ios/store/listing.md`: name, subtitle, keywords, description, App Privacy answers, reviewer notes, and four 6.9-inch screenshots. The app is iPhone-only, so no iPad screenshots are needed.
-5. **App Review information:** give the reviewer the email and password of a working account with some data in it, ideally Premium. Apple rejects apps it cannot sign in to.
+5. **App Review information:** give the reviewer the email and password of a working **Free** account with some data in it and allowance left. Apple rejects apps it cannot sign in to. A Premium account shows paid features that the app can't sell, which is the usual trigger for a 3.1.1 rejection. Paste the review notes from `listing.md`; they explain the AI consent sheet and that the app has no purchases.
 6. **Two rejection risks to plan for:**
    - **Guideline 4.2, minimum functionality:** Apple rejects apps that are only a website in a wrapper. The camera recording and swing analysis help. If it is rejected, native additions such as push reminders or offline round logging are the usual fix.
    - **Payments:** the app no longer sells or links to Premium (option A). Apple can still ask for in-app purchase. See the next section.
@@ -226,7 +245,14 @@ Apple and Google take a fee on digital subscriptions sold inside their apps. The
 
 Starting with A, and adding B or C if store sales matter, is the lowest-risk path.
 
-**Option A is built.** Inside the store apps, every Upgrade, Manage billing and Pricing button or link is hidden (the `web-only` class, flagged in `app/layout.tsx`), and the iOS app no longer opens Stripe pages. The website is unchanged. The limit messages still say "Upgrade to Premium for …" as text, with no button, because the database returns the same words. If a reviewer objects, that wording needs a migration.
+**Option A is built.** Inside the store apps, every Upgrade, Manage billing and Pricing button or link is hidden (the `web-only` class, flagged in `app/layout.tsx`), and the iOS app no longer opens Stripe pages. Since 2026-12-09 the store apps also hide the upgrade popup, the "Upgrade to Premium …" sentences and the Premium badges. The database's limit message still contains the words. The app hides them on screen (`PlanMessage` in `components/billing/plan.tsx`), so no migration is needed. The website is unchanged.
+
+**How Apple reads option A (checked 2026-12-09).** Guideline 3.1.1 requires in-app purchase to unlock features in an iOS app. 3.1.3(b) lets an app honour a subscription bought on the web only if it is *also* sold by in-app purchase. In practice, Apple usually approves a free app with a fully usable free plan and no calls to action at all, the same position that settled the HEY dispute in 2020. That is why the store apps now show no prices, buttons, popups or sales sentences, and why the reviewer should get a Free account. The risk is real, not theoretical: a reviewer can still reject under 3.1.1 because Premium features unlock with no in-app purchase.
+
+**If Apple rejects under 3.1.1, the recommendation:**
+
+1. **Fastest: option B on the US storefront only.** Since the May 2025 court order in Epic v. Apple, US-storefront apps may link to an outside checkout with no Apple fee. The change here is small: show the Upgrade button in the iOS app, and the shell already opens `checkout.stripe.com` in Safari, because it is not in `allowNavigation`. Set availability to the US only in App Store Connect. Check the current guideline text first; this area is still being litigated.
+2. **Worldwide: option C, Apple in-app purchase.** That means a Premium subscription product in App Store Connect, the Paid Apps agreement with banking and tax, a StoreKit plugin in the iOS shell (RevenueCat's Capacitor plugin is the usual route), App Store Server Notifications to a new webhook that writes `subscriptions` (a migration, since rows are keyed by Stripe customer today), Restore Purchases, and the subscription terms that 3.1.2 requires. Allow 1–2 weeks of work. It needs a Mac or the TestFlight workflow plus a sandbox tester to test. Apple takes 15% under its Small Business Program.
 
 ## Decisions only you can make
 

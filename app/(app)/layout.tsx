@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 
+import { AiConsent } from "@/components/ai-consent";
 import { AskAgent } from "@/components/ask/ask-agent";
 import { UpgradeProvider } from "@/components/billing/plan";
 import { MobileNav, Sidebar } from "@/components/layout/nav";
+import { getProvider } from "@/lib/ai/provider";
 import { premiumPrice } from "@/lib/billing/stripe";
 import * as repo from "@/lib/db/repo";
 
@@ -28,6 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </main>
           <AskAgent />
           <MobileNav />
+          {user.aiConsent === null && getProvider().id === "anthropic" ? <AiConsent /> : null}
         </div>
       </div>
     </UpgradeProvider>

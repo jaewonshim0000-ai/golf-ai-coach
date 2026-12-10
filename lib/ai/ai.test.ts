@@ -1,6 +1,9 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 
+// The demo player stands in for the signed-in one whose AI consent the provider reads.
+process.env.ENABLE_DEMO_MODE = "true";
+
 import type { Segment, Weakness } from "../../types/analytics";
 import type { Round } from "../../types/rounds";
 import type { PlayerState } from "../player-state";
@@ -11,13 +14,13 @@ import type { SwingFinding, SwingSession } from "../../types/practice";
 import { certaintyFor, ruleBasedInsight } from "./coaching";
 import type { CoachingContext } from "./context";
 import { ruleBasedRoundSummary, ruleBasedTrend } from "./insights";
-import { RulesProvider, setProvider, getProvider, requestOptions } from "./provider";
+import { AI_OFF_NOTE, AnthropicProvider, RulesProvider, setProvider, getProvider, requestOptions } from "./provider";
+import { store } from "../db/demo-store";
 import { coachingInsightSchema, roundSummarySchema, swingAnalysisSchema } from "./schemas";
 import { ruleBasedSwingAnalysis } from "./swing-analysis";
 
 const context: CoachingContext = {
   playerProfile: {
-    name: "Demo",
     handicap: 11.8,
     experience: "intermediate",
     hand: "right",
@@ -295,7 +298,21 @@ describe("ask agent", () => {
     assert.ok(result.results.every((entry) => entry.id.startsWith("segment:putt_distance")));
   });
 
+  it("sends nothing to the model, and spends no answer, until the player allows AI coaching", async () => {
+    store().aiConsent = false;
+    let spent = 0;
+    setProvider(new AnthropicProvider("sk-never-used"));
+    const result = await askCoach("putting", askState(), { use: async () => (spent++, true), limited: async () => ({ note: "unused", upgrade: false }) });
+    setProvider(null);
+    store().aiConsent = null;
+
+    assert.equal(result.source, "rules");
+    assert.equal(result.note, AI_OFF_NOTE);
+    assert.equal(spent, 0);
+  });
+
   it("answers from the data without the model once the day's answers are used", async () => {
+    store().aiConsent = true;
     let calls = 0;
     setProvider({ id: "stub", model: "stub", async generate() { calls++; throw new Error("the model must not be called"); } } as never);
     const capped = await askCoach("putting", askState(), { use: async () => false, limited: async () => ({ note: "No answers left", upgrade: true }) });
@@ -314,6 +331,7 @@ describe("ask agent", () => {
     assert.equal(calls, 1);
     assert.ok(allowed instanceof Error);
     assert.equal(spent, 0);
+    store().aiConsent = null;
   });
 
   it("never answers without a real entry behind it", () => {

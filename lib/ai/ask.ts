@@ -1,8 +1,7 @@
 import { z } from "zod";
 
 import type { PlayerState } from "../player-state";
-import type { AISource } from "./provider";
-import { COACH_SYSTEM_PROMPT, getProvider } from "./provider";
+import { aiAllowed, COACH_SYSTEM_PROMPT, getProvider } from "./provider";
 import { askAnswerSchema } from "./schemas";
 import { CLUB_LABELS, SG_CATEGORY_LABELS, labelize } from "../../types/golf";
 import { formatDate, percent, signed, toParLabel } from "../utils";
@@ -25,50 +24,8 @@ import { rebaseRound } from "../golf/baselines";
  * plainer language off the same hits.
  */
 
-export type AskEntryKind =
-  | "weakness"
-  | "segment"
-  | "round"
-  | "drill"
-  | "practice"
-  | "session"
-  | "swing"
-  | "screen";
-
-export type AskEntry = {
-  id: string;
-  kind: AskEntryKind;
-  title: string;
-  /** Always a computed fact, never prose. This is what the UI shows. */
-  detail: string;
-  href: string;
-  /** Extra search terms that should match but do not belong in the title. */
-  keywords: string[];
-  /** Strokes a round at stake. Orders equally-relevant hits by what matters. */
-  weight?: number;
-};
-
-export type AskState = {
-  ok: boolean;
-  question: string;
-  answer: string;
-  results: AskEntry[];
-  followUp: string[];
-  source: AISource;
-  note?: string;
-  /** The answer was rule-based because a Free player used the day's model answers; Premium has more. */
-  upgrade?: boolean;
-  message?: string;
-};
-
-export const ASK_IDLE: AskState = {
-  ok: false,
-  question: "",
-  answer: "",
-  results: [],
-  followUp: [],
-  source: "rules",
-};
+export { ASK_IDLE, type AskEntry, type AskEntryKind, type AskState } from "./ask-state";
+import { ASK_IDLE, type AskEntry, type AskEntryKind, type AskState } from "./ask-state";
 
 /** The question is user input crossing into a prompt, so it is bounded here. */
 export const askQuestionSchema = z.string().trim().min(2).max(300);
@@ -489,7 +446,8 @@ export async function askCoach(rawQuestion: string, state: PlayerState, allowanc
 
   // Only a real model call spends an answer; the rule-based provider is free.
   const provider = getProvider();
-  const capped = provider.id !== "rules" && allowance !== undefined && !(await allowance.use());
+  // Without the player's yes the provider answers from rules, which must not spend an answer either.
+  const capped = provider.id !== "rules" && allowance !== undefined && (await aiAllowed()) && !(await allowance.use());
   const limit = capped ? await allowance.limited() : null;
   const result = limit
     ? { data: fallback(), source: "rules" as const, note: limit.note }

@@ -25,6 +25,8 @@ export async function GET() {
     repo.getSwingFindings(user.id),
     repo.getSwingMeasurements(user.id),
   ]);
+  // Missing until migration 0014 is applied; the rest of the export doesn't wait on it.
+  const feedback = await repo.getMyFeedback(user.id).catch(() => []);
 
   // Same shape as version 1: each session with its blocks and results.
   const practice = extras.practice
@@ -54,6 +56,7 @@ export async function GET() {
     swing_analyses: extras.swingAnalyses,
     subscription: extras.subscription,
     usage_events: extras.usage,
+    feedback,
     notes: [
       "Swing video files are not embedded in this JSON export.",
       "Private video object paths remain listed in swing_sessions so records can be matched.",

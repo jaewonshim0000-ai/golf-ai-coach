@@ -15,8 +15,9 @@ export default function SupportPage() {
     <LegalPage title="Help" legal={false}>
       <Section title="Contact us">
         <p>
-          Write to <a href={`mailto:${LEGAL.contact}`}>{LEGAL.contact}</a>. Tell us which screen you were on, what you
-          tapped and what happened; a screenshot helps.
+          In the app, go to Profile → <Link href="/feedback">Send feedback</Link>: it reaches us directly. Or write to{" "}
+          <a href={`mailto:${LEGAL.contact}`}>{LEGAL.contact}</a>. Tell us which screen you were on, what you tapped and what
+          happened; a screenshot helps.
         </p>
       </Section>
 

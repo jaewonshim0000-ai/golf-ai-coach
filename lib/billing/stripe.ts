@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { unstable_cache } from "next/cache";
-import { createClient } from "@supabase/supabase-js";
+import { serviceClient } from "../db/supabase";
 
 import { COMP_PREFIX, formatPrice, planFor, type Price } from "./plans";
 
@@ -26,11 +26,8 @@ export function stripe(): Stripe {
   return (client ??= new Stripe(key));
 }
 
-function admin() {
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
+/** Only called once billingConfigured() has checked the key is set. */
+const admin = () => serviceClient()!;
 
 /** Read from Stripe so the price shown is always the one checkout charges. Throws so a failure is not cached. */
 const cachedPrice = unstable_cache(

@@ -17,6 +17,7 @@ import type { Club } from "@/types/golf";
 import type { HoleStat } from "@/types/rounds";
 import { ASK_IDLE, askCoach, type AskState } from "@/lib/ai/ask";
 import { askLimitMessage } from "@/lib/billing/plans";
+import { feedbackSchema } from "@/lib/feedback";
 import { METRICS_BY_ID } from "@/lib/golf/swing-metrics";
 import { reviewFaceOn } from "@/lib/golf/face-on-review";
 import { buildVideoModel } from "@/lib/golf/video-review";
@@ -955,6 +956,34 @@ async function storeMotion(
 }
 
 // -------------------------------------------------------------------- misc
+
+/** A player's message to the owner: what is broken or could be better. */
+export async function sendFeedbackAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = feedbackSchema.safeParse({
+    area: formData.get("area"),
+    kind: formData.get("kind"),
+    message: formData.get("message"),
+    platform: formData.get("platform"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form." };
+  try {
+    await repo.addFeedback(user.id, parsed.data);
+  } catch (error) {
+    return asError(error);
+  }
+  revalidatePath("/feedback");
+  return { ok: true, message: "Thanks. It's in our inbox, and we read every message." };
+}
+
+/** The owner closes a message, or opens it again. Nobody else gets past the check. */
+export async function setFeedbackStatusAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const id = Number(formData.get("id"));
+  if (!repo.ownsInbox(user) || !Number.isSafeInteger(id)) return;
+  await repo.setFeedbackStatus(id, formData.get("status") === "done" ? "done" : "new");
+  revalidatePath("/inbox");
+}
 
 /** The player's yes or no to AI coaching, from the one-time sheet or Profile. */
 export async function setAiConsentAction(formData: FormData): Promise<void> {

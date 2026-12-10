@@ -1,5 +1,5 @@
 import { createBrowserClient, createServerClient } from "@supabase/ssr";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * Supabase wiring.
@@ -13,6 +13,16 @@ const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 export function supabaseConfigured(): boolean {
   return Boolean(url && anonKey);
+}
+
+/**
+ * The service-role client: bypasses row-level security, so server code only,
+ * and only after checking who is asking. Null when the key isn't set.
+ */
+export function serviceClient(): SupabaseClient | null {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
 export function browserClient(): SupabaseClient | null {

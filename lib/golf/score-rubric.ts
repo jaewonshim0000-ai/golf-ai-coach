@@ -9,9 +9,9 @@ export type ScoreCheckId = "head" | "height" | "posture" | "hip_depth" | "tempo"
 export type ScoreRubric = Record<ScoreCheckId, CheckRubric>;
 
 export const SCORE_RUBRIC: ScoreRubric = {
-  "head": { "weight": 16, "free": 24, "severe": 40, "missing": 70 },
-  "height": { "weight": 16, "free": 5, "severe": 15, "missing": 70 },
-  "posture": { "weight": 45, "free": 12, "severe": 25, "missing": 70 },
-  "hip_depth": { "weight": 30, "free": 2, "severe": 12, "missing": 70 },
-  "tempo": { "weight": 30, "free": 0.2, "severe": 1, "missing": 70 }
+  "head": { "weight": 16, "free": 12, "severe": 40, "missing": 70 },
+  "height": { "weight": 16, "free": 2.5, "severe": 15, "missing": 70 },
+  "posture": { "weight": 45, "free": 6, "severe": 25, "missing": 70 },
+  "hip_depth": { "weight": 30, "free": 1, "severe": 12, "missing": 70 },
+  "tempo": { "weight": 30, "free": 0.1, "severe": 1, "missing": 70 }
 };

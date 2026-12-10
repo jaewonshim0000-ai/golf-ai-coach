@@ -106,6 +106,8 @@ export type SessionUser = {
   name: string | null;
   /** Chose Premium on the pricing page before signing up; only steers them back there after onboarding, never unlocks anything. */
   wantsPremium: boolean;
+  /** Their answer to sending their data to the AI model (lib/ai/provider.ts aiAllowed); null until asked. */
+  aiConsent: boolean | null;
 };
 
 export async function currentUser(): Promise<SessionUser | null> {
@@ -113,7 +115,7 @@ export async function currentUser(): Promise<SessionUser | null> {
   const sb = await client();
   if (!sb) {
     const demo = store().user;
-    return { id: demo.id, email: demo.email, name: demo.name, wantsPremium: false };
+    return { id: demo.id, email: demo.email, name: demo.name, wantsPremium: false, aiConsent: store().aiConsent ?? null };
   }
   const { data } = await sb.auth.getUser();
   if (!data.user) return null;
@@ -122,7 +124,19 @@ export async function currentUser(): Promise<SessionUser | null> {
     email: data.user.email ?? "",
     name: (data.user.user_metadata?.name as string | undefined) ?? null,
     wantsPremium: data.user.user_metadata?.wants_premium === true,
+    aiConsent: typeof data.user.user_metadata?.ai_consent === "boolean" ? data.user.user_metadata.ai_consent : null,
   };
+}
+
+/** Records the player's answer on their account, with when they gave it. */
+export async function setAiConsent(allow: boolean): Promise<void> {
+  const sb = await client();
+  if (!sb) {
+    store().aiConsent = allow;
+    return;
+  }
+  const { error } = await sb.auth.updateUser({ data: { ai_consent: allow, ai_consent_at: new Date().toISOString() } });
+  if (error) throw new Error(`setAiConsent: ${error.message}`);
 }
 
 export async function signOut(): Promise<void> {

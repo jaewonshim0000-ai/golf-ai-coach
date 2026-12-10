@@ -7,5 +7,5 @@ export const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL
 
 /** The public pages; everything else needs an account. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ["/", "/pricing", "/privacy", "/terms"].map((path) => ({ url: `${SITE}${path}` }));
+  return ["/", "/pricing", "/support", "/privacy", "/terms"].map((path) => ({ url: `${SITE}${path}` }));
 }

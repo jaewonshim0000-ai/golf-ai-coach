@@ -44,7 +44,8 @@ export default function TermsPage() {
         <ul>
           <li>Premium is billed monthly, in advance, at the price shown at checkout, plus any tax that applies.</li>
           <li>
-            It renews every month until you cancel. Cancel any time from Profile → Manage billing. You keep Premium until the
+            It renews every month until you cancel. Cancel any time on our website from Profile → Manage billing (the phone apps
+            do not handle billing). You keep Premium until the
             end of the month you paid for, and then return to Free with your data intact.
           </li>
           <li>If a renewal payment fails, Premium stops until the payment goes through.</li>

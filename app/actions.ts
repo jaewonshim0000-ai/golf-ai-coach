@@ -954,7 +954,14 @@ async function storeMotion(
       : "Your video tracks are saved. Review the recording notes below.") };
 }
 
-// -------------------------------------------------------------------- misc// -------------------------------------------------------------------- misc
+// -------------------------------------------------------------------- misc
+
+/** The player's yes or no to AI coaching, from the one-time sheet or Profile. */
+export async function setAiConsentAction(formData: FormData): Promise<void> {
+  await requireUser();
+  await repo.setAiConsent(formData.get("allow") === "yes");
+  revalidatePath("/", "layout");
+}
 
 export async function signOutAction(): Promise<void> {
   await repo.signOut();

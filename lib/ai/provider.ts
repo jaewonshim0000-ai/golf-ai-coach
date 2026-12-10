@@ -1,5 +1,7 @@
 import type { ZodType, ZodTypeDef } from "zod";
 
+import { currentUser } from "../db/repo";
+
 /**
  * AI provider abstraction.
  *
@@ -66,6 +68,18 @@ export class RulesProvider implements AIProvider {
   }
 }
 
+/**
+ * Whether the signed-in player said yes to sending their data to the model.
+ * App Review 5.1.2(i) needs that permission before personal data reaches a
+ * third-party AI; the app asks once (components/ai-consent.tsx) and Profile
+ * can change it. No answer, or no player, is a no.
+ */
+export async function aiAllowed(): Promise<boolean> {
+  return (await currentUser().catch(() => null))?.aiConsent === true;
+}
+
+export const AI_OFF_NOTE = "AI coaching is off, so this comes from rules. Turn it on in Profile.";
+
 export class AnthropicProvider implements AIProvider {
   readonly id = "anthropic";
   readonly model: string;
@@ -78,6 +92,7 @@ export class AnthropicProvider implements AIProvider {
   }
 
   async generate<T>(request: GenerateRequest<T>): Promise<AIResult<T>> {
+    if (!(await aiAllowed())) return { data: request.fallback(), source: "rules", model: null, note: AI_OFF_NOTE };
     try {
       const { default: Anthropic } = await import("@anthropic-ai/sdk");
       const client = new Anthropic({ apiKey: this.apiKey });

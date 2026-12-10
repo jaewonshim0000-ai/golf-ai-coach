@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronLeft, Plus } from "lucide-react";
+import { ChevronLeft, LocateFixed, Plus } from "lucide-react";
 
 import { ManageBillingButton, PlanTable, UpgradeButton } from "@/components/billing/plan";
 import { ButtonLink, RoundButton, ScreenTitle, Sparkle, TopBar } from "@/components/ui/primitives";
@@ -64,6 +64,25 @@ function Numbers({ plan }: { plan: Plan }) {
   );
 }
 
+/** A feature on its way, on the Premium card. It says plainly that it is not part of the plan yet. */
+function ComingSoon() {
+  return (
+    <div className="relative flex items-start gap-3 rounded-[20px] border border-white/15 bg-white/[0.06] p-3">
+      <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#3a3f33] text-gold">
+        <LocateFixed className="h-4 w-4" strokeWidth={2.2} />
+      </span>
+      <p className="flex flex-col gap-0.5">
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-gold">Coming soon</span>
+        <span className="text-[14px] font-bold">On-course GPS</span>
+        <span className="text-[12px] leading-snug text-white/70">
+          A map of each hole with live yardages to the front, middle and back of the green, and to the bunkers and water in
+          play. In the works; not included yet.
+        </span>
+      </p>
+    </div>
+  );
+}
+
 /** The marker on the plan the player is on. */
 function YourPlan({ onInk = false }: { onInk?: boolean }) {
   return (
@@ -121,7 +140,7 @@ export default async function PricingPage() {
 
         <section
           aria-labelledby="plan-premium"
-          className="relative flex flex-col gap-4 overflow-hidden rounded-[28px] bg-ink p-5 text-white shadow-[var(--shadow-ink)]"
+          className="relative flex flex-col gap-4 overflow-clip rounded-[28px] bg-ink p-5 text-white shadow-[var(--shadow-ink)]"
         >
           <svg aria-hidden width="160" height="160" viewBox="0 0 160 160" className="absolute -right-10 -top-10 opacity-[0.12]">
             <circle cx="80" cy="80" r="78" fill="none" stroke="#E8C547" strokeWidth="2" />
@@ -143,6 +162,7 @@ export default async function PricingPage() {
             {plan === "premium" ? <YourPlan onInk /> : null}
           </div>
           <Numbers plan="premium" />
+          <ComingSoon />
           <div className="relative mt-auto flex flex-col gap-2.5">
             {plan === null ? (
               <>
@@ -154,7 +174,12 @@ export default async function PricingPage() {
                 </p>
               </>
             ) : plan === "free" ? (
-              <UpgradeButton size="lg" variant="gold" className="h-[54px]" />
+              <>
+                <UpgradeButton size="lg" variant="gold" className="h-[54px]" />
+                <p className="text-center text-[12px] text-white/60">
+                  Renews every month until you cancel. Cancel any time in Profile → Manage billing.
+                </p>
+              </>
             ) : (
               <ManageBillingButton size="lg" variant="onHeroSolid" />
             )}

@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { saveProfileAction, signOutAction } from "@/app/actions";
+import { saveProfileAction, setAiConsentAction, signOutAction } from "@/app/actions";
 import { DeleteAccountButton } from "@/components/auth/delete-account";
 import { PlanCard } from "@/components/billing/plan";
+import { Button } from "@/components/ui/primitives";
 import { ProfileForm } from "@/components/forms/profile-form";
+import { getProvider } from "@/lib/ai/provider";
 import * as repo from "@/lib/db/repo";
 import { billingConfigured, syncCheckout } from "@/lib/billing/stripe";
+import { AI_SHARED } from "@/lib/legal";
 import { loadPlayerState } from "@/lib/player-state";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -76,9 +79,33 @@ export default async function ProfilePage({
 
       <ProfileForm profile={state.profile} action={saveProfileAction} />
 
+      {getProvider().id === "anthropic" ? (
+        <section aria-labelledby="ai-title" className="flex flex-col gap-2.5 rounded-[28px] bg-surface p-[18px] shadow-[var(--shadow-card)]">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="ai-title" className="dsp text-[22px] leading-none">AI coaching</h2>
+            <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] ${user.aiConsent ? "bg-accent-soft text-accent-strong" : "bg-surface-2 text-fg-muted"}`}>
+              {user.aiConsent ? "On" : "Off"}
+            </span>
+          </div>
+          <p className="text-[13px] leading-normal text-fg-muted">
+            {user.aiConsent
+              ? `Claude, Anthropic's AI model, writes your coaching from ${AI_SHARED}.`
+              : "Coaching is written by the app's own rules. Turn this on to have Claude, Anthropic's AI model, write it from your data."}
+          </p>
+          <form action={setAiConsentAction}>
+            <Button type="submit" name="allow" value={user.aiConsent ? "no" : "yes"} size="sm" variant={user.aiConsent ? "secondary" : "primary"}>
+              {user.aiConsent ? "Turn off" : "Turn on"}
+            </Button>
+          </form>
+        </section>
+      ) : null}
+
       <nav aria-label="Account" className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 pt-1 text-[13px] font-semibold">
         <Link href="/api/export" prefetch={false} className={`text-accent ${link}`}>
           Download my data
+        </Link>
+        <Link href="/support" className={`text-accent ${link}`}>
+          Help
         </Link>
         <Link href="/privacy" className={`text-accent ${link}`}>
           Privacy

@@ -5,9 +5,9 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { ArrowUp, Loader2, Sparkles, X } from "lucide-react";
 
 import { askAction } from "@/app/actions";
-import { useUpgrade } from "@/components/billing/plan";
+import { PlanMessage, useUpgrade } from "@/components/billing/plan";
 import { askLimitMessage, ASK_PER_DAY } from "@/lib/billing/plans";
-import { ASK_IDLE, type AskEntry } from "@/lib/ai/ask";
+import { ASK_IDLE, type AskEntry } from "@/lib/ai/ask-state";
 import { Sparkle } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
@@ -175,7 +175,7 @@ export function AskAgent() {
 
                 <span className="text-[11px] text-fg-subtle">
                   Based on your data · {state.source === "ai" ? "AI coach" : "rule-based"}
-                  {state.note ? ` · ${state.note}` : ""}
+                  {state.note ? <> · <PlanMessage text={state.note} /></> : null}
                 </span>
                 {state.upgrade ? (
                   <button

@@ -42,7 +42,7 @@ export default function PrivacyPage() {
             the timing, setup marks and scores worked out from them. This tracking runs in your own browser. Only the
             measured points are uploaded, not extra copies of the video. To write feedback on a swing, your browser also
             sends six still frames from it, with the tracked points drawn on them, to our server, which passes them to
-            Anthropic (below) and does not keep them.
+            Anthropic (below) if you allowed AI coaching, and does not keep them.
           </li>
           <li>
             <strong>Reference clips</strong> you add, with the name and source you give them.
@@ -73,7 +73,9 @@ export default function PrivacyPage() {
             <strong>Anthropic</strong> writes coaching text. To do that it receives your golf profile, the statistics we
             computed from your rounds, practice and swings, and any question you ask the coach. For swing feedback it also
             receives six still frames from that swing, with the tracked body points drawn on them, but never the video
-            file. Anthropic does not train its models on this data.
+            file, your email or your name. Anthropic does not train its models on this data. We ask before sending
+            Anthropic anything, and you can change your answer any time in Profile → AI coaching. If you say no, the app
+            writes your coaching from its own rules instead.
           </li>
           <li>
             <strong>Google and jsDelivr</strong> serve the body-tracking model and the code that runs it in your browser.

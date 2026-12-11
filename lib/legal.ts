@@ -1,21 +1,22 @@
 /**
- * The facts the privacy policy and terms depend on, in one place. Everything
- * in [brackets] is a decision for the owner or their lawyer; set `draft` to
- * false once the wording has been reviewed, and the draft banner goes away.
+ * The facts the privacy policy and terms depend on, in one place. The owner
+ * gave these on 2026-12-10; `draft: true` brings back the draft banner.
  */
 export const LEGAL = {
-  draft: true,
-  company: "[Company legal name]",
-  address: "[Registered address]",
-  contact: "[support@your-domain]",
-  updated: "[Date of this version]",
+  draft: false,
+  company: "GolfDoc",
+  // The owner is moving in early 2027; update the address then.
+  address: "198 Crescent Moon, California, USA",
+  contact: "jaewonshim0000@gmail.com",
+  updated: "December 10, 2026",
   /** Players younger than this may not create an account. */
   minAge: 16,
-  jurisdiction: "[Governing law and courts]",
+  jurisdiction: "the laws of the State of California, USA, and any dispute goes to the state or federal courts in California",
   // Found from the database host's address (AWS us-east-1); Supabase calls it East US (North Virginia).
   dataRegion: "the United States (North Virginia)",
-  backupDays: "[backup retention, e.g. 7]",
-  refunds: "[Refund policy: e.g. no refunds for partial months, except where the law requires one]",
+  // Supabase Pro keeps daily backups for 7 days; the Free plan keeps none.
+  backupDays: "7",
+  refunds: "no refunds for partial months, except where the law requires one",
 } as const;
 
 /** What goes to the AI model, in the player's words; the consent sheet, Profile and the privacy policy say the same. */

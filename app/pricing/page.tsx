@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "Golf AI Coach is free to start. Premium adds more swing analyses, unlimited rounds and the full strokes-gained breakdown.",
+  description: "GolfDoc is free to start. Premium adds more swing analyses, unlimited rounds and the full strokes-gained breakdown.",
 };
 
 const FAQ: [question: string, answer: string][] = [

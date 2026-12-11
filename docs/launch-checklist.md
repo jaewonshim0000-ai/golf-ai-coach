@@ -4,6 +4,12 @@ Written 2026-12-02 against `main` at `0efaa71` (after PR #52). It lists what is 
 
 The phone apps load the website, so every website step below also fixes the apps. Do Part 1 first.
 
+## Update on 2026-12-10: GolfDoc
+
+- The app is now called **GolfDoc** on the website, both phone apps, the store listings, the link preview image and the Play feature graphic. The package and bundle ID stay `com.golfaicoach.app`, and the web address stays the same.
+- `lib/legal.ts` is filled in and the draft banner is off. The address must be updated when the owner moves (early 2027).
+- Done in production: migrations 0013 and 0014, `ADMIN_EMAILS`, and the Stripe sandbox webhook secret (deliveries return 200). Stripe is still in sandbox mode.
+
 ## Update on 2026-12-09: App Store pass
 
 An audit for the first App Store submission. Fixed in code:

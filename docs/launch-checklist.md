@@ -198,21 +198,22 @@ confusing or broken, with the screen and what they tapped.
 
 ## Part 2: Google Play (Android)
 
-The app is built and signed: `Desktop\Golf AI Coach Android\golf-ai-coach-1.0.0.aab`. The signing key is in `Documents\Golf AI Coach signing`. Back that folder up somewhere safe, because every future update must be signed with the same key.
+The app is built and signed: `Desktop\Golf AI Coach Android\golf-ai-coach-1.0.0.aab`. It targets Android 16 (API 36), which Play requires of new apps since 31 August 2026, and nothing in the Android project has changed since it was built. The signing key is in `Documents\Golf AI Coach signing`. Back that folder up somewhere safe, because every future update must be signed with the same key.
 
-1. **Create a Play Console account.** It costs $25 once.
-   - **Personal account:** before the app can go public, it needs a **closed test with at least 12 testers, opted in for 14 days in a row**. That adds about two weeks.
+Checked 2026-12-10. Do these in order:
+
+1. **Before you start:** fill in `lib/legal.ts` (step 5). Play needs a working privacy policy URL, and the Help page's account-deletion section needs your support email.
+2. **Create a Play Console account** at play.google.com/console. It costs $25 once and asks for ID verification.
+   - **Personal account:** before the app can go public, it needs a **closed test with at least 12 testers, opted in for 14 days in a row**. Open tests don't count. Testers need Google accounts (their Gmail), which is separate from the app's own tester accounts in step 10.
    - **Organization account:** skips the closed test, but needs a D-U-N-S number, which can take weeks.
-2. **Create the app** with package `com.golfaicoach.app` and upload the `.aab` to a closed test. Keep **Play App Signing** on.
-3. **Send Claude the app-signing SHA-256** from **App integrity → App signing** (the "App signing key certificate"). It must be added to `assetlinks.json`, or the app shows a browser address bar.
-4. **Store listing:** everything is drafted in `mobile/android/store/listing.md`: name, descriptions, the icon, a 1024 × 500 feature graphic and four phone screenshots. One swing screenshot from your own phone is still needed.
-5. **App content:**
-   - **Privacy policy URL:** `https://<domain>/privacy`.
-   - **Data safety:** the app collects email and name, photos and videos (swing clips), app activity and in-app purchase history. Data is encrypted in transit, and players can delete it.
-   - **Account deletion URL:** `https://<domain>/profile`. Signing in leads to **Delete account**.
-   - Content rating questionnaire, target age (16+), ads: none.
-6. **Payments:** see "Selling Premium inside the store apps" below. It must be settled before production review.
-7. **Release:** after the closed test, apply for production access, then send the release to review.
+3. **Create the app:** name "Golf AI Coach: Swing & Stats", app (not game), free. Then **Test and release → Closed testing → Create track**, upload the `.aab` and keep **Play App Signing** on. Play reads the package name `com.golfaicoach.app` from the file.
+4. **Send Claude the app-signing SHA-256** from **Test and release → Setup → App signing** (the "App signing key certificate", not the upload key). It must be added to `assetlinks.json` and deployed before testers install, or the app shows a browser address bar.
+5. **Store listing and App content:** every answer is in `mobile/android/store/listing.md`: texts, graphics, App access, Data safety, the account-deletion URL (`/support#delete-account`), Health apps, content rating and target audience. One swing screenshot from your own phone is still needed.
+6. **Merge PR #62 before review.** Play's AI-generated content policy requires a way to report an offensive AI answer inside the app. #62's Send feedback form is that way. Merging it needs migration 0014 and `ADMIN_EMAILS` first.
+7. **Add 12 testers:** put their Gmail addresses in an email list on the closed-test track, roll out the release, and send them the opt-in link. Each one opts in, installs from Play, and keeps the app for the 14 days. Give them app accounts from step 10 too.
+8. **Release:** after 14 days, apply for production access under **Dashboard**. Google asks how the test went. Then roll out to production, which goes to review.
+
+Payments: the store apps don't sell Premium (option A below), which Play allows: an app may honour a subscription bought elsewhere as long as it doesn't link to or advertise another way to pay.
 
 ## Part 3: Apple App Store (iPhone)
 

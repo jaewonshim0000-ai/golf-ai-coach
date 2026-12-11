@@ -9,6 +9,7 @@ import type {
   SwingSession,
 } from "../../types/practice";
 import type { PoseModel } from "../golf/pose";
+import type { Feedback } from "../feedback";
 import { demoData, DEMO_USER_ID } from "../seed/demo-player";
 
 /**
@@ -36,6 +37,7 @@ export type DemoStore = {
   practiceDrillPriorities: string[];
   /** The demo player's answer to AI coaching; null until asked, like a new account. */
   aiConsent: boolean | null;
+  feedback: Feedback[];
 };
 
 declare global {
@@ -61,6 +63,7 @@ function create(): DemoStore {
     swingModels: {},
     practiceDrillPriorities: [],
     aiConsent: null,
+    feedback: [],
   };
 }
 

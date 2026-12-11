@@ -14,8 +14,11 @@ An audit for the first App Store submission. Fixed in code:
 - **Renewal wording** under the website's Upgrade button, and in the terms: Premium renews monthly, and players cancel on the website.
 - **Pricing page:** a "Coming soon: on-course GPS" note in the Premium card.
 
+**Later the same day:** the swing camera fills the screen, can flip to the front camera, and can crop in before recording. It uses the camera's own zoom where the browser offers one; elsewhere it uses a centre crop. There is also a feedback inbox: players write from Profile → Send feedback, and you read and close messages at `/inbox`. Both inbox steps below are needed before that PR is merged.
+
 Still yours, in order:
 
+0. **Feedback inbox:** in the Supabase SQL editor, run `supabase/migrations/0014_feedback.sql`. In Vercel, set `ADMIN_EMAILS` to the email you sign in with, then redeploy. `SUPABASE_SERVICE_ROLE_KEY` is already set for Stripe; the inbox reads with it.
 1. **Fill in `lib/legal.ts`** (step 5). The privacy, terms and Help pages show `[bracketed]` placeholders, and App Review rejects incomplete legal and support pages.
 2. **Apply migration 0013** (step 1). It was still missing on 2026-12-05.
 3. **Custom SMTP, then turn Confirm email back on** (step 4). With confirmation off, anyone can sign up with someone else's email address, and bots can create free accounts to use up the AI allowance.

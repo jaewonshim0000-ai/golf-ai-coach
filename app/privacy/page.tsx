@@ -48,6 +48,10 @@ export default function PrivacyPage() {
             <strong>Reference clips</strong> you add, with the name and source you give them.
           </li>
           <li>
+            <strong>Feedback you send us</strong> from Profile → Send feedback: what it is about, your message and which app you
+            used, linked to your account so we can reply by email.
+          </li>
+          <li>
             <strong>Your plan:</strong> whether you are on Free or Premium, renewal dates, and how many rounds, swing
             analyses and AI coach answers you have used. Card details are held by Stripe, not by us.
           </li>

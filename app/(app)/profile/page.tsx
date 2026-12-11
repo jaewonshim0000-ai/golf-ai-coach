@@ -104,6 +104,14 @@ export default async function ProfilePage({
         <Link href="/api/export" prefetch={false} className={`text-accent ${link}`}>
           Download my data
         </Link>
+        <Link href="/feedback" className={`text-accent ${link}`}>
+          Send feedback
+        </Link>
+        {repo.ownsInbox(user) ? (
+          <Link href="/inbox" className={`text-accent ${link}`}>
+            Inbox
+          </Link>
+        ) : null}
         <Link href="/support" className={`text-accent ${link}`}>
           Help
         </Link>

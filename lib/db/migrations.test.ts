@@ -21,7 +21,7 @@ test("live schema: atomic practice, persistent results, and cross-user isolation
       create table storage.objects(id text primary key, bucket_id text, name text);
       create function storage.foldername(text) returns text[] language sql as $$ select string_to_array($1, '/') $$;
     `);
-    for (const path of ["supabase/migrations/0001_init.sql", "supabase/migrations/0002_live_practice.sql", "supabase/migrations/0003_swing_vision.sql", "supabase/migrations/0004_swing_clips.sql", "supabase/migrations/0005_delete_account.sql", "supabase/migrations/0006_pose_source.sql", "supabase/migrations/0007_scorecards.sql", "supabase/migrations/0008_swing_model.sql", "supabase/migrations/0009_plans_plots_scorecards.sql", "supabase/migrations/0010_round_type.sql", "supabase/migrations/0011_practice_tests.sql", "supabase/migrations/0012_subscriptions.sql", "supabase/migrations/0013_ask_limit.sql", "supabase/seed/seed.sql"]) {
+    for (const path of ["supabase/migrations/0001_init.sql", "supabase/migrations/0002_live_practice.sql", "supabase/migrations/0003_swing_vision.sql", "supabase/migrations/0004_swing_clips.sql", "supabase/migrations/0005_delete_account.sql", "supabase/migrations/0006_pose_source.sql", "supabase/migrations/0007_scorecards.sql", "supabase/migrations/0008_swing_model.sql", "supabase/migrations/0009_plans_plots_scorecards.sql", "supabase/migrations/0010_round_type.sql", "supabase/migrations/0011_practice_tests.sql", "supabase/migrations/0012_subscriptions.sql", "supabase/migrations/0013_ask_limit.sql", "supabase/migrations/0014_feedback.sql", "supabase/seed/seed.sql"]) {
       const sql = (await readFile(path, "utf8")).replace('create extension if not exists "pgcrypto";', "");
       await db.exec(sql);
     }
@@ -174,6 +174,20 @@ test("live schema: atomic practice, persistent results, and cross-user isolation
     assert.equal((await db.query("select * from subscriptions")).rows.length, 0);
     await db.exec(`set request.jwt.claim.sub = '${user}'`);
 
+    // Feedback: a player sends and reads only their own, can't close it themselves, and can't flood the inbox.
+    await db.exec(`insert into feedback(area, kind, message, platform) values ('swing', 'broken', 'The camera froze', 'ios')`);
+    assert.equal((await db.query<{ user_id: string; status: string }>("select user_id, status from feedback")).rows[0]!.user_id, user);
+    await assert.rejects(db.exec(`insert into feedback(user_id, area, kind, message) values ('${other}', 'swing', 'idea', 'Spoofed')`));
+    await assert.rejects(db.exec(`insert into feedback(area, kind, message, status) values ('swing', 'idea', 'Closed already', 'done')`));
+    await assert.rejects(db.exec(`insert into feedback(area, kind, message) values ('nowhere', 'idea', 'Bad area')`));
+    await db.exec("update feedback set status = 'done'");
+    assert.equal((await db.query<{ status: string }>("select status from feedback")).rows[0]!.status, "new");
+    for (let sent = 1; sent < 20; sent++) await db.exec(`insert into feedback(area, kind, message) values ('other', 'idea', 'Idea ${sent}')`);
+    await assert.rejects(db.exec(`insert into feedback(area, kind, message) values ('other', 'idea', 'One too many')`), /a lot of feedback today/);
+    await db.exec(`set request.jwt.claim.sub = '${other}'`);
+    assert.equal((await db.query("select * from feedback")).rows.length, 0);
+    await db.exec(`set request.jwt.claim.sub = '${user}'`);
+
     // Leaving takes everything with it, and only ever the caller's own row.
     await db.query("select delete_my_account()");
     assert.equal((await db.query("select * from swing_sessions")).rows.length, 0);
@@ -182,5 +196,6 @@ test("live schema: atomic practice, persistent results, and cross-user isolation
     assert.equal((await db.query(`select * from auth.users where id = '${user}'`)).rows.length, 0);
     assert.equal((await db.query(`select * from auth.users where id = '${other}'`)).rows.length, 1);
     assert.equal((await db.query(`select * from public.users where id = '${user}'`)).rows.length, 0);
+    assert.equal((await db.query("select * from feedback")).rows.length, 0);
   } finally { await db.close(); }
 });

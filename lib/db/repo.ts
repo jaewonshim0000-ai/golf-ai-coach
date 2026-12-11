@@ -15,7 +15,8 @@ import type {
 } from "../../types/practice";
 import { DRILLS } from "../seed/drills";
 import { cleanDrillPriorities } from "../practice/drill-priorities";
-import { serverClient, supabaseConfigured } from "./supabase";
+import { serverClient, serviceClient, supabaseConfigured } from "./supabase";
+import { isOwner, type Feedback } from "../feedback";
 import { privateVideoPath } from "../video-upload";
 import type { PoseModel } from "../golf/pose";
 import { compactMotionModel, expandMotionModel } from "../golf/motion-storage";
@@ -175,6 +176,63 @@ export async function getBilling(userId: string): Promise<Billing> {
     comp: row?.stripe_customer_id.startsWith(COMP_PREFIX) ?? false,
     used: { swing: swings.count ?? 0, round: rounds.count ?? 0 },
   };
+}
+
+// -------------------------------------------------------------- feedback
+
+/** Whether this player may open the owner's inbox: an ADMIN_EMAILS address, or anyone in local demo mode. */
+export function ownsInbox(user: SessionUser): boolean {
+  return mode() === "demo" || isOwner(user.email);
+}
+
+/** Send the owner a message; the database adds who sent it, the time and status "new". */
+export async function addFeedback(userId: string, input: Pick<Feedback, "area" | "kind" | "message" | "platform">): Promise<void> {
+  const sb = await client();
+  if (!sb) {
+    store().feedback.unshift({ ...input, id: store().feedback.length + 1, status: "new", created_at: new Date().toISOString(), email: store().user.email, name: store().user.name });
+    return;
+  }
+  const { error } = await sb.from("feedback").insert({ ...input, user_id: userId });
+  if (error) throw new Error(error.code === "GC429" ? error.message : `addFeedback: ${error.message}`);
+}
+
+/** What this player has sent, newest first. */
+export async function getMyFeedback(userId: string): Promise<Feedback[]> {
+  const sb = await client();
+  if (!sb) return store().feedback;
+  const { data, error } = await sb.from("feedback").select("id,area,kind,message,platform,status,created_at")
+    .eq("user_id", userId).order("created_at", { ascending: false }).limit(50);
+  if (error) throw new Error(`getMyFeedback: ${error.message}`);
+  return data as Feedback[];
+}
+
+/**
+ * Every player's feedback, newest first, with who sent it: the owner's inbox.
+ * Reads past row-level security with the service-role key, so callers check
+ * isOwner() first. Throws when the key is missing.
+ */
+export async function getInbox(): Promise<Feedback[]> {
+  if (mode() === "demo") return store().feedback;
+  const admin = serviceClient();
+  if (!admin) throw new Error("Set SUPABASE_SERVICE_ROLE_KEY to read the inbox.");
+  const { data, error } = await admin.from("feedback").select("id,area,kind,message,platform,status,created_at,users(email,name)")
+    .order("created_at", { ascending: false }).limit(300);
+  if (error) throw new Error(`getInbox: ${error.message}`);
+  return (data as unknown as (Feedback & { users: { email: string; name: string | null } | null })[])
+    .map(({ users, ...item }) => ({ ...item, email: users?.email ?? null, name: users?.name ?? null }));
+}
+
+/** The owner marks a message done, or opens it again. Callers check isOwner() first. */
+export async function setFeedbackStatus(id: number, status: Feedback["status"]): Promise<void> {
+  if (mode() === "demo") {
+    const item = store().feedback.find((entry) => entry.id === id);
+    if (item) item.status = status;
+    return;
+  }
+  const admin = serviceClient();
+  if (!admin) throw new Error("Set SUPABASE_SERVICE_ROLE_KEY to use the inbox.");
+  const { error } = await admin.from("feedback").update({ status }).eq("id", id);
+  if (error) throw new Error(`setFeedbackStatus: ${error.message}`);
 }
 
 /** Ask Coach model answers the player has had today (UTC), for the plan card's meter. */

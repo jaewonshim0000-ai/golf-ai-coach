@@ -24,8 +24,8 @@ def twaManifest = [
     applicationId: 'com.golfaicoach.app',
     hostName: 'golf-ai-coach-alpha.vercel.app', // The domain being opened in the TWA.
     launchUrl: '/practice', // The start path for the TWA. Must be relative to the domain.
-    name: 'Golf AI Coach', // The application name.
-    launcherName: 'Golf Coach', // The name shown on the Android Launcher.
+    name: 'GolfDoc', // The application name.
+    launcherName: 'GolfDoc', // The name shown on the Android Launcher.
     themeColor: '#ECE9E0', // The color used for the status bar.
     themeColorDark: '#12140F', // The color used for the dark status bar.
     navigationColor: '#ECE9E0', // The color used for the navigation bar.

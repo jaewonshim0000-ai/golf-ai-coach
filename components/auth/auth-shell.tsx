@@ -68,7 +68,7 @@ export function AuthShell({ hero, children }: { hero: Hero; children: React.Reac
           <div className="relative flex items-center justify-between gap-3">
             <span className="font-display inline-flex items-center gap-2 text-[18px] uppercase tracking-[0.04em]">
               <Mark size={36} />
-              Golf AI Coach
+              GolfDoc
             </span>
             <Link
               href="/login"

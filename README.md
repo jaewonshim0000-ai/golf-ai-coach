@@ -1,4 +1,4 @@
-# Golf AI Coach
+# GolfDoc
 
 Golf practice, round tracking, and a private swing-video library. Real player data is stored in Supabase; there is no automatic fallback to a shared demo account.
 

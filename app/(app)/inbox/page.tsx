@@ -4,10 +4,11 @@ import { notFound } from "next/navigation";
 import { Check, ChevronLeft, Mail, RotateCcw } from "lucide-react";
 
 import { setFeedbackStatusAction } from "@/app/actions";
+import { LocalDate } from "@/components/ui/local-date";
 import { Button, RoundButton, ScreenTitle, TopBar, chip } from "@/components/ui/primitives";
 import * as repo from "@/lib/db/repo";
 import { FEEDBACK_AREAS, type Feedback } from "@/lib/feedback";
-import { cn, formatDate } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Inbox", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -66,7 +67,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               {item.kind === "broken" ? "Not working" : "Idea"}
             </span>
             <span className="rounded-full bg-surface-2 px-2.5 py-1">{FEEDBACK_AREAS[item.area]}</span>
-            <span className="text-fg-subtle">{PLATFORM[item.platform]} · {formatDate(item.created_at)}</span>
+            <span className="text-fg-subtle">{PLATFORM[item.platform]} · <LocalDate iso={item.created_at} /></span>
           </div>
           <p className="whitespace-pre-line text-[14px] leading-normal">{item.message}</p>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-track pt-2.5">

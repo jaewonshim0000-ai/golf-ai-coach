@@ -3,10 +3,11 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 
 import { FeedbackForm } from "@/components/feedback-form";
+import { LocalDate } from "@/components/ui/local-date";
 import { RoundButton, ScreenTitle, TopBar } from "@/components/ui/primitives";
 import * as repo from "@/lib/db/repo";
 import { FEEDBACK_AREAS, FEEDBACK_KINDS, type Feedback } from "@/lib/feedback";
-import { cn, formatDate } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Send feedback" };
 export const dynamic = "force-dynamic";
@@ -44,7 +45,7 @@ export default async function FeedbackPage() {
           {sent.map((item) => (
             <article key={item.id} className="flex flex-col gap-1.5 rounded-[22px] bg-surface px-4 py-3.5">
               <div className="flex items-center justify-between gap-3 text-[11px] font-bold uppercase tracking-[0.08em] text-fg-subtle">
-                <span>{FEEDBACK_AREAS[item.area]} · {formatDate(item.created_at)}</span>
+                <span>{FEEDBACK_AREAS[item.area]} · <LocalDate iso={item.created_at} /></span>
                 <span className={cn("shrink-0 rounded-full px-2.5 py-1", item.status === "done" ? "bg-accent-soft text-accent-strong" : "bg-surface-2")}>
                   {item.status === "done" ? "Done" : "Received"}
                 </span>

@@ -14,7 +14,7 @@ import { ActionBar, Badge, Button, GroupLabel, Input, barButton } from "@/compon
 
 export type PlanPreview = {
   title: string;
-  blocks: { block: PracticeBlock; duration: number; name: string; objective: string; prioritized?: boolean }[];
+  blocks: { block: PracticeBlock; duration: number; name: string; objective: string; prioritized?: boolean; focus?: boolean }[];
 };
 
 /** Goal and length in, the whole plan shown before it starts. */
@@ -28,6 +28,7 @@ export function SessionBuilder({
   previews,
   bands,
   priorityNames,
+  focus = null,
 }: {
   goals: GoalId[];
   recommended: GoalId;
@@ -43,6 +44,8 @@ export function SessionBuilder({
   /** Today's band per goal, earned from the last test. */
   bands: Partial<Record<GoalId, string>>;
   priorityNames: string[];
+  /** The drill the player came here for; the plan keeps it whenever the goal fits. */
+  focus?: { id: string; name: string } | null;
 }) {
   const [state, formAction, pending] = useActionState(createPracticeSessionAction, IDLE);
   const [goal, setGoal] = useState<GoalId>(initialGoal);
@@ -61,6 +64,7 @@ export function SessionBuilder({
   return (
     <form action={formAction} className="flex flex-col gap-4">
       <input type="hidden" name="scheduled_for" value={today} />
+      {focus ? <input type="hidden" name="focus" value={focus.id} /> : null}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="dsp pb-2 text-[12px] tracking-[0.1em] text-fg-muted">What are you working on?</legend>
@@ -145,7 +149,11 @@ export function SessionBuilder({
                 <span className="font-display tabular w-4 shrink-0 text-fg">{index + 1}</span>
                 <span className="min-w-0">
                   <span className="font-semibold text-fg">{block.name}</span> — {block.objective}
-                  {block.prioritized ? (
+                  {block.focus ? (
+                    <Badge tone="good" className="ml-1.5 align-middle">
+                      Your drill
+                    </Badge>
+                  ) : block.prioritized ? (
                     <Badge tone="accent" className="ml-1.5 align-middle">
                       Your priority
                     </Badge>
@@ -154,6 +162,11 @@ export function SessionBuilder({
               </li>
             ))}
           </ol>
+          {focus && !preview.blocks.some((block) => block.focus) ? (
+            <p className="text-[12.5px] leading-relaxed text-fg-muted">
+              <strong className="text-fg">{focus.name}</strong> doesn&apos;t train {GOAL_SHORT[goal].toLowerCase()}. Pick its area again to keep it in the plan.
+            </p>
+          ) : null}
           {priorityNames.length > 0 ? (
             <p className="text-[12px] leading-relaxed text-fg-subtle">
               Your saved drills are preferred in matching blocks: {priorityNames.slice(0, 3).join(", ")}

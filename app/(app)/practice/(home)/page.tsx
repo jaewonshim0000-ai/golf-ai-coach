@@ -7,6 +7,8 @@ import { AskCoachButton } from "@/components/ask/ask-agent";
 import { DemoNotice } from "@/components/dashboard/sections";
 import { Avatar } from "@/components/layout/screen-header";
 import { PracticeDrillPriorities } from "@/components/practice/drill-priorities";
+import { DrillPicks } from "@/components/practice/drill-picks";
+import { ShowMore } from "@/components/ui/show-more";
 import { BaselineCard, GetStarted, PriorityHero, SwingScoreCard, TodayCard, WeekCard } from "@/components/practice/home";
 import { TodayDate } from "@/components/practice/today-date";
 import { Badge, ScreenTitle, SectionHeading, TopBar } from "@/components/ui/primitives";
@@ -15,8 +17,9 @@ import { benchmarkFor, benchmarkNote } from "@/lib/practice/benchmark";
 import { defaultPlan } from "@/lib/practice/plan-defaults";
 import { DRILLS_BY_ID } from "@/lib/seed/drills";
 import { scoreTrend } from "@/lib/swing/result";
-import { swingScores } from "@/lib/swing/score-trend";
+import { swingPicks, swingScores } from "@/lib/swing/score-trend";
 import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
+import { mergePicks, roundPicks } from "@/lib/practice/recommend";
 import { practiceTest } from "@/lib/practice/tests";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
@@ -54,6 +57,21 @@ export default async function PracticePage() {
     />
   );
 
+  // Everything ends in drills: what the last swing and the recent rounds point at.
+  const scores = await swingScores(user.id, state.swingSessions);
+  const ranked = rankPracticeDrills(state.drills, state);
+  const fromSwing = swingPicks(scores);
+  const picks = (
+    <DrillPicks
+      picks={mergePicks(fromSwing, roundPicks(ranked))}
+      description={
+        fromSwing.length
+          ? "Picked from your last swing and your recent rounds. Tap one to see how to do it."
+          : "Picked from your recent rounds. Record a swing and its drills join these."
+      }
+    />
+  );
+
   // A new player: no priority to name yet, so the screen says how to get one.
   if (!priority) {
     const steps = [
@@ -76,6 +94,7 @@ export default async function PracticePage() {
         </ScreenTitle>
         <BaselineCard done={steps.filter((step) => step.done).length} total={steps.length} />
         <GetStarted steps={steps} />
+        {picks}
         {today}
         {repo.mode() === "demo" ? <DemoNotice onReset={resetDemoAction} /> : null}
       </div>
@@ -88,7 +107,7 @@ export default async function PracticePage() {
     (session) => session.status === "complete" && weekStart(session.completed_at ?? session.scheduled_for) === monday,
   );
   const weekMinutes = week.reduce((sum, session) => sum + (session.actual_duration ?? session.planned_duration), 0);
-  const { trend } = await swingScores(user.id, state.swingSessions);
+  const { trend } = scores;
   const swing = scoreTrend(trend);
 
   return (
@@ -106,13 +125,14 @@ export default async function PracticePage() {
         <SwingScoreCard average={swing.average} change={swing.change} values={trend.slice(-10).map((point) => point.value)} />
       </div>
       {today}
+      {picks}
 
       <section className="mt-4 flex flex-col gap-3">
         <SectionHeading title="Your benchmarks" description="The numbers you are working to beat." />
         {benchmarks.length === 0 ? (
           <p className="text-[14px] text-fg-muted">Run a session and the standards you are chasing show up here.</p>
         ) : (
-          <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          <ShowMore as="ul" limit={3} className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {benchmarks.map((benchmark) => {
               const note = benchmarkNote(benchmark);
               const isTest = Boolean(practiceTest(benchmark.drill.id));
@@ -139,11 +159,11 @@ export default async function PracticePage() {
                 </li>
               );
             })}
-          </ul>
+          </ShowMore>
         )}
       </section>
 
-      <PracticeDrillPriorities drills={rankPracticeDrills(state.drills, state)} initialSelected={state.practiceDrillPriorities} />
+      <PracticeDrillPriorities drills={ranked} initialSelected={state.practiceDrillPriorities} />
 
       <Link href="/practice/history" className="press-lg flex items-center gap-3.5 rounded-[22px] bg-surface px-4 py-4">
         <span className="min-w-0 flex-1">

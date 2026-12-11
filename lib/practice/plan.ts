@@ -85,14 +85,22 @@ export function buildPlan(
   goalId: GoalId,
   lastOffsets?: number[] | null,
   priorityDrillIds: string[] = [],
+  /** The drill the player came for (from a swing or a drill page): always in the plan when it trains this goal. */
+  focusDrillId?: string,
 ): Plan {
   const goal = PRACTICE_GOALS.find((candidate) => candidate.id === goalId)!;
-  const priorities = priorityDrillIds.flatMap((id) => {
+  const focus = focusDrillId ? DRILLS_BY_ID.get(focusDrillId) : undefined;
+  const focusMatches = focus && focus.id !== `drill_${goal.id}` && goalsForDrill(focus).includes(goalId);
+  const focusFits = focusMatches &&
+    LAYOUT[minutes].some(([block]) => block !== "warm_up" && block !== "skill" && blocksForDrill(focus).includes(block));
+  const priorities = [...(focusFits ? [focus.id] : []), ...priorityDrillIds].flatMap((id) => {
     const drill = DRILLS_BY_ID.get(id);
     return drill && goalsForDrill(drill).includes(goalId) ? [drill] : [];
   });
+  // A short plan has no work block for a technique drill, so it opens the session instead.
+  const warmUp = focusMatches && !focusFits && !practiceTest(focus.id) ? focus : DRILLS_BY_ID.get(LIBRARY[goal.id].warm_up!)!;
   // Reserve the warm-up and test, then use each preferred exercise only once.
-  const used = new Set([LIBRARY[goal.id].warm_up!, `drill_${goal.id}`]);
+  const used = new Set([warmUp.id, `drill_${goal.id}`]);
   const items = LAYOUT[minutes].map(([block, duration], order_index) => {
     if (block === "skill") {
       const drill = DRILLS_BY_ID.get(`drill_${goal.id}`)!;
@@ -112,7 +120,7 @@ export function buildPlan(
       };
     }
     const fallback = DRILLS_BY_ID.get(LIBRARY[goal.id][block]!)!;
-    const drill = block === "warm_up" ? fallback :
+    const drill = block === "warm_up" ? warmUp :
       priorities.find((candidate) => !used.has(candidate.id) && blocksForDrill(candidate).includes(block)) ??
       (!used.has(fallback.id) ? fallback : DRILLS.find((candidate) =>
         !used.has(candidate.id) && goalsForDrill(candidate).includes(goalId) && blocksForDrill(candidate).includes(block)))!;

@@ -192,8 +192,8 @@ export function PriorityCard({ weakness, rank }: { weakness: Weakness | null; ra
                 {weakness.recommended_action}
               </p>
               <div className="mt-6 flex gap-2">
-                <ButtonLink href="/practice/start" size="md" className="press flex-1">
-                  Start today&rsquo;s session
+                <ButtonLink href={`/practice/start?goal=${weakness.id}`} size="md" className="press flex-1">
+                  Practise this
                 </ButtonLink>
                 <ButtonLink href="/rounds" size="md" variant="onHero" className="press">
                   See shots

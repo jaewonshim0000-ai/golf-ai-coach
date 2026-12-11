@@ -5,7 +5,7 @@ import { SessionBuilder, type PlanPreview } from "@/components/practice/session-
 import { ButtonLink, RoundButton, ScreenTitle, TopBar } from "@/components/ui/primitives";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
-import { PRACTICE_GOALS, earnedTolerance, goalForWeakness, type GoalId } from "@/lib/practice/goals";
+import { PRACTICE_GOALS, earnedTolerance, goalForWeakness, practiceGoal, type GoalId } from "@/lib/practice/goals";
 import { planDefaults } from "@/lib/practice/plan-defaults";
 import { PLAN_LENGTHS, buildPlan, planLengthFor } from "@/lib/practice/plan";
 import { DRILLS_BY_ID } from "@/lib/seed/drills";
@@ -32,6 +32,9 @@ export default async function StartPracticePage({
       ? goalForWeakness(state.weaknesses.find((weakness) => weakness.id === search.goal)!)
       : undefined);
 
+  // A drill link (from a swing, a round or a drill page) puts that drill in the plan.
+  const focus = search.goal && DRILLS_BY_ID.has(search.goal) && !practiceGoal(search.goal) ? DRILLS_BY_ID.get(search.goal)! : null;
+
   const previews: Record<string, PlanPreview> = {};
   const bands: Partial<Record<GoalId, string>> = {};
   for (const goal of PRACTICE_GOALS) {
@@ -39,7 +42,7 @@ export default async function StartPracticePage({
     const band = earnedTolerance(goal, last);
     if (band !== null) bands[goal.id] = `${band} ${goal.unit === "feet" ? "ft" : "yd"} band${last ? " earned" : ""}`;
     for (const minutes of PLAN_LENGTHS) {
-      const plan = buildPlan(minutes, goal.id, last, priorities.map(({ drill }) => drill.id));
+      const plan = buildPlan(minutes, goal.id, last, priorities.map(({ drill }) => drill.id), focus?.id);
       previews[`${minutes}:${goal.id}`] = {
         title: plan.title,
         blocks: plan.items.map((item) => ({
@@ -48,6 +51,7 @@ export default async function StartPracticePage({
           name: DRILLS_BY_ID.get(item.drill_id)?.name ?? item.drill_id,
           objective: item.objective,
           prioritized: state.practiceDrillPriorities.includes(item.drill_id),
+          focus: item.drill_id === focus?.id,
         })),
       };
     }
@@ -82,6 +86,7 @@ export default async function StartPracticePage({
         previews={previews}
         bands={bands}
         priorityNames={priorities.map(({ drill }) => drill.name)}
+        focus={focus ? { id: focus.id, name: focus.name } : null}
       />
     </div>
   );

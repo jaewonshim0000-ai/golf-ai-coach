@@ -48,10 +48,10 @@ export function DesktopLanding() {
       <div id="labels" aria-hidden />
 
       <header className="hud hud-left">
-        <a className="logo" href="#top" aria-label="Golf AI Coach home">
+        <a className="logo" href="#top" aria-label="GolfDoc home">
           GOLF<span className="flag" aria-hidden />AI
         </a>
-        <p className="mono">{"// © 2026 Golf AI Coach"}</p>
+        <p className="mono">{"// © 2026 GolfDoc"}</p>
         <p className="mono">
           <Link href="/privacy">Privacy</Link>
           {" · "}

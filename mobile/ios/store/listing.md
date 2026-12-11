@@ -4,7 +4,7 @@ Paste these into **App Store Connect → the app → App Store** (version page) 
 
 ## App Information
 
-- **Name (30 max):** Golf AI Coach. App Store names are unique; if it's taken, try "Golf AI Coach: Swing & Stats".
+- **Name (30 max):** GolfDoc. App Store names are unique; if it's taken, try "GolfDoc: Swing & Stats".
 - **Subtitle (30 max):** Swing score, rounds, practice
 - **Primary category:** Sports. **Secondary:** Health & Fitness.
 - **Bundle ID:** com.golfaicoach.app
@@ -44,7 +44,7 @@ Data is collected and linked to the player's identity. None of it is used for tr
 - **Sign-in:** the email and password of a working account with a few rounds, a practice session and a swing in it. Apple rejects apps it can't sign in to. Use a **Free** account with allowance left, not a Premium one: a reviewer who sees Premium features unlocked with no way to buy them in the app is the usual trigger for a 3.1.1 rejection (see below).
 - **Notes for the reviewer (paste):**
 
-  Golf AI Coach analyses golf swings and rounds. To see the main feature, tap the camera tab and record or choose a swing video. The app tracks the golfer's body frame by frame on the device, scores the swing out of 10, and an AI coach writes what to fix first with drills. The camera, microphone and photo library are used only for swing videos. Rounds can be logged shot by shot or as a scorecard, and the practice tab builds sessions from the player's weakest area.
+  GolfDoc analyses golf swings and rounds. To see the main feature, tap the camera tab and record or choose a swing video. The app tracks the golfer's body frame by frame on the device, scores the swing out of 10, and an AI coach writes what to fix first with drills. The camera, microphone and photo library are used only for swing videos. Rounds can be logged shot by shot or as a scorecard, and the practice tab builds sessions from the player's weakest area.
 
   AI: before anything about the player is sent to our AI provider (Anthropic), the app asks for permission in a sheet that says what is sent. Players who decline still get coaching, written by the app's own rules. The choice can be changed under Profile → AI coaching.
 

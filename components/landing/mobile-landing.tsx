@@ -20,7 +20,7 @@ export function MobileLanding() {
           work on <span className="text-accent">next</span>
         </h1>
         <p className="text-[15px] leading-normal text-fg-muted">
-          Golf AI Coach reads your swing videos, practice tests and rounds, and tells you the one thing to fix first.
+          GolfDoc reads your swing videos, practice tests and rounds, and tells you the one thing to fix first.
         </p>
       </div>
 

@@ -12,7 +12,7 @@ export default function TermsPage() {
   return (
     <LegalPage title="Terms of service">
       <p>
-        These terms are an agreement between you and {LEGAL.company} (&ldquo;we&rdquo;) for your use of Golf AI Coach. By
+        These terms are an agreement between you and {LEGAL.company} (&ldquo;we&rdquo;) for your use of GolfDoc. By
         creating an account you accept them and our <Link href="/privacy">Privacy policy</Link>.
       </p>
 

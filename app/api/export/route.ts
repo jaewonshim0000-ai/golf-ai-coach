@@ -37,7 +37,7 @@ export async function GET() {
   const usedCourseIds = new Set(rounds.map((round) => round.course_id));
   const exportedAt = new Date().toISOString();
   const payload = {
-    format: "golf-ai-coach-export",
+    format: "golfdoc-export",
     version: 2,
     exported_at: exportedAt,
     account: user,
@@ -65,7 +65,7 @@ export async function GET() {
   return new Response(JSON.stringify(payload, null, 2), {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": `attachment; filename="golf-ai-coach-${exportedAt.slice(0, 10)}.json"`,
+      "Content-Disposition": `attachment; filename="golfdoc-${exportedAt.slice(0, 10)}.json"`,
       "Cache-Control": "private, no-store, max-age=0",
       "X-Content-Type-Options": "nosniff",
     },

@@ -1,8 +1,8 @@
 {
   "packageId": "com.golfaicoach.app",
   "host": "golf-ai-coach-alpha.vercel.app",
-  "name": "Golf AI Coach",
-  "launcherName": "Golf Coach",
+  "name": "GolfDoc",
+  "launcherName": "GolfDoc",
   "display": "standalone",
   "themeColor": "#ECE9E0",
   "themeColorDark": "#12140F",
@@ -38,7 +38,7 @@
   "orientation": "default",
   "fingerprints": [
     {
-      "name": "Golf AI Coach signing key",
+      "name": "GolfDoc signing key",
       "value": "99:E4:56:DD:0A:84:0C:B5:3C:7E:2E:58:DA:FF:B6:A6:D8:11:DF:73:14:F4:43:DD:F0:2C:F0:76:68:83:24:A8"
     }
   ],

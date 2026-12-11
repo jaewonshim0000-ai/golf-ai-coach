@@ -1,6 +1,6 @@
 {
   "appId": "com.golfaicoach.app",
-  "appName": "Golf AI Coach",
+  "appName": "GolfDoc",
   "webDir": "www",
   "backgroundColor": "#ece9e0",
   "server": {

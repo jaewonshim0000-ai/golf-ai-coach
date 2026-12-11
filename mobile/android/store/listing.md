@@ -4,7 +4,7 @@ Paste these into **Play Console → Grow users → Store presence → Main store
 
 ## App name (30 characters max)
 
-Golf AI Coach: Swing & Stats
+GolfDoc: Swing & Stats
 
 ## Short description (80 characters max)
 
@@ -12,7 +12,7 @@ Film your swing, log your rounds, and know the one thing to fix first.
 
 ## Full description (4000 characters max)
 
-Golf AI Coach reads your swing videos, practice tests and rounds, and tells you the one thing to fix first.
+GolfDoc reads your swing videos, practice tests and rounds, and tells you the one thing to fix first.
 
 SWING LAB
 Film a swing on your phone, face on or down the line. Your body is tracked frame by frame and the swing is scored out of 10 on five checks. The coach then reads six frames of it with the measurements and tells you what to fix first, with drills for it. A trend line shows whether it is getting better.

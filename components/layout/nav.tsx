@@ -87,7 +87,7 @@ export function Sidebar({ mode }: { mode: "demo" | "supabase" | "setup" }) {
           <Flag className="h-4 w-4" strokeWidth={2.5} />
         </span>
         <span className="flex flex-col leading-tight">
-          <span className="font-display text-[18px] uppercase tracking-[0.02em]">Golf AI Coach</span>
+          <span className="font-display text-[18px] uppercase tracking-[0.02em]">GolfDoc</span>
           <span className="dsp text-[10px] text-gold">Learns your game</span>
         </span>
       </Link>

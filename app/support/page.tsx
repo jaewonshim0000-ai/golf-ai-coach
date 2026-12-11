@@ -46,15 +46,31 @@ export default function SupportPage() {
           <li>
             <strong>Your data:</strong> Profile → Download my data gives you your profile, rounds, practice and swing records as a file. Video files are not part of it; to get a copy of those, write to us.
           </li>
-          <li>
-            <strong>Delete your account:</strong> Profile → Delete account removes your account, videos and records at once,
-            and stops any Premium billing.
-          </li>
           <li className="web-only">
             <strong>Premium billing:</strong> on this website, Profile → Manage billing changes your card or cancels. You
             keep Premium until the end of the month you paid for.
           </li>
         </ul>
+      </Section>
+
+      {/* Google Play's account-deletion link points here: it must work without the app installed. */}
+      <Section title="Delete your account" id="delete-account">
+        <p>You can delete your Golf AI Coach account in the app or on this website, without the app installed:</p>
+        <ul>
+          <li>
+            <Link href="/login">Sign in</Link>, open <Link href="/profile">Profile</Link>, tap <strong>Delete account</strong>{" "}
+            and type &ldquo;delete&rdquo; to confirm.
+          </li>
+          <li>
+            Can&apos;t sign in? Write to <a href={`mailto:${LEGAL.contact}`}>{LEGAL.contact}</a> from the address you signed
+            up with, and we will delete it for you.
+          </li>
+        </ul>
+        <p>
+          Deleting removes your account, profile, swing videos, rounds, practice and questions to the coach straight away,
+          and stops any Premium billing. Database backups can hold a copy for up to {LEGAL.backupDays} days. Stripe keeps
+          payment records for as long as tax law requires. See the <Link href="/privacy">Privacy policy</Link>.
+        </p>
       </Section>
     </LegalPage>
   );

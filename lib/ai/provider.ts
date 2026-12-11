@@ -1,6 +1,7 @@
 import type { ZodType, ZodTypeDef } from "zod";
 
 import { currentUser } from "../db/repo";
+import { reportError } from "../report-error";
 
 /**
  * AI provider abstraction.
@@ -79,6 +80,7 @@ export async function aiAllowed(): Promise<boolean> {
 }
 
 export const AI_OFF_NOTE = "AI coaching is off, so this comes from rules. Turn it on in Profile.";
+export const AI_DOWN_NOTE = "The AI coach isn't available right now, so this comes from rules.";
 
 export class AnthropicProvider implements AIProvider {
   readonly id = "anthropic";
@@ -130,22 +132,12 @@ export class AnthropicProvider implements AIProvider {
       if (parsed.success) {
         return { data: parsed.data, source: "ai", model: this.model };
       }
-      return {
-        data: request.fallback(),
-        source: "rules",
-        model: this.model,
-        note: `Model output failed validation for ${request.name}; using the deterministic fallback.`,
-      };
+      reportError(new Error(`AI output failed validation for ${request.name}`));
+      return { data: request.fallback(), source: "rules", model: this.model, note: AI_DOWN_NOTE };
     } catch (error) {
-      return {
-        data: request.fallback(),
-        source: "rules",
-        model: this.model,
-        note:
-          error instanceof Error
-            ? `AI call failed (${error.message}); using the deterministic fallback.`
-            : "AI call failed; using the deterministic fallback.",
-      };
+      // Also where a spending limit lands; players see a plain note, the log keeps the details.
+      reportError(error);
+      return { data: request.fallback(), source: "rules", model: this.model, note: AI_DOWN_NOTE };
     }
   }
 }

@@ -15,7 +15,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy policy">
       <p>
-        Golf AI Coach is run by {LEGAL.company}, {LEGAL.address} (&ldquo;we&rdquo;). This policy explains what we keep about
+        The GolfDoc app and website are run by {LEGAL.company}, {LEGAL.address} (&ldquo;we&rdquo;). This policy explains what we keep about
         you, why, who helps us run the service, and what you can do about it.
       </p>
 
@@ -130,7 +130,7 @@ export default function PrivacyPage() {
 
       <Section title="Children">
         <p>
-          Golf AI Coach is not for anyone under {LEGAL.minAge}. If you believe a younger person has an account, tell us and
+          GolfDoc is not for anyone under {LEGAL.minAge}. If you believe a younger person has an account, tell us and
           we will delete it.
         </p>
       </Section>

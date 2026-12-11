@@ -1,4 +1,4 @@
-# Golf AI Coach on phones
+# GolfDoc on phones
 
 Both apps open the live site, https://golf-ai-coach-alpha.vercel.app. A web
 deploy updates the apps too, with no app-store release needed.
@@ -16,7 +16,7 @@ deploy updates the apps too, with no app-store release needed.
 1. Copy `golf-ai-coach-1.0.0.apk` to the phone. It was built on 2026-11-26 into
    `C:\Users\New Owner\Desktop\Golf AI Coach Android\`.
 2. Open it on the phone and allow "Install unknown apps" for the app you opened it with.
-3. Launch **Golf Coach**. The app opens without a browser bar once
+3. Launch **GolfDoc**. The app opens without a browser bar once
    `https://golf-ai-coach-alpha.vercel.app/.well-known/assetlinks.json` is live (it ships
    in this repo under `public/.well-known/`). If you see a thin URL bar, that file or the
    fingerprint in it doesn't match the key that signed the APK.
@@ -83,7 +83,7 @@ In Safari on the iPhone, open the site, then tap **Share → Add to Home Screen*
 site already ships what iOS needs:
 
 - a 180×180 opaque `apple-touch-icon`
-- `apple-mobile-web-app-capable` and the title "Golf Coach"
+- `apple-mobile-web-app-capable` and the title "GolfDoc"
 - a `black-translucent` status bar with `viewport-fit=cover`
 - a manifest with `display: standalone`
 

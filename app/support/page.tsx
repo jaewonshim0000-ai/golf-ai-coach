@@ -6,7 +6,7 @@ import { LEGAL } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Help",
-  description: "How to reach Golf AI Coach, and answers to common questions about your account, swings and data.",
+  description: "How to reach GolfDoc, and answers to common questions about your account, swings and data.",
 };
 
 /** The App Store's Support URL: a way to reach a person, then the answers players ask for most. */

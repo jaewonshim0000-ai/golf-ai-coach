@@ -1,8 +1,8 @@
 {
   "packageId": "com.golfaicoach.app",
   "host": "golf-ai-coach-alpha.vercel.app",
-  "name": "Golf AI Coach",
-  "launcherName": "Golf Coach",
+  "name": "GolfDoc",
+  "launcherName": "GolfDoc",
   "display": "standalone",
   "themeColor": "#ECE9E0",
   "themeColorDark": "#12140F",

@@ -49,9 +49,7 @@ export function AuthShell({ hero, children }: { hero: Hero; children: React.Reac
           <Link href="/" className="relative flex flex-col items-center gap-2.5">
             <Mark size={52} />
             <span className="font-display text-[48px] uppercase leading-[0.98]">
-              Golf AI
-              <br />
-              Coach
+              GolfDoc
             </span>
             <span className="dsp inline-flex h-[30px] items-center rounded-full border-[1.5px] border-white/80 px-3.5 text-[11px] tracking-[0.12em]">
               Learns your game
@@ -68,7 +66,7 @@ export function AuthShell({ hero, children }: { hero: Hero; children: React.Reac
           <div className="relative flex items-center justify-between gap-3">
             <span className="font-display inline-flex items-center gap-2 text-[18px] uppercase tracking-[0.04em]">
               <Mark size={36} />
-              Golf AI Coach
+              GolfDoc
             </span>
             <Link
               href="/login"

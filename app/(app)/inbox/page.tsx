@@ -73,7 +73,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-track pt-2.5">
             {item.email ? (
               <a
-                href={`mailto:${item.email}?subject=${encodeURIComponent("Your Golf AI Coach feedback")}`}
+                href={`mailto:${item.email}?subject=${encodeURIComponent("Your GolfDoc feedback")}`}
                 className="inline-flex min-w-0 items-center gap-1.5 text-[12.5px] font-semibold text-accent underline underline-offset-2"
               >
                 <Mail className="h-3.5 w-3.5 shrink-0" />

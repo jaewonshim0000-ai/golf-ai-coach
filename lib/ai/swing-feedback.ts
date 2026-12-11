@@ -4,15 +4,12 @@ import { CLUB_LABELS, type Club } from "../../types/golf";
 import type { Drill } from "../../types/practice";
 import { slowMotionOf, type PoseModel } from "../golf/pose";
 import { scoreSwing, swingScoreChecks } from "../golf/swing-score";
-import { DRILLS, DRILLS_BY_ID } from "../seed/drills";
+import { DRILLS_BY_ID, SWING_DRILLS } from "../seed/drills";
 import { reviewSwing } from "../swing/review";
 import { getProvider, type AIProvider } from "./provider";
 
 /** Bump when the prompt or the facts change shape, so saved feedback is written again. */
 const PROMPT_VERSION = 4;
-
-/** Library drills that train the swing itself, offered to the coach by id. */
-const SWING_DRILLS = DRILLS.filter((drill) => ["contact", "face_control", "tempo", "transition"].includes(drill.category));
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 /** A longer list than asked for is trimmed, not rejected. */

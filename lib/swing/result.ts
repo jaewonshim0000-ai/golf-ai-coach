@@ -6,7 +6,7 @@ import type { Drill } from "../../types/practice";
 import { reviewSwing } from "./review";
 
 /** Library drills that train each check, best first. */
-const DRILLS_FOR: Record<SwingFocusId, string[]> = {
+export const DRILLS_FOR: Record<SwingFocusId, string[]> = {
   head: ["drill_half_swing_contact", "drill_eyes_closed_tempo", "drill_9_ball_contact"],
   height: ["drill_pause_at_top", "drill_half_swing_contact", "drill_towel_gate_contact"],
   posture: ["drill_pump_transition", "drill_half_swing_contact", "drill_towel_gate_contact"],

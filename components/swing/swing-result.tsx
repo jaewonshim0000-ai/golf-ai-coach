@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import type { SwingFeedbackView } from "@/lib/ai/swing-feedback";
 import type { SwingResult } from "@/lib/swing/result";
 import type { Drill } from "@/types/practice";
 import { Eyebrow } from "@/components/ui/primitives";
+import { drillHref } from "@/lib/practice/recommend";
 import { cn } from "@/lib/utils";
 
 const list = new Intl.ListFormat("en", { type: "conjunction" });
@@ -211,6 +213,9 @@ export function SwingResultCard({ result, change = null, coach = null, writing =
                     {drill.equipment_required.length ? (
                       <p className="mt-2 text-[12px] text-fg-subtle">Needs {list.format(drill.equipment_required)}</p>
                     ) : null}
+                    <Link href={drillHref(drill.id)} className="mt-3 inline-flex min-h-11 items-center gap-1 text-[13px] font-bold text-accent underline underline-offset-2">
+                      Open this drill in Practice
+                    </Link>
                   </div>
                 </details>
               </li>

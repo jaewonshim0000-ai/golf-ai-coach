@@ -455,6 +455,7 @@ export async function createPracticeSessionAction(
     location: formData.get("location") || undefined,
     energy_level: formData.get("energy_level") || undefined,
     scheduled_for: formData.get("scheduled_for"),
+    focus: formData.get("focus") || undefined,
   });
   if (!parsed.success) return fail(parsed.error);
 
@@ -469,7 +470,7 @@ export async function createPracticeSessionAction(
       .filter((attempt) => attempt.drill_id === `drill_${parsed.data.goal}` && attempt.shot_offsets?.length)
       .sort((a, b) => a.completed_at.localeCompare(b.completed_at))
       .at(-1);
-    const plan = buildPlan(parsed.data.minutes, parsed.data.goal, last?.shot_offsets, priorities);
+    const plan = buildPlan(parsed.data.minutes, parsed.data.goal, last?.shot_offsets, priorities, parsed.data.focus);
 
     const session = await repo.createPracticeSession(
       {

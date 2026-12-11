@@ -1,6 +1,7 @@
 import type { Drill } from "../../types/practice";
 import { QUICK_DRILLS } from "../practice/goals";
 import { TEST_DRILLS } from "../practice/tests";
+import { SWING_DRILL_CATEGORIES } from "../practice/recommend";
 
 /**
  * Reference data for the current tests and legacy sessions. The visible
@@ -1140,6 +1141,9 @@ export const DRILLS: Drill[] = [
 ];
 
 export const DRILLS_BY_ID = new Map(DRILLS.map((d) => [d.id, d]));
+
+/** Drills that train the swing itself: the swing review picks from these, and the library lists them under Swing. */
+export const SWING_DRILLS = DRILLS.filter((drill) => (SWING_DRILL_CATEGORIES as readonly string[]).includes(drill.category));
 
 export function getDrill(id: string): Drill | undefined {
   return DRILLS_BY_ID.get(id);

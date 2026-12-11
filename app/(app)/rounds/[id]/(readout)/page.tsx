@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { ChevronDown, ChevronLeft } from "lucide-react";
 
 import { ReadoutSkeleton, SourceBadge } from "@/components/dashboard/sections";
+import { DrillPicks } from "@/components/practice/drill-picks";
 import { DeleteRoundButton } from "@/components/rounds/delete-round";
 import { InkScorecard } from "@/components/rounds/scorecard-summary";
 import { classicStats, holeLines } from "@/lib/analytics/classic";
@@ -13,10 +14,6 @@ import {
   ArtHero,
   Badge,
   ButtonLink,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   RoundButton,
   SectionHeading,
   Sheet,
@@ -28,7 +25,9 @@ import { summarizeRound } from "@/lib/golf/strokes-gained";
 import { baselineForHandicap, getBaseline, rebaseRound } from "@/lib/golf/baselines";
 import { BaselineSelect } from "@/components/stats/baseline-picker";
 import { UpgradePrompt } from "@/components/billing/plan";
-import { buildHoleResults } from "@/lib/golf/strokes-gained";
+import { buildHoleResults, scoreShots } from "@/lib/golf/strokes-gained";
+import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
+import { roundPicks } from "@/lib/practice/recommend";
 import { summarizeRound as narrateRound } from "@/lib/ai/insights";
 import { getProvider } from "@/lib/ai/provider";
 import { cachedCoach } from "@/lib/ai/reconstruction-coach";
@@ -113,6 +112,8 @@ export default async function RoundDetailPage({
   const words = round.course_name.split(" ");
   const sgMax = Math.max(0.5, ...SG_CATEGORIES.map((category) => Math.abs(stats.sg_by_category[category])));
   const editHref = scorecard ? `/rounds/${round.id}/score` : `/rounds/${round.id}/play`;
+  // What this round alone says to practise: its shots, or its scorecard's fairways and putts.
+  const picks = roundPicks(rankPracticeDrills(repo.getDrills(), { rounds: [round], shots: scoreShots(shots), profile }), 3, "round");
 
   return (
     <div className="flex flex-col">
@@ -216,6 +217,13 @@ export default async function RoundDetailPage({
           </>
         )}
 
+        <DrillPicks
+          id="round-drills"
+          title="Practise from this round"
+          description="The drills that go after the strokes this round cost."
+          picks={picks}
+        />
+
         {holes.length > 0 ? (
           <section id="shots" className="flex scroll-mt-4 flex-col gap-3">
             <SectionHeading title="Hole by hole" count={holes.length} description="Tap a hole to see its shots." />
@@ -255,7 +263,7 @@ export default async function RoundDetailPage({
                     </span>
                   </summary>
                   <div className="overflow-x-auto border-t border-border/70 px-4 py-3">
-                    <table className="w-full min-w-[620px] text-xs">
+                    <table className="w-full min-w-[620px] text-[13px]">
                       <thead>
                         <tr className="text-left uppercase tracking-wider text-fg-subtle">
                           <th className="pb-1.5 pr-3 font-medium">#</th>
@@ -341,7 +349,11 @@ export default async function RoundDetailPage({
           <ButtonLink href={editHref} variant="secondary" className={cn(barButton, "bg-surface")}>
             {scorecard || round.hole_stats ? (round.status === "complete" ? "Edit scorecard" : "Keep scoring") : shots.length ? "Edit shots" : "Record shots"}
           </ButtonLink>
-          {holes.length > 0 ? (
+          {picks.length > 0 ? (
+            <ButtonLink href="#round-drills" className={barButton}>
+              Practise this
+            </ButtonLink>
+          ) : holes.length > 0 ? (
             <ButtonLink href="#shots" className={barButton}>
               Review shots
             </ButtonLink>
@@ -365,42 +377,38 @@ async function RoundReadout({ owner, stats, holes }: {
   const fingerprint = createHash("sha256").update(JSON.stringify(["round_summary", getProvider().model, stats, holes])).digest("hex");
   const narrative = await cachedCoach(owner, fingerprint, () => narrateRound(stats, holes));
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between gap-3">
-        <CardTitle>Round read-out</CardTitle>
+    <section aria-labelledby="readout" className="flex flex-col gap-3 rounded-[22px] bg-surface-2 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="readout" className="dsp text-[22px] leading-none">
+          Round read-out
+        </h2>
         <SourceBadge source={narrative.source} note={narrative.note} />
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <p className="text-sm font-medium">{narrative.data.headline}</p>
-        {narrative.data.what_went_well.length > 0 ? (
-          <div>
-            <p className="dsp text-[10px] font-medium tracking-[0.17em] text-good">
-              What went well
-            </p>
-            <ul className="mt-1 space-y-1 text-sm text-fg-muted">
-              {narrative.data.what_went_well.map((line, index) => (
-                <li key={index}>{line}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        {narrative.data.what_cost_you.length > 0 ? (
-          <div>
-            <p className="dsp text-[10px] font-medium tracking-[0.17em] text-bad">
-              What cost you
-            </p>
-            <ul className="mt-1 space-y-1 text-sm text-fg-muted">
-              {narrative.data.what_cost_you.map((line, index) => (
-                <li key={index}>{line}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        <p className="border-t border-border pt-3 text-sm leading-relaxed text-fg-muted">
-          {narrative.data.takeaway}
-        </p>
-      </CardContent>
-    </Card>
+      </div>
+      <p className="text-[15px] font-semibold leading-snug">{narrative.data.headline}</p>
+      <ReadoutLines title="What went well" tone="good" lines={narrative.data.what_went_well} />
+      <ReadoutLines title="What cost you" tone="bad" lines={narrative.data.what_cost_you} />
+      <p className="rounded-[18px] bg-surface px-3.5 py-3 text-[14px] leading-relaxed">
+        <strong>Take away: </strong>
+        {narrative.data.takeaway}
+      </p>
+    </section>
+  );
+}
+
+function ReadoutLines({ title, tone, lines }: { title: string; tone: "good" | "bad"; lines: string[] }) {
+  if (lines.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h3 className={cn("dsp text-[12px] tracking-[0.1em]", tone === "good" ? "text-accent-strong" : "text-bad")}>{title}</h3>
+      <ul className="flex flex-col gap-1.5">
+        {lines.map((line, index) => (
+          <li key={index} className="flex gap-2.5 text-[14px] leading-[1.45]">
+            <span aria-hidden className={cn("mt-[7px] h-2 w-2 shrink-0 rounded-full", tone === "good" ? "bg-accent" : "bg-bad")} />
+            {line}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -414,33 +422,26 @@ function ShotHighlights({
   tone: "good" | "bad";
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ul className="space-y-2">
-          {shots.map((shot) => (
-            <li key={shot.id} className="flex items-center justify-between gap-3 text-sm">
-              <span className="min-w-0 truncate">
-                <span className="text-fg-subtle">Hole {shot.hole_number}</span>{" "}
-                {shot.club ? CLUB_LABELS[shot.club as keyof typeof CLUB_LABELS] : "Shot"} from{" "}
-                <span className="tabular">{Math.round(shot.starting_distance)}</span>
-                {shot.starting_unit === "feet" ? " ft" : " yd"}{" "}
-                {labelize(shot.starting_location).toLowerCase()}
-              </span>
-              <span
-                className={cn(
-                  "tabular shrink-0 font-semibold",
-                  tone === "good" ? "text-good" : "text-bad",
-                )}
-              >
-                {signed(shot.strokes_gained)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+    <section className="flex flex-col gap-2">
+      <h2 className="dsp text-[22px] leading-none">{title}</h2>
+      <ul className="flex flex-col gap-1.5">
+        {shots.map((shot) => (
+          <li key={shot.id} className="flex items-center gap-3 rounded-[18px] bg-surface-2 py-2 pl-2 pr-3.5 text-[14px]">
+            <span className="font-display tabular flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-[15px]" aria-label={`Hole ${shot.hole_number}`}>
+              {shot.hole_number}
+            </span>
+            <span className="min-w-0 flex-1 leading-snug">
+              {shot.club ? CLUB_LABELS[shot.club as keyof typeof CLUB_LABELS] : "Shot"} from{" "}
+              <span className="tabular">{Math.round(shot.starting_distance)}</span>
+              {shot.starting_unit === "feet" ? " ft" : " yd"}{" "}
+              <span className="text-fg-subtle">{labelize(shot.starting_location).toLowerCase()}</span>
+            </span>
+            <span className={cn("tabular shrink-0 font-bold", tone === "good" ? "text-accent-strong" : "text-bad")}>
+              {signed(shot.strokes_gained)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

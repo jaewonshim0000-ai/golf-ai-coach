@@ -68,7 +68,7 @@ function isActive(pathname: string, href: string): boolean {
   tab bar steps aside, as in the design.
 */
 const FOCUSED = [
-  /^\/practice\/(start|sessions|tests)(\/|$)/,
+  /^\/practice\/(start|sessions|tests|drills\/[^/]+)(\/|$)/,
   /^\/rounds\/(?!insights|handicap)[^/]+/,
   /^\/swing\/(?!references|calibrate)[^/]+/,
 ];

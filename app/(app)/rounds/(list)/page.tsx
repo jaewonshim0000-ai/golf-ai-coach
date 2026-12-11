@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { ChevronRight } from "lucide-react";
 
 import { MiniSpark, RadarChart } from "@/components/charts";
+import { DrillPicks } from "@/components/practice/drill-picks";
 import { Avatar, MenuButton } from "@/components/layout/screen-header";
 import { ShowMore } from "@/components/ui/show-more";
 import { ArtHero, Badge, ButtonLink, ChipNav } from "@/components/ui/primitives";
@@ -11,6 +12,8 @@ import { rebaseRound } from "@/lib/golf/baselines";
 import { summarizeRound } from "@/lib/golf/strokes-gained";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
+import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
+import { roundPicks } from "@/lib/practice/recommend";
 import type { Round } from "@/types/rounds";
 import { cn, toParLabel } from "@/lib/utils";
 
@@ -198,6 +201,13 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
                 </span>
               </div>
             </section>
+
+            <DrillPicks
+              title="Practise next"
+              description="Your rounds say these drills save the most strokes."
+              picks={roundPicks(rankPracticeDrills(state.drills, state))}
+              className="mt-2"
+            />
           </>
         ) : (
           <ShowMore as="div" limit={10} className="flex flex-col gap-2">

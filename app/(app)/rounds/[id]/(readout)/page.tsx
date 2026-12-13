@@ -73,8 +73,11 @@ export default async function RoundDetailPage({
   const stats = rebaseRound(tourStats, baseline);
 
   const scored = holes.flatMap((h) => h.shots);
-  const biggestLosses = [...scored].sort((a, b) => a.strokes_gained - b.strokes_gained).slice(0, 3);
-  const biggestGains = [...scored].sort((a, b) => b.strokes_gained - a.strokes_gained).slice(0, 3);
+  // A shot is a loss or a gain, never both, and a gain never heads the losses.
+  const biggestLosses = scored.filter((s) => s.strokes_gained < 0).sort((a, b) => a.strokes_gained - b.strokes_gained).slice(0, 3);
+  const biggestGains = scored.filter((s) => s.strokes_gained > 0).sort((a, b) => b.strokes_gained - a.strokes_gained).slice(0, 3);
+  // Shot and hole figures are scored against the Tour; only the round totals are rebased.
+  const tourNote = baseline.id === "tour" ? "" : " Shot and hole figures are against tour players; the totals above are against your comparison.";
   // What this round alone says to practise: its shots, or its scorecard's fairways and putts.
   const picks = roundPicks(rankPracticeDrills(repo.getDrills(), { rounds: [round], shots: scoreShots(shots), profile }), 3, "round");
 
@@ -224,7 +227,7 @@ export default async function RoundDetailPage({
           ) : null}
 
           <section className="space-y-3">
-            <SectionHeading title="Hole by hole" count={holes.length} description="Tap a hole to see its shots." />
+            <SectionHeading title="Hole by hole" count={holes.length} description={`Tap a hole to see its shots.${premium ? tourNote : ""}`} />
             <div className="space-y-2">
               {holes.map((hole) => (
                 <details
@@ -432,6 +435,7 @@ function ShotHighlights({
         <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent>
+        {shots.length === 0 ? <p className="text-sm text-fg-muted">None this round.</p> : null}
         <ul className="space-y-2">
           {shots.map((shot) => (
             <li key={shot.id} className="flex items-center justify-between gap-3 text-sm">

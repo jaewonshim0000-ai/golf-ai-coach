@@ -24,6 +24,7 @@ import { cachedCoach } from "@/lib/ai/reconstruction-coach";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
 import { formatDate } from "@/lib/utils";
+import { labelize } from "@/types/golf";
 
 export const metadata: Metadata = { title: "Practice session" };
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ export default async function PracticeSessionPage({
         title={bundle.session.title}
         pills={
           <>
-            <HeroPill tone="solid">{bundle.session.focus}</HeroPill>
+            <HeroPill tone="solid">{labelize(bundle.session.focus)}</HeroPill>
             <HeroPill>
               {bundle.session.status === "complete" ? "Complete" : "In progress"}
             </HeroPill>

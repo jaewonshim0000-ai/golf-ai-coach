@@ -8,11 +8,12 @@ import { IDLE } from "@/lib/action-state";
 import { ROUND_TYPES, labelize } from "@/types/golf";
 import { cn } from "@/lib/utils";
 import { Button, Card, CardContent, Eyebrow, Field, Input } from "@/components/ui/primitives";
+import { useLocalDay } from "@/components/ui/local-date";
 
 export function NewRoundForm({ courseNames }: { courseNames: string[] }) {
   const [state, formAction, pending] = useActionState(createRoundAction, IDLE);
   const errors = state.errors ?? {};
-  const today = new Date().toISOString().slice(0, 10);
+  const today = useLocalDay();
 
   return (
     <form action={formAction} className="space-y-4">
@@ -26,7 +27,7 @@ export function NewRoundForm({ courseNames }: { courseNames: string[] }) {
               maxLength={120}
               list="course-names"
               autoComplete="off"
-              placeholder="Riverbend Golf Club"
+              placeholder="Type or pick a course"
             />
           </Field>
           <datalist id="course-names">
@@ -36,7 +37,7 @@ export function NewRoundForm({ courseNames }: { courseNames: string[] }) {
           </datalist>
 
           <Field label="Date" error={errors.played_on}>
-            <Input name="played_on" type="date" required defaultValue={today} />
+            <Input key={today} name="played_on" type="date" required defaultValue={today} />
           </Field>
 
           <fieldset>

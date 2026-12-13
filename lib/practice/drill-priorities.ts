@@ -69,6 +69,8 @@ export function rankPracticeDrills(
   { rounds, shots, profile }: { rounds: Round[]; shots: ScoredShot[]; profile: PlayerProfile | null },
 ): RankedPracticeDrill[] {
   const recentRounds = [...rounds]
+    // Only finished rounds: one still being played is not evidence yet.
+    .filter((round) => round.status === "complete")
     .filter((round) => round.holes_played > 0 || shots.some((shot) => shot.round_id === round.id))
     .sort((a, b) => b.played_on.localeCompare(a.played_on) || b.created_at.localeCompare(a.created_at))
     .slice(0, 10);

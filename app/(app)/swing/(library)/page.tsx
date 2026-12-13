@@ -14,7 +14,8 @@ import { scoreTrend, swingResult } from "@/lib/swing/result";
 import * as repo from "@/lib/db/repo";
 import { remaining } from "@/lib/billing/plans";
 import { loadPlayerState } from "@/lib/player-state";
-import { cn, formatDate } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { LocalDate } from "@/components/ui/local-date";
 
 export const metadata: Metadata = { title: "Swing" };
 export const dynamic = "force-dynamic";
@@ -122,7 +123,7 @@ export default async function SwingLibraryPage() {
                 </p>
                 <p className="truncate text-[10.5px] text-fg-subtle">
                   {labelize(session.camera_angle)} &middot;{" "}
-                  {formatDate(session.created_at.slice(0, 10))}
+                  <LocalDate iso={session.created_at} />
                 </p>
                 {diagnostic.measured === 0 ? (
                   <Badge tone="neutral">{session.analysis_status === "processed" ? "Review analysis" : "Open swing review"}</Badge>

@@ -45,7 +45,8 @@ import { summarizeRound } from "@/lib/golf/strokes-gained";
 import { classicStats, classicTrends, holeLines } from "@/lib/analytics/classic";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
-import { cn, formatDate, relativeDays, signed, toParLabel } from "@/lib/utils";
+import { cn, formatDate, signed, toParLabel } from "@/lib/utils";
+import { RelativeDay } from "@/components/ui/local-date";
 
 export const metadata: Metadata = { title: "Play" };
 export const dynamic = "force-dynamic";
@@ -92,8 +93,8 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
   // Strokes gained is the Premium reading of a round; the classic numbers stay free.
   const premium = billing.plan === "premium";
 
-  // The classic numbers, from every round whichever way it was logged.
-  const perRound = state.rounds.map((round) => ({
+  // The classic numbers, from every finished round whichever way it was logged.
+  const perRound = state.finishedRounds.map((round) => ({
     round,
     lines: holeLines(
       round,
@@ -182,7 +183,7 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
                           ) : null}
                         </p>
                         <p className="mt-0.5 text-[11px] text-fg-subtle">
-                          {formatDate(round.played_on)} &middot; {relativeDays(round.played_on)}
+                          {formatDate(round.played_on)} &middot; <RelativeDay day={round.played_on} />
                         </p>
                       </div>
                       <div className="shrink-0 text-right">

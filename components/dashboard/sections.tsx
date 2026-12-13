@@ -10,7 +10,7 @@ import type { SuggestedSession } from "@/lib/practice/session";
 import { rebaseRound } from "@/lib/golf/baselines";
 import { summarizeRound } from "@/lib/golf/strokes-gained";
 import { benchmarkFor } from "@/lib/practice/benchmark";
-import { cn, formatDate, percent, relativeDays, signed, toParLabel } from "@/lib/utils";
+import { cn, formatDate, percent, signed, toParLabel } from "@/lib/utils";
 import {
   Badge,
   Button,
@@ -28,6 +28,7 @@ import {
   Stat,
 } from "@/components/ui/primitives";
 import { DivergingBars } from "@/components/charts";
+import { RelativeDay } from "@/components/ui/local-date";
 
 const SEVERITY_TONE = {
   critical: "bad",
@@ -573,7 +574,7 @@ export function RecentRound({ state, baseline }: { state: PlayerState; baseline:
               {round.course_name}
             </p>
             <p className="mt-1.5 text-[11px] text-white/80">
-              {formatDate(round.played_on)} &middot; {relativeDays(round.played_on)}
+              {formatDate(round.played_on)} &middot; <RelativeDay day={round.played_on} />
             </p>
           </div>
         </div>

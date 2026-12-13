@@ -169,7 +169,11 @@ export function summarizeRound(round: Round, shots: Shot[]): RoundSummaryStats {
   const scored = holes.flatMap((h) => h.shots);
 
   const byCategory = { ...EMPTY_CATEGORIES };
-  for (const shot of scored) byCategory[shot.sg_category] += shot.strokes_gained;
+  const shotsByCategory = { ...EMPTY_CATEGORIES };
+  for (const shot of scored) {
+    byCategory[shot.sg_category] += shot.strokes_gained;
+    shotsByCategory[shot.sg_category] += 1;
+  }
   for (const key of Object.keys(byCategory) as SGCategory[]) {
     byCategory[key] = round3(byCategory[key]);
   }
@@ -194,6 +198,7 @@ export function summarizeRound(round: Round, shots: Shot[]): RoundSummaryStats {
     sg_holes: holes.length,
     sg_total: round3(scored.reduce((sum, s) => sum + s.strokes_gained, 0)),
     sg_by_category: byCategory,
+    sg_shots_by_category: shotsByCategory,
     fairways_hit: holes.filter((h) => h.fairway_hit === true).length,
     fairway_opportunities: fairwayOpportunities,
     greens_in_regulation: holes.filter((h) => h.green_in_regulation).length,

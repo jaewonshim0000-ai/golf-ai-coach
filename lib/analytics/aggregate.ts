@@ -125,7 +125,7 @@ function buildSegment(seed: SegmentSeed, totalRounds: number): Segment {
     sg_per_shot: round2(total / seed.shots.length),
     // Per round is measured against every round in the dataset, not only the
     // rounds this segment appeared in - otherwise a rare miss looks catastrophic.
-    sg_per_round: round2(total / Math.max(1, totalRounds)),
+    sg_per_round: round2(total / totalRounds),
     trend,
     volatility: round2(stdev(values)),
   };
@@ -149,7 +149,10 @@ function group<T>(items: T[], key: (item: T) => string | null): Map<string, T[]>
  */
 export function buildSegments(shots: ScoredShot[]): Segment[] {
   if (shots.length === 0) return [];
-  const totalRounds = new Set(shots.map((s) => s.round_id)).size || 1;
+  // Round-equivalents, as in summarizeStrokesGained: a one-hole round is an
+  // eighteenth of a round, not a whole one that halves every per-round figure.
+  const holes = new Set(shots.map((s) => `${s.round_id}:${s.hole_number}`)).size;
+  const totalRounds = Math.max(holes / HOLES_PER_ROUND, 1 / HOLES_PER_ROUND);
   const segments: Segment[] = [];
 
   for (const [key, group_] of group(shots, (s) => s.sg_category)) {

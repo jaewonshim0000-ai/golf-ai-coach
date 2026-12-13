@@ -11,6 +11,7 @@ import { PRACTICE_BLOCK_LABELS, type PracticeBlock } from "@/types/practice";
 import { cn } from "@/lib/utils";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Field, Input } from "@/components/ui/primitives";
 import { Disclosure } from "@/components/ui/disclosure";
+import { useLocalDay } from "@/components/ui/local-date";
 
 export type PlanPreview = {
   title: string;
@@ -45,8 +46,7 @@ export function SessionBuilder({
   const [goal, setGoal] = useState<GoalId>(initialGoal);
   const [minutes, setMinutes] = useState<PlanLength>(initialMinutes);
   const preview = previews[`${minutes}:${goal}`];
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const today = useLocalDay();
 
   return (
     <form action={formAction} className="space-y-4">

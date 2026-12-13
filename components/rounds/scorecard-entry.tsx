@@ -5,7 +5,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, Minus, Plus } from "l
 
 import { clearHoleAction, finishScorecardAction, saveHoleAction } from "@/app/actions";
 import { IDLE } from "@/lib/action-state";
-import { lineFromStat } from "@/lib/analytics/classic";
+import { canFinishScorecard, lineFromStat } from "@/lib/analytics/classic";
 import type { HoleSpec, HoleStat, Round } from "@/types/rounds";
 import { cn, signed } from "@/lib/utils";
 import {
@@ -68,6 +68,7 @@ export function ScorecardEntry({ round, holes }: { round: Round; holes: HoleSpec
   const total = played.reduce((sum, { stat }) => sum + stat.score, 0);
   const toPar = played.reduce((sum, { stat, hole }) => sum + stat.score - hole.par, 0);
   const complete = played.length === holes.length;
+  const finishable = canFinishScorecard(stats.map(Boolean));
 
   const go = (next: number) => {
     const target = Math.max(0, Math.min(holes.length - 1, next));
@@ -300,9 +301,15 @@ export function ScorecardEntry({ round, holes }: { round: Round; holes: HoleSpec
         <form action={finishAction} className="space-y-2">
           <input type="hidden" name="round_id" value={round.id} />
           {finishState.message ? <p role="alert" className="text-sm text-bad">{finishState.message}</p> : null}
-          <Button type="submit" variant={complete ? "primary" : "secondary"} className="w-full" disabled={!complete || finishing}>
+          <Button type="submit" variant={finishable ? "primary" : "secondary"} className="w-full" disabled={!finishable || finishing}>
             {finishing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {complete ? "Finish round" : `Finish after hole ${holes.length}`}
+            {complete
+              ? "Finish round"
+              : finishable
+                ? `Finish after ${played.length} holes`
+                : holes.length === 18
+                  ? "Finish after 9 or 18 holes"
+                  : `Finish after hole ${holes.length}`}
           </Button>
         </form>
       )}

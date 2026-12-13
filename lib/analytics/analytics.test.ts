@@ -167,11 +167,26 @@ describe("buildSegments", () => {
     assert.ok(band.sg_per_shot < 0);
   });
 
+  // A tee shot on every hole of four 18-hole rounds, so the rounds are whole.
+  const fullRounds = Array.from({ length: 72 }, (_, i) =>
+    scored({ round_id: `r${i % 4}`, hole_number: Math.floor(i / 4) + 1, starting_distance: 400, shot_type: "tee", strokes_gained: 0 }),
+  );
+
   it("spreads per-round loss across every round in the dataset", () => {
-    const segments = buildSegments(shots);
+    const segments = buildSegments([...shots, ...fullRounds]);
     const band = segments.find((s) => s.kind === "approach_distance" && s.key === "150-175")!;
     // 14 shots x -0.45 = -6.3 across 4 distinct rounds.
     assert.ok(Math.abs(band.sg_per_round + 1.58) < 0.05, `got ${band.sg_per_round}`);
+  });
+
+  it("counts a one-hole round as an eighteenth of a round", () => {
+    const oneHole = scored({ round_id: "r9", hole_number: 1, starting_distance: 110, strokes_gained: 0 });
+    const band = (list: ScoredShot[]) =>
+      buildSegments(list).find((s) => s.kind === "approach_distance" && s.key === "150-175")!.sg_per_round;
+    // Adding one hole barely moves the per-round loss; counted as a whole round it would drop it by a fifth.
+    const before = band([...shots, ...fullRounds]);
+    const after = band([...shots, ...fullRounds, oneHole]);
+    assert.ok(Math.abs(after - before) < 0.05, `before ${before}, after ${after}`);
   });
 
   it("leaves trend null below the minimum trend sample", () => {

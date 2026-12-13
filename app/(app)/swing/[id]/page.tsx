@@ -20,6 +20,7 @@ import { ComparisonAdvice } from "@/components/swing/comparison-advice";
 import { CLUB_LABELS } from "@/types/golf";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
+import { simpleView } from "@/lib/simple-view";
 import { formatDate } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Swing review" };
@@ -49,7 +50,8 @@ export default async function SwingPage({ params, searchParams }: {
   // Its frames use the review's own timing; half a frame in, so a seek lands on that frame.
   const moments = gpp ? swingMoments(current!) : [];
   const provider = getProvider();
-  const key = result && current ? swingFeedbackKey(swingFacts(current, session.club), provider.model) : null;
+  const simple = simpleView(user, state.profile);
+  const key = result && current ? swingFeedbackKey(swingFacts(current, session.club, simple), provider.model) : null;
   const saved = key ? savedSwingFeedback(current!.feedback, key) : null;
   const coach = saved ? swingFeedbackView(saved) : null;
   return <div className="space-y-5">
@@ -61,7 +63,7 @@ export default async function SwingPage({ params, searchParams }: {
         analysable model={model} /></div>
       {editingReference && current ? <SwingReferenceEditor sessionId={id} saved={current.reference} handedness={current.handedness} initiallyOpen /> : <AnalysisProgress id={id} hasResult={Boolean(result)}>
         {result ? <SwingCoach key={key} sessionId={id} result={result} moments={moments}
-          halfFrame={0.5 / gpp!.fps} initial={coach} pending={!coach && Boolean(provider.model)} /> : <div className="rounded-2xl border border-border bg-surface p-5">
+          halfFrame={0.5 / gpp!.fps} initial={coach} pending={!coach && Boolean(provider.model)} simple={simple} /> : <div className="rounded-2xl border border-border bg-surface p-5">
           <h2 className="text-[18px] font-semibold">Analyze your swing video</h2>
           <p className="mt-3 text-[13px] leading-relaxed text-fg-muted">We read every frame of your video, then give your swing a score out of 10, your main weakness and drills to fix it.</p>
           <p className="mt-3 text-[12px] leading-relaxed text-fg-muted">The review starts as soon as the video loads.</p>

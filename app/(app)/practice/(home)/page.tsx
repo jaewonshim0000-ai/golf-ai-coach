@@ -19,6 +19,7 @@ import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
 import { practiceTest } from "@/lib/practice/tests";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
+import { simpleView } from "@/lib/simple-view";
 
 export const metadata: Metadata = { title: "Practice" };
 export const dynamic = "force-dynamic";
@@ -41,13 +42,14 @@ export default async function PracticePage() {
   const name = state.profile?.display_name ?? "";
   const initials = name.split(/\s+/).map((word) => word[0] ?? "").join("").slice(0, 2).toUpperCase();
   const handicap = state.profile?.handicap_index;
+  const simple = simpleView(user, state.profile);
 
   return (
     <div className="space-y-5">
       <PageHero
         art="plain"
         title={name ? <>Hello<br />{name}!</> : "Practice"}
-        description={handicap !== null && handicap !== undefined ? `HCP ${handicap.toFixed(1)}` : undefined}
+        description={handicap !== null && handicap !== undefined ? `${simple ? "Handicap" : "HCP"} ${handicap.toFixed(1)}` : undefined}
         topRight={
           <Link
             href="/profile"
@@ -69,8 +71,8 @@ export default async function PracticePage() {
 
       {state.weaknesses.length ? <section className="space-y-3">
         <SectionHeading title="Recommendations from your rounds" count={Math.min(2, state.weaknesses.length)}
-          description={`Where you lose the most strokes against a ${state.baseline.label.toLowerCase()}.`} />
-        <div className="grid gap-3 lg:grid-cols-2">{state.weaknesses.slice(0, 2).map((weakness, index) => <PriorityCard key={weakness.key} weakness={weakness} rank={index === 0 ? 1 : 2} />)}</div>
+          description={simple ? "What to work on, from the rounds you have logged." : `Where you lose the most strokes against a ${state.baseline.label.toLowerCase()}.`} />
+        <div className="grid gap-3 lg:grid-cols-2">{state.weaknesses.slice(0, 2).map((weakness, index) => <PriorityCard key={weakness.key} weakness={weakness} rank={index === 0 ? 1 : 2} versus={simple ? state.baseline.label : undefined} />)}</div>
       </section> : null}
 
       <TodaysSession session={state.session} attempts={state.drillAttempts} />

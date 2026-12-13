@@ -35,6 +35,7 @@ import { holeShots, type HoleRow } from "@/lib/golf/hole-entry";
 import { DRILLS_BY_ID } from "@/lib/seed/drills";
 import { loadPlayerState } from "@/lib/player-state";
 import * as repo from "@/lib/db/repo";
+import { simpleView } from "@/lib/simple-view";
 import { resetDemoStore } from "@/lib/db/demo-store";
 import { deleteCustomer } from "@/lib/billing/stripe";
 import type { ActionState } from "@/lib/action-state";
@@ -846,13 +847,14 @@ export async function askAction(_prev: AskState, formData: FormData): Promise<As
   const user = await requireUser();
   const question = String(formData.get("question") ?? "");
   try {
-    return await askCoach(question, await loadPlayerState(user.id), {
+    const state = await loadPlayerState(user.id);
+    return await askCoach(question, state, {
       use: repo.claimAiAnswer,
       limited: async () => {
         const { plan } = await repo.getBilling(user.id);
         return { note: askLimitMessage(plan), upgrade: plan === "free" };
       },
-    });
+    }, simpleView(user, state.profile));
   } catch (error) {
     return {
       ...ASK_IDLE,
@@ -988,6 +990,12 @@ export async function setFeedbackStatusAction(formData: FormData): Promise<void>
 export async function setAiConsentAction(formData: FormData): Promise<void> {
   await requireUser();
   await repo.setAiConsent(formData.get("allow") === "yes");
+  revalidatePath("/", "layout");
+}
+
+export async function setSimpleViewAction(formData: FormData): Promise<void> {
+  await requireUser();
+  await repo.setSimpleView(formData.get("on") === "yes");
   revalidatePath("/", "layout");
 }
 

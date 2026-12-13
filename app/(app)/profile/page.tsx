@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Download } from "lucide-react";
 
-import { saveProfileAction, setAiConsentAction, signOutAction } from "@/app/actions";
+import { saveProfileAction, setAiConsentAction, setSimpleViewAction, signOutAction } from "@/app/actions";
 import { DeleteAccountButton } from "@/components/auth/delete-account";
 import { PlanCard } from "@/components/billing/plan";
 import { ProfileForm } from "@/components/forms/profile-form";
@@ -25,6 +25,7 @@ import * as repo from "@/lib/db/repo";
 import { AI_SHARED } from "@/lib/legal";
 import { billingConfigured, syncCheckout } from "@/lib/billing/stripe";
 import { loadPlayerState } from "@/lib/player-state";
+import { simpleView } from "@/lib/simple-view";
 
 export const metadata: Metadata = { title: "Profile" };
 export const dynamic = "force-dynamic";
@@ -79,6 +80,8 @@ export default async function ProfilePage({
           </ButtonLink>
         }
       />
+
+      <SimpleViewCard on={simpleView(user, state.profile)} chosen={user.simpleView !== null} />
 
       <ProfileForm profile={state.profile} action={saveProfileAction} />
 
@@ -174,5 +177,28 @@ export default async function ProfilePage({
         <Link href="/terms" className="text-accent hover:underline">Terms of service</Link>
       </nav>
     </div>
+  );
+}
+
+/** Bigger text and plain words. Beginners start with it on; the switch overrides the experience level. */
+function SimpleViewCard({ on, chosen }: { on: boolean; chosen: boolean }) {
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between gap-3">
+        <CardTitle>Simple view</CardTitle>
+        <Badge tone={on ? "accent" : "neutral"}>{on ? "On" : "Off"}</Badge>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm leading-relaxed text-fg-muted">
+          Bigger text, and plain sentences instead of golf statistics.
+          {chosen ? "" : on ? " On because your experience is set to beginner." : " Beginners get it automatically."}
+        </p>
+        <form action={setSimpleViewAction}>
+          <Button type="submit" name="on" value={on ? "no" : "yes"} size="sm" variant={on ? "secondary" : "primary"}>
+            {on ? "Turn off" : "Turn on"}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

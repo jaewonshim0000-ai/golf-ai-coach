@@ -80,9 +80,9 @@ function useMomentFrames(moments: SwingMoment[] | null, halfFrame: number) {
  * otherwise the checks' result shows while the coach reads the measurements
  * and six frames of the video, and stays if the coach cannot answer.
  */
-export function SwingCoach({ sessionId, result, moments, halfFrame, initial, pending }: {
+export function SwingCoach({ sessionId, result, moments, halfFrame, initial, pending, simple }: {
   sessionId: string; result: SwingResult; moments: SwingMoment[]; halfFrame: number;
-  initial: SwingFeedbackView | null; pending: boolean;
+  initial: SwingFeedbackView | null; pending: boolean; simple: boolean;
 }) {
   const router = useRouter();
   const [coach, setCoach] = useState(initial);
@@ -102,5 +102,5 @@ export function SwingCoach({ sessionId, result, moments, halfFrame, initial, pen
       .finally(() => { if (live) setWriting(false); });
     return () => { live = false; };
   }, [sessionId, pending, frames, router]);
-  return <SwingResultCard result={result} coach={coach} writing={writing} />;
+  return <SwingResultCard result={result} coach={coach} writing={writing} simple={simple} />;
 }

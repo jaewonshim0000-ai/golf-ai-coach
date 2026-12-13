@@ -7,6 +7,7 @@ import { MobileNav, Sidebar } from "@/components/layout/nav";
 import { getProvider } from "@/lib/ai/provider";
 import { premiumPrice } from "@/lib/billing/stripe";
 import * as repo from "@/lib/db/repo";
+import { simpleView } from "@/lib/simple-view";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await repo.currentUser();
@@ -17,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <UpgradeProvider price={price}>
-      <div className="flex min-h-svh bg-bg">
+      <div className="flex min-h-svh bg-bg" data-simple={simpleView(user, profile) || undefined}>
         <Sidebar mode={repo.mode()} />
         <div className="flex min-w-0 flex-1 flex-col">
           {/*

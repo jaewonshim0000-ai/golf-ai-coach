@@ -8,6 +8,7 @@ import { ReadoutSkeleton, SourceBadge } from "@/components/dashboard/sections";
 import { DeleteRoundButton } from "@/components/rounds/delete-round";
 import { DivergingBars } from "@/components/charts";
 import { ScorecardSummary } from "@/components/rounds/scorecard-summary";
+import { Disclosure } from "@/components/ui/disclosure";
 import { classicStats, holeLines } from "@/lib/analytics/classic";
 import {
   Badge,
@@ -32,6 +33,7 @@ import { summarizeRound as narrateRound } from "@/lib/ai/insights";
 import { getProvider } from "@/lib/ai/provider";
 import { cachedCoach } from "@/lib/ai/reconstruction-coach";
 import * as repo from "@/lib/db/repo";
+import { plainStrokes, simpleView } from "@/lib/simple-view";
 import { cn, formatDate, signed, toParLabel } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Round detail" };
@@ -58,6 +60,7 @@ export default async function RoundDetailPage({
   if (!round) notFound();
   // Strokes gained is Premium; score, fairways, greens and the read-out stay free.
   const premium = billing.plan === "premium";
+  const simple = simpleView(user, profile);
   // Strokes gained against the level the player picks, their own by default.
   const baseline = search.baseline
     ? getBaseline(search.baseline)
@@ -135,7 +138,18 @@ export default async function RoundDetailPage({
         />
       ) : (
         <>
-          {premium ? (
+          {premium && simple ? (
+            <Card>
+              <CardContent className="space-y-4 p-5">
+                <Stat label="Score" value={stats.score ?? "—"} sub={toParLabel(stats.to_par)} />
+                <ul className="space-y-2 border-t border-border pt-4 text-[14px] leading-relaxed">
+                  {SG_CATEGORIES.map((category) => (
+                    <li key={category}>{plainStrokes(category, stats.sg_by_category[category], baseline.label)}</li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          ) : premium ? (
           <Card>
             <CardContent className="space-y-4 p-5">
               <div className="grid grid-cols-2 gap-3">
@@ -180,18 +194,18 @@ export default async function RoundDetailPage({
           <Card>
             <CardContent className="grid grid-cols-2 gap-x-3 gap-y-4 p-5 sm:grid-cols-4">
               <Stat label="Fairways" value={`${stats.fairways_hit}/${stats.fairway_opportunities}`} />
-              <Stat label="GIR" value={`${stats.greens_in_regulation}/${stats.holes_played}`} />
+              <Stat label={simple ? "Greens hit" : "GIR"} value={`${stats.greens_in_regulation}/${stats.holes_played}`} />
               <Stat label="Putts" value={stats.putts} />
               <Stat
-                label="Up & down"
+                label={simple ? "Saves off the green" : "Up & down"}
                 value={`${stats.up_and_downs}/${stats.up_and_down_opportunities}`}
-                sub={`Sand ${stats.sand_saves}/${stats.sand_save_opportunities}`}
+                sub={`${simple ? "From sand" : "Sand"} ${stats.sand_saves}/${stats.sand_save_opportunities}`}
               />
             </CardContent>
           </Card>
 
-          <div className={cn("grid gap-6", premium && "lg:grid-cols-[1fr_1fr]")}>
-            {premium ? (
+          <div className={cn("grid gap-6", premium && !simple && "lg:grid-cols-[1fr_1fr]")}>
+            {premium && !simple ? (
             <Card>
               <CardHeader>
                 <CardTitle>Strokes gained by category</CardTitle>
@@ -212,7 +226,29 @@ export default async function RoundDetailPage({
             </Suspense>
           </div>
 
-          {premium ? (
+          {premium && simple ? (
+            <Disclosure title="Detailed stats" description="Shots gained and lost, part by part and shot by shot.">
+              <div className="space-y-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Strokes gained by category</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <DivergingBars
+                      data={SG_CATEGORIES.map((c) => ({
+                        label: SG_CATEGORY_LABELS[c],
+                        value: stats.sg_by_category[c],
+                      }))}
+                    />
+                  </CardContent>
+                </Card>
+                <div className="grid gap-6 lg:grid-cols-2">
+                  <ShotHighlights title="Biggest losses" shots={biggestLosses} tone="bad" />
+                  <ShotHighlights title="Biggest gains" shots={biggestGains} tone="good" />
+                </div>
+              </div>
+            </Disclosure>
+          ) : premium ? (
             <div className="grid gap-6 lg:grid-cols-2">
               <ShotHighlights title="Biggest losses" shots={biggestLosses} tone="bad" />
               <ShotHighlights title="Biggest gains" shots={biggestGains} tone="good" />
@@ -254,10 +290,10 @@ export default async function RoundDetailPage({
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
-                      {hole.green_in_regulation ? <Badge tone="good">GIR</Badge> : null}
-                      {hole.up_and_down ? <Badge tone="accent">U&amp;D</Badge> : null}
+                      {hole.green_in_regulation ? <Badge tone="good">{simple ? "green hit" : "GIR"}</Badge> : null}
+                      {hole.up_and_down ? <Badge tone="accent">{simple ? "saved" : "U&D"}</Badge> : null}
                       {hole.penalties > 0 ? <Badge tone="bad">+{hole.penalties}</Badge> : null}
-                      {premium ? (
+                      {premium && !simple ? (
                         <span
                           className={cn(
                             "tabular text-sm font-semibold",

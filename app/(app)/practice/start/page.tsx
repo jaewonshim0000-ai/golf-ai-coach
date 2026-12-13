@@ -46,7 +46,7 @@ export default async function StartPracticePage({
   // A drill link (from a swing, a round or a drill page) puts that drill in the plan.
   const focus = search.goal && DRILLS_BY_ID.has(search.goal) && !practiceGoal(search.goal) ? DRILLS_BY_ID.get(search.goal)! : null;
 
-  // A "Practise this" link names a weakness: its yardage sets the plan's distance.
+  // A "Practice this" link names a weakness: its yardage sets the plan's distance.
   const askedWeakness = state.weaknesses.find((weakness) => weakness.id === search.goal);
   const bandFor = (goal: GoalId) =>
     askedWeakness && goalForWeakness(askedWeakness) === goal && yardBand(askedWeakness.key)

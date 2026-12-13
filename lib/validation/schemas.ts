@@ -260,7 +260,7 @@ export const poseModelSchema = z
     (model) => model.t.every((time, index) => index === 0 || time > model.t[index - 1]!),
     "Frame times must increase in video order.",
   )
-  .refine((model) => !model.clip || (model.clip[0] < model.clip[1] && model.t[0]! * (model.slowMotion ?? 1) >= model.clip[0] - 0.1 && model.t.at(-1)! * (model.slowMotion ?? 1) <= model.clip[1] + 0.1), "Samples must sit inside the analysed clip.")
+  .refine((model) => !model.clip || (model.clip[0] < model.clip[1] && model.t[0]! * (model.slowMotion ?? 1) >= model.clip[0] - 0.1 && model.t.at(-1)! * (model.slowMotion ?? 1) <= model.clip[1] + 0.1), "Samples must sit inside the analyzed clip.")
   .refine(
     (model) =>
       !model.phases ||

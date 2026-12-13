@@ -125,7 +125,7 @@ export function missPattern(points: [number, number][], goal: PracticeGoal, tole
     spread: Math.max(...xs) - Math.min(...xs),
     summary:
       leans.length === 0
-        ? "No lean: the misses are centred on the target."
+        ? "No lean: the misses are centered on the target."
         : `Leaning ${leans.join(" and ")} on average.`,
   };
 }

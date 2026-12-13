@@ -21,7 +21,7 @@ import { CLUB_LABELS } from "@/types/golf";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
 import { simpleView } from "@/lib/simple-view";
-import { formatDate } from "@/lib/utils";
+import { LocalDate } from "@/components/ui/local-date";
 
 export const metadata: Metadata = { title: "Swing review" };
 export const dynamic = "force-dynamic";
@@ -55,7 +55,7 @@ export default async function SwingPage({ params, searchParams }: {
   const saved = key ? savedSwingFeedback(current!.feedback, key) : null;
   const coach = saved ? swingFeedbackView(saved) : null;
   return <div className="space-y-5">
-    <PageHero art="dusk" size="sm" className="mb-0" eyebrow={`Swing review · ${formatDate(session.created_at.slice(0, 10))}`}
+    <PageHero art="dusk" size="sm" className="mb-0" eyebrow={<>Swing review · <LocalDate iso={session.created_at} /></>}
       title={CLUB_LABELS[session.club]} action={editingReference && current ? <ButtonLink href="#swing-reference" variant="onHeroSolid" size="sm">Reference details</ButtonLink> : result ? <ButtonLink href="#swing-analysis" variant="onHeroSolid" size="sm">View result</ButtonLink> : undefined}
       topLeft={<ButtonLink href="/swing" variant="onHero" size="sm"><ArrowLeft className="h-3.5 w-3.5" /> Swings</ButtonLink>} />
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

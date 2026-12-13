@@ -207,10 +207,23 @@ function Sparkline({
 
   const single = series.length === 1;
   const zeroY = zeroLine && geo.min < 0 && geo.max > 0 ? geo.y(0) : null;
+  // A custom footer takes the min/max line, so the scale moves to the side.
+  const axis = footer !== undefined;
+  const tick = (value: number) => `${Math.round(value * 10) / 10}${unit}`;
 
   return (
     <div>
-      <div className="relative" style={{ height }}>
+      <div className={cn("relative", axis && "ml-8")} style={{ height }}>
+        {axis ? (
+          <>
+            <span className="tabular absolute -left-8 w-7 -translate-y-1/2 text-right text-[10px] text-fg-subtle" style={{ top: geo.y(geo.max) }}>
+              {tick(geo.max)}
+            </span>
+            <span className="tabular absolute -left-8 w-7 -translate-y-1/2 text-right text-[10px] text-fg-subtle" style={{ top: geo.y(geo.min) }}>
+              {tick(geo.min)}
+            </span>
+          </>
+        ) : null}
         <svg
           className="absolute inset-0 h-full w-full overflow-visible"
           viewBox={`0 0 100 ${height}`}
@@ -347,7 +360,7 @@ export function DispersionChart({
       </div>
       <div className="mt-2 grid grid-cols-3 text-center text-[10px] text-fg-subtle">
         <span>Left</span>
-        <span>Centre</span>
+        <span>Center</span>
         <span>Right</span>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { PRACTICE_TESTS, TEST_DRILLS, dispersionDiameter, practiceTest, scoreTest, spiralProgress, testItem, testResultLabel } from "./tests";
+import { PRACTICE_TESTS, TEST_DRILLS, dispersionDiameter, practiceTest, scoreTest, spiralProgress, testInBand, testItem, testResultLabel, testsForBand } from "./tests";
 import { benchmarkFor, benchmarkNote } from "./benchmark";
 import { practiceTrends } from "../analytics/practice-progress";
 import { drillAttemptSchema } from "../validation/schemas";
@@ -12,6 +12,19 @@ const test = (id: string) => practiceTest(id)!;
 const attempt = (id: string, raw_value: number, on: string): DrillAttempt => ({
   id: on, drill_id: id, user_id: "u", session_id: "s", practice_item_id: "i", attempts: 10,
   successes: 0, score: 0, raw_value, notes: null, completed_at: on,
+});
+
+describe("tests at a weakness's distance", () => {
+  it("matches a test to the yardage or putt length that costs strokes", () => {
+    const at = (id: string, key: string) => testInBand(practiceTest(id)!, key);
+    assert.equal(at("test_line_150_200", "150-175"), true);
+    assert.equal(at("test_line_100_150", "150-175"), false);
+    assert.equal(at("test_putt_3", "3-6"), true);
+    assert.equal(at("test_putt_5", "3-6"), true);
+    assert.equal(at("test_lag_20_30", "3-6"), false);
+    assert.equal(at("test_putt_spiral", "3-6"), null);
+    assert.deepEqual(testsForBand("150-175"), ["test_dispersion_150_200", "test_line_150_200"]);
+  });
 });
 
 describe("the supplied practice tests", () => {

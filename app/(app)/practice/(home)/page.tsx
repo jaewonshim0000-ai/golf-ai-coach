@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { resetDemoAction } from "@/app/actions";
 import { DemoNotice, PriorityCard, TodaysSession } from "@/components/dashboard/sections";
 import { PracticeDrillPriorities } from "@/components/practice/drill-priorities";
+import { DrillPicks } from "@/components/practice/drill-picks";
 import { PracticeHistory } from "@/components/practice/practice-history";
 import {
   Badge,
@@ -16,6 +17,8 @@ import {
 } from "@/components/ui/primitives";
 import { benchmarkFor, benchmarkNote } from "@/lib/practice/benchmark";
 import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
+import { mergePicks, roundPicks } from "@/lib/practice/recommend";
+import { latestSwingPicks } from "@/lib/swing/picks";
 import { practiceTest } from "@/lib/practice/tests";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
@@ -44,6 +47,11 @@ export default async function PracticePage() {
   const handicap = state.profile?.handicap_index;
   const simple = simpleView(user, state.profile);
 
+  // Everything ends in drills: what the last swing and the recent rounds point at.
+  const ranked = rankPracticeDrills(state.drills, state);
+  const fromSwing = await latestSwingPicks(user.id, state.swingSessions);
+  const picks = mergePicks(fromSwing, roundPicks(ranked));
+
   return (
     <div className="space-y-5">
       <PageHero
@@ -62,7 +70,7 @@ export default async function PracticePage() {
         pills={
           <>
             <HeroPill tone="solid">{state.volume.sessions_completed} sessions</HeroPill>
-            <HeroPill>{state.rounds.length} rounds</HeroPill>
+            <HeroPill>{state.finishedRounds.length} rounds</HeroPill>
           </>
         }
       />
@@ -74,6 +82,15 @@ export default async function PracticePage() {
           description={simple ? "What to work on, from the rounds you have logged." : `Where you lose the most strokes against a ${state.baseline.label.toLowerCase()}.`} />
         <div className="grid gap-3 lg:grid-cols-2">{state.weaknesses.slice(0, 2).map((weakness, index) => <PriorityCard key={weakness.key} weakness={weakness} rank={index === 0 ? 1 : 2} versus={simple ? state.baseline.label : undefined} />)}</div>
       </section> : null}
+
+      <DrillPicks
+        picks={picks}
+        description={
+          fromSwing.length
+            ? "Picked from your last swing and your recent rounds. Open one to see how to do it."
+            : "Picked from your recent rounds. Record a swing and its drills join these."
+        }
+      />
 
       <TodaysSession session={state.session} attempts={state.drillAttempts} />
 
@@ -115,7 +132,7 @@ export default async function PracticePage() {
       </section>
 
       <PracticeDrillPriorities
-        drills={rankPracticeDrills(state.drills, state)}
+        drills={ranked}
         initialSelected={state.practiceDrillPriorities}
       />
       <PracticeHistory sessions={state.practiceSessions} />

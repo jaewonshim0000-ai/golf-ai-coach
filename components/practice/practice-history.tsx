@@ -5,11 +5,12 @@ import { useActionState, useCallback, useEffect, useRef, useState, type PointerE
 import { Loader2, MoreHorizontal, Trash2 } from "lucide-react";
 import { deletePracticeSessionFromListAction } from "@/app/actions";
 import { IDLE } from "@/lib/action-state";
-import { cn, formatDate, relativeDays } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { SWIPE_REVEAL, swipeIntent, swipeOffset } from "@/lib/practice/swipe";
 import type { PracticeSession } from "@/types/practice";
 import { Badge, Button, Card, EmptyState, SectionHeading } from "@/components/ui/primitives";
 import { ShowMore } from "@/components/ui/show-more";
+import { RelativeDay } from "@/components/ui/local-date";
 
 export function PracticeHistory({ sessions }: { sessions: PracticeSession[] }) {
   const [removed, setRemoved] = useState<string[]>([]);
@@ -26,7 +27,7 @@ export function PracticeHistory({ sessions }: { sessions: PracticeSession[] }) {
     {[{ title: "Saved practices", rows: active, empty: "No practices in progress" },
       { title: "Recent sessions", rows: completed, empty: "No completed sessions yet" }].map(({ title, rows, empty }) =>
       <section key={title} className="space-y-3">
-        <SectionHeading title={title} count={rows.length} description={rows.length ? "Swipe right for Delete, or use the row’s action button." : undefined} />
+        <SectionHeading title={title} count={rows.length} description={rows.length ? <span className="[@media(pointer:fine)]:hidden">Swipe right for Delete, or use the row’s action button.</span> : undefined} />
         {rows.length ? <Card className="space-y-3 p-3.5">
           <ShowMore as="ul" limit={5} className="space-y-2">{rows.map((session) => <SwipePracticeRow key={session.id} session={session} onDeleted={onDeleted} />)}</ShowMore>
         </Card> : <EmptyState title={empty} message="Your saved sessions will appear here." />}
@@ -104,7 +105,7 @@ function SwipePracticeRow({ session, onDeleted }: { session: PracticeSession; on
         }}>
         <Link href={`/practice/sessions/${session.id}`} className="min-w-0 flex-1 px-3.5 py-3" draggable={false}>
           <span className="block truncate text-[13px] font-medium">{session.title}</span>
-          <span className="mt-0.5 block text-[11px] text-fg-subtle">{formatDate(session.scheduled_for)} · {relativeDays(session.scheduled_for)}</span>
+          <span className="mt-0.5 block text-[11px] text-fg-subtle">{formatDate(session.scheduled_for)} · <RelativeDay day={session.scheduled_for} /></span>
         </Link>
         <Badge tone={session.status === "complete" ? "good" : "warn"}>{session.status === "complete" ? "done" : session.status === "planned" ? "planned" : "open"}</Badge>
         <button ref={actions} type="button" aria-label={`Session actions for ${session.title}`} aria-expanded={revealed}

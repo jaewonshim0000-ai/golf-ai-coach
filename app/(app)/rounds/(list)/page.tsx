@@ -7,6 +7,9 @@ import { Suspense } from "react";
 import { CountBars, DivergingBars, TrendLine } from "@/components/charts";
 import { BaselinePicker } from "@/components/stats/baseline-picker";
 import { UpgradePrompt } from "@/components/billing/plan";
+import { DrillPicks } from "@/components/practice/drill-picks";
+import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
+import { roundPicks } from "@/lib/practice/recommend";
 import { StatsFilters } from "@/components/stats/filters";
 import { ShowMore } from "@/components/ui/show-more";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -44,7 +47,8 @@ import { classicStats, classicTrends, holeLines } from "@/lib/analytics/classic"
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
 import { PLAIN_CATEGORY, simpleView } from "@/lib/simple-view";
-import { cn, formatDate, relativeDays, signed, toParLabel } from "@/lib/utils";
+import { cn, formatDate, signed, toParLabel } from "@/lib/utils";
+import { RelativeDay } from "@/components/ui/local-date";
 
 export const metadata: Metadata = { title: "Play" };
 export const dynamic = "force-dynamic";
@@ -92,8 +96,8 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
   const premium = billing.plan === "premium";
   const simple = simpleView(user, state.profile);
 
-  // The classic numbers, from every round whichever way it was logged.
-  const perRound = state.rounds.map((round) => ({
+  // The classic numbers, from every finished round whichever way it was logged.
+  const perRound = state.finishedRounds.map((round) => ({
     round,
     lines: holeLines(
       round,
@@ -122,7 +126,7 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
       .map((segment) => ({ label: segment.label.replace(strip, ""), value: segment.sg_per_round }));
 
   const misses = missBreakdown(shots).map((miss) => ({
-    label: labelize(miss.direction),
+    label: miss.direction === "push" ? "Push (straight right)" : miss.direction === "pull" ? "Pull (straight left)" : labelize(miss.direction),
     value: miss.count,
   }));
 
@@ -146,15 +150,22 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
 
           {premium ? (
           <>
+          <div id="breakdown" className="scroll-mt-6" aria-hidden />
           <SectionHeading
             title="Breakdown"
-            description={`Every segment of your game, against a ${baseline.label.toLowerCase()}.`}
+            description={`Every segment of your game, against a ${baseline.label.toLowerCase()}${
+              baseline.id === state.baseline.id && state.profile?.handicap_index != null && baseline.handicap !== null
+                ? `, the benchmark closest to your ${state.profile.handicap_index} handicap`
+                : ""
+            }. Pick another benchmark below.`}
           />
 
           <BaselinePicker current={baseline.id} />
 
           <Suspense fallback={<Skeleton className="h-9 w-full" />}>
-            <StatsFilters />
+            <StatsFilters
+              clubs={[...new Set([...(state.profile?.bag ?? []), ...state.shots.flatMap((shot) => (shot.club ? [shot.club] : []))])]}
+            />
           </Suspense>
 
           {shots.length === 0 ? (
@@ -250,7 +261,13 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
         <>
           {/* The hero overlaps whatever comes first; a heading has to clear it. */}
           <section className="space-y-3 pt-12">
-            <SectionHeading title="Last rounds" count={state.rounds.length} description="Your scorecards and tracked rounds." />
+            <SectionHeading
+              title="Last rounds"
+              count={state.rounds.length}
+              description={premium && !simple
+                ? "Your scorecards and tracked rounds. SG is strokes gained: + means better than your comparison, − worse. Tee, App (approach), ARG (around the green) and Putt split it by area."
+                : "Your scorecards and tracked rounds."}
+            />
           <ShowMore limit={6} className="grid gap-2.5 md:grid-cols-2">
             {state.rounds.map((round) => {
               const stats = rebaseRound(
@@ -279,7 +296,7 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
                           ) : null}
                         </p>
                         <p className="mt-0.5 text-[11px] text-fg-subtle">
-                          {formatDate(round.played_on)} &middot; {relativeDays(round.played_on)}
+                          {formatDate(round.played_on)} &middot; <RelativeDay day={round.played_on} />
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
@@ -300,11 +317,11 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
                       <p className="mt-3 text-[11px] text-fg-subtle">Shot-tracked round · strokes gained with Premium</p>
                     ) : tracked ? (
                       <div className="mt-3 grid grid-cols-5 gap-2">
-                        <SGCell label="SG" value={stats.sg_total} digits={1} />
-                        <SGCell label="Tee" value={stats.sg_by_category.off_the_tee} />
-                        <SGCell label="App" value={stats.sg_by_category.approach} />
-                        <SGCell label="ARG" value={stats.sg_by_category.around_the_green} />
-                        <SGCell label="Putt" value={stats.sg_by_category.putting} />
+                        <SGCell label="SG" title="Strokes gained, whole round" value={stats.sg_total} digits={1} />
+                        <SGCell label="Tee" title="Strokes gained off the tee" value={stats.sg_by_category.off_the_tee} />
+                        <SGCell label="App" title="Strokes gained on approach shots" value={stats.sg_by_category.approach} />
+                        <SGCell label="ARG" title="Strokes gained around the green (chips, pitches, bunkers)" value={stats.sg_by_category.around_the_green} />
+                        <SGCell label="Putt" title="Strokes gained putting" value={stats.sg_by_category.putting} />
                       </div>
                     ) : (
                       <p className="mt-3 text-[11px] text-fg-subtle">Scorecard round · no strokes gained without shots</p>
@@ -328,6 +345,12 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
           </ShowMore>
           </section>
 
+          <DrillPicks
+            title="Practice next"
+            description="Your rounds say these drills save the most strokes."
+            picks={roundPicks(rankPracticeDrills(state.drills, state))}
+          />
+
           <SectionHeading title="Round statistics" description="Your scoring trends and performance numbers." />
           <Card>
             <CardHeader>
@@ -343,11 +366,12 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
             description={`Across ${classic.holes} holes, from scorecards and shot tracking alike.`}
           />
           <Card>
-            <CardContent className="grid grid-cols-3 gap-x-3 gap-y-4 p-5 lg:grid-cols-5">
+            <CardContent className="grid grid-cols-3 gap-x-3 gap-y-4 p-5 lg:grid-cols-6">
               <Stat label="Fairways" value={pct(classic.fairways.pct)} sub={`${classic.fairways.made}/${classic.fairways.chances}`} />
               <Stat label="Greens" value={pct(classic.greens.pct)} sub={`${classic.greens.made}/${classic.greens.chances}`} />
               <Stat label="Putts / round" value={one(classic.puttsPerRound)} sub={`${one(classic.threePuttsPerRound)} three-putts`} />
               <Stat label={simple ? "Par saves" : "Scrambling"} value={pct(classic.scrambling.pct)} sub={`${classic.scrambling.made}/${classic.scrambling.chances}`} />
+              <Stat label="Sand saves" value={pct(classic.sandSaves.pct)} sub={`${classic.sandSaves.made}/${classic.sandSaves.chances}`} />
               <Stat label="Penalties / round" value={one(classic.penaltiesPerRound)} />
             </CardContent>
             {classic.holes > 0 ? (
@@ -420,10 +444,12 @@ function ChartCard({ title, children }: { title: string; children: React.ReactNo
   );
 }
 
-function SGCell({ label, value, digits = 2 }: { label: string; value: number; digits?: number }) {
+function SGCell({ label, title, value, digits = 2 }: { label: string; title: string; value: number; digits?: number }) {
   return (
-    <div className="min-w-0">
-      <p className="dsp text-[10px] tracking-[0.15em] text-fg-subtle">{label}</p>
+    <div className="min-w-0" title={title}>
+      <p className="dsp text-[10px] tracking-[0.15em] text-fg-subtle">
+        <abbr title={title} className="no-underline">{label}</abbr>
+      </p>
       <p
         className={cn(
           "tabular mt-0.5 text-[12.5px] font-semibold",

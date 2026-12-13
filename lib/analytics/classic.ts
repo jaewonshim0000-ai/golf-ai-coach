@@ -19,7 +19,19 @@ export type HoleLine = {
   fairway: boolean | null;
   gir: boolean | null;
   penalties: number;
+  /** Up and down from a greenside bunker; null when the hole had no bunker shot (or it wasn't asked). */
+  sandSave: boolean | null;
 };
+
+/**
+ * A scorecard can be finished once every hole is in, or once a whole nine of
+ * an eighteen-hole card is: plenty of rounds are nine holes.
+ */
+export function canFinishScorecard(scored: boolean[]): boolean {
+  if (scored.every(Boolean)) return true;
+  if (scored.length !== 18) return false;
+  return scored.slice(0, 9).every(Boolean) || scored.slice(9).every(Boolean);
+}
 
 export function lineFromStat(stat: HoleStat, par: number, hole: number): HoleLine {
   return {
@@ -30,6 +42,8 @@ export function lineFromStat(stat: HoleStat, par: number, hole: number): HoleLin
     fairway: par >= 4 && stat.fairway ? stat.fairway === "hit" : null,
     gir: stat.putts === null ? null : stat.score - stat.putts <= par - 2,
     penalties: stat.penalties,
+    // From the card alone: out of the sand and one putt counts as up and down.
+    sandSave: stat.sand && stat.putts !== null ? stat.putts <= 1 : null,
   };
 }
 
@@ -43,6 +57,7 @@ export function holeLines(round: Round, holes: HoleSpec[], shots: Shot[]): HoleL
       fairway: hole.fairway_hit,
       gir: hole.green_in_regulation,
       penalties: hole.penalties,
+      sandSave: hole.sand_save,
     }));
   }
   const parOf = (index: number) => holes[index]?.par ?? 4;
@@ -59,6 +74,7 @@ export function holeLines(round: Round, holes: HoleSpec[], shots: Shot[]): HoleL
     fairway: null,
     gir: null,
     penalties: 0,
+    sandSave: null,
   }));
 }
 
@@ -76,6 +92,8 @@ export type ClassicStats = {
   greens: Rate;
   /** Par or better after missing the green in regulation. */
   scrambling: Rate;
+  /** Up and down from greenside bunkers. */
+  sandSaves: Rate;
   /** Per eighteen holes, over the holes where putts were counted. */
   puttsPerRound: number | null;
   threePuttsPerRound: number | null;
@@ -104,6 +122,7 @@ export function classicStats(lines: HoleLine[]): ClassicStats {
       lines.filter((line) => line.gir !== null).length,
     ),
     scrambling: rate(missed.filter((line) => line.score <= line.par).length, missed.length),
+    sandSaves: rate(lines.filter((line) => line.sandSave === true).length, lines.filter((line) => line.sandSave !== null).length),
     puttsPerRound: per18(withPutts.reduce((sum, line) => sum + line.putts!, 0), withPutts.length),
     threePuttsPerRound: per18(withPutts.filter((line) => line.putts! >= 3).length, withPutts.length),
     penaltiesPerRound: per18(lines.reduce((sum, line) => sum + line.penalties, 0), lines.length),

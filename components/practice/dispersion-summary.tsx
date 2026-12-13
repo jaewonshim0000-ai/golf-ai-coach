@@ -116,7 +116,7 @@ function Pattern({
           [
             ["Width", size(oval.width), previous ? `was ${size(previous.oval.width)}` : "left to right"],
             ["Depth", size(oval.depth), previous ? `was ${size(previous.oval.depth)}` : "short to long"],
-            ["Centre", aim, "of the target"],
+            ["Average finish", aim, aim === "On target" ? "no lean" : "from the target"],
           ] as const
         ).map(([label, value, note]) => (
           <div key={label} className="flex flex-col gap-0.5 rounded-2xl bg-surface-2 px-2 py-2.5">
@@ -189,7 +189,8 @@ function PatternPlot({
     );
   const scale = 50 / reach;
   const at = (x: number, y: number) => [50 + x * scale, 50 - y * scale] as const;
-  const step = [1, 2, 5, 10, 20, 50].find((value) => reach / value <= 4) ?? 100;
+  // The same rule as the plot balls are tapped on, so both grids match.
+  const step = [1, 2, 5, 10, 20, 50].find((value) => reach / value <= 8) ?? 100;
   const lines = Array.from({ length: Math.floor(reach / step) }, (_, i) => (i + 1) * step).flatMap((value) => [-value, value]);
   const ellipse = (o: DispersionOval) => {
     const [x, y] = at(o.cx, o.cy);
@@ -203,7 +204,7 @@ function PatternPlot({
       <svg
         viewBox="0 0 100 100"
         role="img"
-        aria-label={`Shot pattern of ${points.length} balls: an oval ${size(oval.width)} wide and ${size(oval.depth)} deep, centred ${aim === "On target" ? "on the target" : aim}.${previous ? ` Last time ${size(previous.width)} wide and ${size(previous.depth)} deep.` : ""}`}
+        aria-label={`Shot pattern of ${points.length} balls: an oval ${size(oval.width)} wide and ${size(oval.depth)} deep, centered ${aim === "On target" ? "on the target" : aim}.${previous ? ` Last time ${size(previous.width)} wide and ${size(previous.depth)} deep.` : ""}`}
         className="aspect-square w-full rounded-2xl bg-surface-2"
       >
         {lines.map((value) => {

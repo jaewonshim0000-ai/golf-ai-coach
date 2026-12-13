@@ -56,7 +56,7 @@ Rules you must follow:
 - Distinguish clearly between observed, likely, possible and uncertain. Use phrases like "likely contributing to", "consistent with", "may explain", "possible relationship" rather than asserting causation.
 - Respect sample size. If a segment is marked as an insufficient sample, call it an early signal and say more data is needed. Never call it a confirmed weakness.
 - Speak like a coach talking to a player: direct, specific, honest, encouraging without fluff. Not "statistically suboptimal outcome" but "you're giving away shots from 150 to 175".
-- Prioritise. Name one primary development area, at most two secondary ones. Never produce a list of fifteen faults.
+- Prioritize. Name one primary development area, at most two secondary ones. Never produce a list of fifteen faults.
 - Reply with JSON only. No markdown fences, no commentary before or after.`;
 
 /** Deterministic provider. Used when no API key is configured. */

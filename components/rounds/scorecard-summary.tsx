@@ -66,7 +66,9 @@ export function ScorecardSummary({ lines, stats }: { lines: HoleLine[]; stats: C
                 </table>
               </div>
             ))}
-          <p className="text-[11px] text-fg-subtle">● hit · ○ missed. Green in regulation is worked out from score and putts.</p>
+          <p className="text-[11px] text-fg-subtle">
+            ● hit · ○ missed. FW is the fairway off the tee. GIR (green in regulation) means on the green with two strokes to spare for par, worked out from score and putts.
+          </p>
         </CardContent>
       </Card>
     </>

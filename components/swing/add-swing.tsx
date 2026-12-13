@@ -29,6 +29,7 @@ export function AddSwing({ reference = false, left = null, plan = "premium", bag
   const [filming, setFilming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const upload = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -46,6 +47,14 @@ export function AddSwing({ reference = false, left = null, plan = "premium", bag
     if (open && !dialog.current?.open) dialog.current?.showModal();
     else if (!open && dialog.current?.open) dialog.current.close();
   }, [open]);
+
+  // A look at the chosen clip before it uploads.
+  useEffect(() => {
+    if (!file) return setPreview(null);
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   function chooseFile(next: File | null, fromCamera: { fps: number | null } | null = null) {
     setFile(next);
@@ -115,14 +124,20 @@ export function AddSwing({ reference = false, left = null, plan = "premium", bag
         <Field label="Club"><Select name="club" defaultValue={clubs.includes("7_iron") ? "7_iron" : clubs[0]} disabled={pending}>{clubs.map((club) => <option key={club} value={club}>{CLUB_LABELS[club]}</option>)}</Select></Field>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant={file ? "secondary" : "primary"} disabled={pending} onClick={() => canRecordInApp() ? setFilming(true) : camera.current?.click()}><Camera className="h-4 w-4" /> Record in slow motion</Button>
-          <Button type="button" variant="secondary" disabled={pending} onClick={() => upload.current?.click()}><Upload className="h-4 w-4" /> Upload slow-mo video</Button>
+          <Button type="button" variant="secondary" disabled={pending} onClick={() => upload.current?.click()}><Upload className="h-4 w-4" /> Upload a video</Button>
         </div>
         <input ref={upload} aria-label="Upload swing video" type="file" accept={VIDEO_ACCEPT} hidden onChange={(event) => chooseFile(event.target.files?.[0] ?? null)} />
         {/* Where the browser cannot record, the phone's own camera app does. Its speed is detected like an upload. */}
         <input ref={camera} aria-label="Record swing video" type="file" accept="video/*" capture="environment" hidden onChange={(event) => chooseFile(event.target.files?.[0] ?? null)} />
         {file ? <p className="break-words text-sm">{recorded ? `Recorded in the app${recorded.fps ? ` at ${recorded.fps} fps` : ""}` : file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p> : null}
+        {preview ? (
+          <div className="space-y-1">
+            <video src={preview} controls muted playsInline preload="metadata" className="max-h-56 w-full rounded-xl bg-black" aria-label="Preview of the chosen clip" />
+            <p className="text-xs text-fg-muted">You can trim it to the swing on the review screen.</p>
+          </div>
+        ) : null}
         {left !== null ? <p className="text-xs font-medium">{left} swing {left === 1 ? "analysis" : "analyses"} left this month.</p> : null}
-        <p className="text-xs text-fg-muted">MP4, MOV, or WebM, up to 50 MB. {browserClient() ? "Saved privately to your account." : "Demo clips are saved on this device only."} Camera view, slow-motion speed and swing timing are detected automatically after saving.</p>
+        <p className="text-xs text-fg-muted">Normal or slow-motion video both work. MP4, MOV, or WebM, up to 50 MB. {browserClient() ? "Saved privately to your account." : "Demo clips are saved on this device only."} Camera view, slow-motion speed and swing timing are detected automatically after saving.</p>
         {error ? <p role="alert" className="rounded-lg bg-bad-soft p-3 text-sm text-bad">{error}</p> : null}
         <Button type="submit" disabled={pending || !file}>{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{pending ? "Uploading and saving…" : "Save and review"}</Button>
         <FilmingGuide />

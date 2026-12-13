@@ -5,6 +5,7 @@ import { DRILLS_BY_ID } from "../seed/drills";
 import { PRACTICE_GOALS, earnedTolerance, goalForWeakness, missPattern } from "./goals";
 import { PLAN_LENGTHS, buildPlan, planLengthFor } from "./plan";
 import { PRACTICE_DRILL_IDS } from "./drill-priorities";
+import { practiceTest } from "./tests";
 
 const goal = (id: string) => PRACTICE_GOALS.find((candidate) => candidate.id === id)!;
 
@@ -44,6 +45,35 @@ describe("practice plans", () => {
     assert.ok(plan.items.some((item) => item.block === "skill" && item.drill_id === "drill_driver_accuracy"));
     assert.equal(new Set(plan.items.map((item) => item.drill_id)).size, plan.items.length);
     assert.equal(plan.items.reduce((sum, item) => sum + item.duration, 0), 60);
+  });
+
+  it("always includes the swing drill the player came for, and only in its own goal", () => {
+    for (const minutes of PLAN_LENGTHS) {
+      const plan = buildPlan(minutes, "iron_accuracy", null, [], "drill_half_swing_contact");
+      const item = plan.items.find((entry) => entry.drill_id === "drill_half_swing_contact");
+      assert.ok(item, `${minutes} min`);
+      assert.equal(item.block, minutes === 15 ? "warm_up" : "technical");
+      assert.equal(plan.items.reduce((sum, entry) => sum + entry.duration, 0), minutes);
+      assert.ok(plan.items.some((entry) => entry.block === "skill" && entry.drill_id === "drill_iron_accuracy"));
+    }
+    const putting = buildPlan(30, "putting_conversion", null, [], "drill_half_swing_contact");
+    assert.ok(!putting.items.some((entry) => entry.drill_id === "drill_half_swing_contact"));
+  });
+
+  it("works at the yardage the rounds lose strokes from", () => {
+    const plan = buildPlan(30, "iron_accuracy", null, [], undefined, "150-175");
+    assert.equal(plan.items.find((item) => item.block === "technical")!.drill_id, "test_dispersion_150_200");
+    assert.match(plan.items.find((item) => item.block === "skill")!.objective, /150–175 yd/);
+    assert.match(plan.title, /150–175 yd/);
+  });
+
+  it("ends on a drill with a consequence, never another plain test, and leaves the warm-up unscored", () => {
+    for (const { id } of PRACTICE_GOALS) {
+      const plan = buildPlan(60, id, null, [...PRACTICE_DRILL_IDS]);
+      const test = practiceTest(plan.items.at(-1)!.drill_id);
+      assert.ok(!test || test.kind === "spiral" || test.kind === "up_down", id);
+      assert.match(plan.items[0]!.objective, /No score/);
+    }
   });
 
   it("keeps every selected-drill combination valid across all goals and lengths", () => {

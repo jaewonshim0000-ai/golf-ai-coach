@@ -5,7 +5,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, Minus, Plus } from "l
 
 import { clearHoleAction, finishScorecardAction, saveHoleAction } from "@/app/actions";
 import { IDLE } from "@/lib/action-state";
-import { lineFromStat } from "@/lib/analytics/classic";
+import { canFinishScorecard, lineFromStat } from "@/lib/analytics/classic";
 import type { HoleSpec, HoleStat, Round } from "@/types/rounds";
 import { cn, signed } from "@/lib/utils";
 import {
@@ -39,12 +39,12 @@ function toParTone(toPar: number): string {
   return "text-fg";
 }
 
-type Draft = { score: number; putts: number; fairway: HoleStat["fairway"]; penalties: number };
+type Draft = { score: number; putts: number; fairway: HoleStat["fairway"]; penalties: number; sand: boolean };
 
 function draftFor(stat: HoleStat | null | undefined, hole: HoleSpec): Draft {
   return stat
-    ? { score: stat.score, putts: stat.putts ?? 2, fairway: stat.fairway, penalties: stat.penalties }
-    : { score: hole.par, putts: 2, fairway: null, penalties: 0 };
+    ? { score: stat.score, putts: stat.putts ?? 2, fairway: stat.fairway, penalties: stat.penalties, sand: stat.sand ?? false }
+    : { score: hole.par, putts: 2, fairway: null, penalties: 0, sand: false };
 }
 
 export function ScorecardEntry({ round, holes }: { round: Round; holes: HoleSpec[] }) {
@@ -68,6 +68,7 @@ export function ScorecardEntry({ round, holes }: { round: Round; holes: HoleSpec
   const total = played.reduce((sum, { stat }) => sum + stat.score, 0);
   const toPar = played.reduce((sum, { stat, hole }) => sum + stat.score - hole.par, 0);
   const complete = played.length === holes.length;
+  const finishable = canFinishScorecard(stats.map(Boolean));
 
   const go = (next: number) => {
     const target = Math.max(0, Math.min(holes.length - 1, next));
@@ -95,6 +96,7 @@ export function ScorecardEntry({ round, holes }: { round: Round; holes: HoleSpec
         putts: draft.putts,
         fairway: hole.par >= 4 ? draft.fairway : null,
         penalties: draft.penalties,
+        sand: draft.sand,
       });
       if (!result.ok || !result.hole_stats) {
         setError(result.message ?? "Could not save this hole. Check your signal and try again.");
@@ -170,7 +172,7 @@ export function ScorecardEntry({ round, holes }: { round: Round; holes: HoleSpec
           <div className="text-center">
             <CardTitle className="text-[22px]">Hole {hole.hole_number}</CardTitle>
             <p className="tabular text-[12px] text-fg-muted">
-              Par {hole.par} · {hole.yards} yd{stats[index] ? " · saved" : ""}
+              Par {hole.par}{hole.yards ? ` · ${hole.yards} yd` : ""}{stats[index] ? " · saved" : ""}
             </p>
           </div>
           <Button type="button" variant="secondary" size="icon" onClick={() => go(index + 1)} disabled={index === holes.length - 1} aria-label="Next hole">
@@ -209,6 +211,11 @@ export function ScorecardEntry({ round, holes }: { round: Round; holes: HoleSpec
             </div>
           ) : null}
 
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-border-strong px-3.5 text-[13px]">
+            <input type="checkbox" checked={draft.sand} onChange={(event) => set({ sand: event.target.checked })} className="h-4 w-4 accent-accent" />
+            Played from a greenside bunker
+          </label>
+
           <p className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-[12.5px] text-fg-muted" aria-live="polite">
             {live.gir ? "Green in regulation." : `Missed the green in regulation${draft.score <= hole.par ? " — but scrambled for par or better." : "."}`}
           </p>
@@ -221,10 +228,13 @@ export function ScorecardEntry({ round, holes }: { round: Round; holes: HoleSpec
 
           {error ? <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">{error}</p> : null}
 
-          <Button type="button" className="w-full" onClick={save} disabled={saving}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-            {stats[index] ? `Update hole ${hole.hole_number}` : `Save hole ${hole.hole_number}`}
-          </Button>
+          {/* On a phone the hole runs past the fold; Save stays in reach above the tab bar and Ask Coach. */}
+          <div className="sticky bottom-[calc(9.75rem+env(safe-area-inset-bottom))] z-20 md:static">
+            <Button type="button" className="w-full shadow-[var(--shadow-raised)] md:shadow-none" onClick={save} disabled={saving}>
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+              {stats[index] ? `Update hole ${hole.hole_number}` : `Save hole ${hole.hole_number}`}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -300,9 +310,15 @@ export function ScorecardEntry({ round, holes }: { round: Round; holes: HoleSpec
         <form action={finishAction} className="space-y-2">
           <input type="hidden" name="round_id" value={round.id} />
           {finishState.message ? <p role="alert" className="text-sm text-bad">{finishState.message}</p> : null}
-          <Button type="submit" variant={complete ? "primary" : "secondary"} className="w-full" disabled={!complete || finishing}>
+          <Button type="submit" variant={finishable ? "primary" : "secondary"} className="w-full" disabled={!finishable || finishing}>
             {finishing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {complete ? "Finish round" : `Finish after hole ${holes.length}`}
+            {complete
+              ? "Finish round"
+              : finishable
+                ? `Finish after ${played.length} holes`
+                : holes.length === 18
+                  ? "Finish after 9 or 18 holes"
+                  : `Finish after hole ${holes.length}`}
           </Button>
         </form>
       )}

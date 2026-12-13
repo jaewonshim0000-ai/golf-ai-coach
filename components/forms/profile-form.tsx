@@ -357,7 +357,7 @@ const USES = {
   player: "Your handicap sets the benchmark your stats and strokes gained are compared with. Ask coach reads the rest.",
   game: "Ask coach reads these to fit its answers to your game.",
   goals: "Your goals decide which weaknesses rise to the top of your priorities.",
-  practice: "Session length is where Build a session starts, and days a week is your practice target. Recording a swing offers just the clubs in your bag. Ask coach knows where you can practise and what you carry.",
+  practice: "Session length is where Build a session starts, and days a week is your practice target. Recording a swing offers just the clubs in your bag. Ask coach knows where you can practice and what you carry.",
 };
 
 function ProfileSection({ title, uses, hidden, disabled, children }: {
@@ -391,8 +391,12 @@ function CheckChip({
       />
       <Badge
         tone={checked ? "accent" : "neutral"}
-        className="px-3 py-1 text-xs peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent"
+        className={cn(
+          "gap-1 border px-3 py-1 text-xs peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
+          checked ? "border-accent" : "border-dashed border-border-strong text-fg-subtle",
+        )}
       >
+        {checked ? <Check className="h-3 w-3" aria-hidden /> : null}
         {label}
       </Badge>
     </label>

@@ -32,6 +32,7 @@ import {
 import type { MotionView } from "@/lib/golf/motion-analysis";
 import type { GolfPoseProResult } from "@/lib/golfposepro/result";
 import { holeShots, type HoleRow } from "@/lib/golf/hole-entry";
+import { canFinishScorecard } from "@/lib/analytics/classic";
 import { DRILLS_BY_ID } from "@/lib/seed/drills";
 import { loadPlayerState } from "@/lib/player-state";
 import * as repo from "@/lib/db/repo";
@@ -161,7 +162,6 @@ export async function completeOnboardingAction(
 // A course first typed into a round gets a standard card; each hole's par is
 // picked as it is played and kept with the shots.
 const DEFAULT_PARS = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 4, 3, 4, 5];
-const DEFAULT_YARDS = [400, 370, 165, 510, 425, 390, 150, 530, 415, 395, 185, 440, 505, 360, 420, 165, 385, 525];
 
 export async function createRoundAction(
   _prev: ActionState,
@@ -186,7 +186,8 @@ export async function createRoundAction(
         name,
         city: null,
         par: DEFAULT_PARS.reduce((a, b) => a + b, 0),
-        holes: DEFAULT_PARS.map((par, index) => ({ hole_number: index + 1, par, yards: DEFAULT_YARDS[index]! })),
+        // Lengths stay unknown (0) until the player enters them; none is invented.
+        holes: DEFAULT_PARS.map((par, index) => ({ hole_number: index + 1, par, yards: 0 })),
       }));
 
     const round = await repo.createRound({
@@ -264,6 +265,7 @@ export async function saveHoleAction(input: {
   putts: number | null;
   fairway: "hit" | "left" | "right" | null;
   penalties: number;
+  sand?: boolean;
 }): Promise<HoleState> {
   const user = await requireUser();
   const parsed = holeSchema.safeParse(input);
@@ -298,6 +300,7 @@ export async function saveHoleAction(input: {
       putts: parsed.data.putts,
       fairway: hole.par >= 4 ? parsed.data.fairway : null,
       penalties: parsed.data.penalties,
+      ...(parsed.data.sand ? { sand: true } : {}),
     };
     const played = stats.filter((stat): stat is HoleStat => stat !== null);
     await repo.updateRound(user.id, round.id, {
@@ -371,9 +374,10 @@ export async function finishScorecardAction(
     const [round, courses] = await Promise.all([repo.getRound(user.id, roundId), repo.getCourses(user.id)]);
     if (!round) return { ok: false, message: "Round not found." };
     const course = courses.find((item) => item.id === round.course_id);
-    const missing = (course?.holes ?? []).filter((_, index) => !round.hole_stats?.[index]);
-    if (!course || missing.length > 0) {
-      return { ok: false, message: `Score hole ${missing[0]?.hole_number ?? 1} before finishing.` };
+    const scored = (course?.holes ?? []).map((_, index) => Boolean(round.hole_stats?.[index]));
+    if (!course || !canFinishScorecard(scored)) {
+      const first = scored.indexOf(false) + 1;
+      return { ok: false, message: `Score hole ${first || 1} before finishing.` };
     }
     await repo.updateRound(user.id, round.id, { status: "complete" });
   } catch (error) {
@@ -455,6 +459,8 @@ export async function createPracticeSessionAction(
     location: formData.get("location") || undefined,
     energy_level: formData.get("energy_level") || undefined,
     scheduled_for: formData.get("scheduled_for"),
+    focus: formData.get("focus") || undefined,
+    band: formData.get("band") || undefined,
   });
   if (!parsed.success) return fail(parsed.error);
 
@@ -469,7 +475,7 @@ export async function createPracticeSessionAction(
       .filter((attempt) => attempt.drill_id === `drill_${parsed.data.goal}` && attempt.shot_offsets?.length)
       .sort((a, b) => a.completed_at.localeCompare(b.completed_at))
       .at(-1);
-    const plan = buildPlan(parsed.data.minutes, parsed.data.goal, last?.shot_offsets, priorities);
+    const plan = buildPlan(parsed.data.minutes, parsed.data.goal, last?.shot_offsets, priorities, parsed.data.focus, parsed.data.band);
 
     const session = await repo.createPracticeSession(
       {
@@ -848,13 +854,19 @@ export async function askAction(_prev: AskState, formData: FormData): Promise<As
   const question = String(formData.get("question") ?? "");
   try {
     const state = await loadPlayerState(user.id);
-    return await askCoach(question, state, {
+    const answer = await askCoach(question, state, {
       use: repo.claimAiAnswer,
       limited: async () => {
         const { plan } = await repo.getBilling(user.id);
         return { note: askLimitMessage(plan), upgrade: plan === "free" };
       },
     }, simpleView(user, state.profile));
+    // After a model answer, say how many are left today.
+    if (answer.ok && answer.source === "ai") {
+      const left = await repo.aiAnswersLeft(user.id, (await repo.getBilling(user.id)).plan).catch(() => null);
+      if (left !== null) answer.left = left;
+    }
+    return answer;
   } catch (error) {
     return {
       ...ASK_IDLE,

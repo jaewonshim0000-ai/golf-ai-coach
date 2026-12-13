@@ -88,18 +88,18 @@ export default async function ProfilePage({
       <Card>
         <CardHeader>
           <CardTitle>Your progress</CardTitle>
-          <CardDescription>{state.rounds.length} rounds · {state.volume.sessions_completed} completed practices</CardDescription>
+          <CardDescription>{state.finishedRounds.length} rounds · {state.volume.sessions_completed} completed practices</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
         <div className="grid grid-cols-3 gap-3 rounded-xl bg-surface-2 p-4">
           <Stat
             label="Handicap"
             value={state.profile?.handicap_index ?? "—"}
-            sub={`${state.rounds.length} rounds`}
+            sub={`${state.finishedRounds.length} rounds`}
           />
           <Stat
             label="Rounds"
-            value={state.rounds.length}
+            value={state.finishedRounds.length}
             sub="logged"
           />
           <Stat

@@ -24,6 +24,7 @@ import { cachedCoach } from "@/lib/ai/reconstruction-coach";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
 import { formatDate } from "@/lib/utils";
+import { labelize } from "@/types/golf";
 
 export const metadata: Metadata = { title: "Practice session" };
 export const dynamic = "force-dynamic";
@@ -44,13 +45,15 @@ export default async function PracticeSessionPage({
     <div className="space-y-5">
       <PageHero
         art="range"
-        eyebrow={`${formatDate(bundle.session.scheduled_for)} · ${
-          bundle.session.actual_duration ?? bundle.session.planned_duration
-        } min`}
+        eyebrow={[
+          formatDate(bundle.session.scheduled_for),
+          `${bundle.session.actual_duration ?? bundle.session.planned_duration} min`,
+          bundle.session.location,
+        ].filter(Boolean).join(" · ")}
         title={bundle.session.title}
         pills={
           <>
-            <HeroPill tone="solid">{bundle.session.focus}</HeroPill>
+            <HeroPill tone="solid">{labelize(bundle.session.focus)}</HeroPill>
             <HeroPill>
               {bundle.session.status === "complete" ? "Complete" : "In progress"}
             </HeroPill>
@@ -67,17 +70,24 @@ export default async function PracticeSessionPage({
         <DeletePracticeSessionButton sessionId={bundle.session.id} />
       </div>
 
-      <Suspense fallback={<ReadoutSkeleton title="Session read-out" />}>
-        <SessionReadout
-          owner={user.id}
-          input={{
-            session: bundle.session,
-            attempts: bundle.attempts,
-            drills: state.drills,
-            trends: state.practiceTrends,
-          }}
-        />
-      </Suspense>
+      {/* Written once the session is finished, so it reads every block and the
+          reflection, and never redraws above the drill while balls are logged. */}
+      {bundle.session.status === "complete" ? (
+        <Suspense fallback={<ReadoutSkeleton title="Session read-out" />}>
+          <SessionReadout
+            owner={user.id}
+            input={{
+              session: bundle.session,
+              attempts: bundle.attempts,
+              drills: state.drills,
+              trends: state.practiceTrends,
+              earlierSessions: state.practiceSessions.filter((session) =>
+                session.status === "complete" && session.id !== bundle.session.id &&
+                (session.completed_at ?? "") < (bundle.session.completed_at ?? "")).length,
+            }}
+          />
+        </Suspense>
+      ) : null}
 
       <SessionRunner
         session={bundle.session}
@@ -111,7 +121,7 @@ async function SessionReadout({ owner, input }: {
 }) {
   // Drills are reference data shipped with the app, so they stay out of the key.
   const fingerprint = createHash("sha256")
-    .update(JSON.stringify(["practice_summary", getProvider().model, input.session, input.attempts, input.trends]))
+    .update(JSON.stringify(["practice_summary", getProvider().model, input.session, input.attempts, input.trends, input.earlierSessions]))
     .digest("hex");
   const summary = await cachedCoach(owner, fingerprint, () => summarizePracticeSession(input));
   return (

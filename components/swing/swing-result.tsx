@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { SwingFeedbackView } from "@/lib/ai/swing-feedback";
@@ -5,6 +6,7 @@ import type { SwingResult } from "@/lib/swing/result";
 import type { Drill } from "@/types/practice";
 import { Card, Eyebrow, InkCard } from "@/components/ui/primitives";
 import { Disclosure } from "@/components/ui/disclosure";
+import { drillHref } from "@/lib/practice/recommend";
 
 const list = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -105,5 +107,8 @@ function DrillList({ drills }: { drills: DrillPick[] }) {
     <ol className="mt-2 list-decimal space-y-1 pl-5 text-[13px] leading-relaxed">{drill.instructions.map((step) => <li key={step}>{step}</li>)}</ol>
     <p className="mt-2 text-[12px] text-fg-subtle">{dose ?? `${drill.recommended_reps} reps · ${drill.recommended_duration} min`}
       {drill.equipment_required.length ? ` · needs ${list.format(drill.equipment_required)}` : ""}</p>
+    <Link href={drillHref(drill.id)} className="mt-2 inline-flex min-h-11 items-center text-[13px] font-semibold text-accent underline underline-offset-2">
+      Practice this drill
+    </Link>
   </li>)}</ol>;
 }

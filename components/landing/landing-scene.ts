@@ -405,13 +405,18 @@ export function startLandingScene(root: HTMLElement): () => void {
   let downAt: [number, number] | null = null;
   canvas.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; }, opts);
   canvas.addEventListener("pointerup", (e) => {
-    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 8 || !playable()) return;
+    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 8) return;
+    // Say why a click does nothing rather than ignore it.
+    if (goal >= 0.02 && !game.rolling) { toast("Scroll back up to putt"); return; }
+    if (!playable()) return;
     const pt = groundPoint(e.clientX, e.clientY);
-    if (!pt) return;
+    if (!pt) { toast("Click on the green"); return; }
     const dx = pt.x - ball.position.x, dz = pt.z - ball.position.z;
-    const d = Math.hypot(dx, dz);
-    if (d > 9) return;
-    game.vel.set(dx / d, dz / d).multiplyScalar(Math.sqrt(2 * MU * d)); // steady friction: rolls out exactly to the point you picked
+    // A click past the green's reach still putts, as hard as the game allows.
+    const d = Math.min(9, Math.hypot(dx, dz));
+    if (d < 0.05) return;
+    const len = Math.hypot(dx, dz);
+    game.vel.set(dx / len, dz / len).multiplyScalar(Math.sqrt(2 * MU * d)); // steady friction: rolls out exactly to the point you picked
     game.rolling = true; game.free = true; game.rollT = 0; game.putts++;
     aimLine.visible = aimRing.visible = readLine.visible = trail.visible = ahead.visible = false;
     sfx.putt(Math.min(1, 0.35 + d / 6)); // harder strokes for longer putts
@@ -558,7 +563,8 @@ export function startLandingScene(root: HTMLElement): () => void {
     }
     coach.pace.textContent = inCup ? "perfect" : live > 3 ? "firm" : live > 1.5 ? "medium" : "die it in";
     coach.wind.textContent = `${wind.toFixed(0)} mph NE`;
-    coach.putts.textContent = `${game.putts} · holed ${game.made}`;
+    // Only the player's own putts count; the scroll putt rolls itself.
+    coach.putts.textContent = game.putts || game.made ? `${game.putts} · holed ${game.made}` : "–";
     renderer.render(scene, camera);
   });
 

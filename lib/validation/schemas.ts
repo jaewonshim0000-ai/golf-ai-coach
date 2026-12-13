@@ -104,6 +104,7 @@ export const holeShotsSchema = z.object({
         start: z.enum(START_OPTION_IDS),
         distance: z.coerce.number().positive("Enter every shot's length").max(700),
         penalty: z.coerce.number().int().min(0).max(3),
+        club: z.enum(CLUBS).nullable().optional(),
       }),
     )
     .min(1, "Add at least one shot")
@@ -119,6 +120,7 @@ export const holeSchema = z
     putts: z.coerce.number().int().min(0).max(10).nullable(),
     fairway: z.enum(["hit", "left", "right"]).nullable(),
     penalties: z.coerce.number().int().min(0).max(10),
+    sand: z.boolean().optional(),
   })
   // Penalties are strokes you did not swing, and every putt is one you did.
   .refine((hole) => hole.penalties < hole.score, { message: "More penalties than strokes", path: ["penalties"] })
@@ -134,6 +136,10 @@ export const practiceSessionSchema = z.object({
   location: z.string().trim().max(90).optional(),
   energy_level: z.coerce.number().int().min(1).max(5).optional(),
   scheduled_for: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** A library drill id the plan must include; unknown ids are ignored by the plan. */
+  focus: z.string().trim().max(80).optional(),
+  /** A yardage band such as "150-175"; the plan prefers tests at that distance. */
+  band: z.string().regex(/^\d{1,3}-\d{1,3}$/).optional(),
 });
 export type PracticeSessionInput = z.infer<typeof practiceSessionSchema>;
 

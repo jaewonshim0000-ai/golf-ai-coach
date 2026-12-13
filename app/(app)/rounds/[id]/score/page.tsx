@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { ScorecardEntry } from "@/components/rounds/scorecard-entry";
 import * as repo from "@/lib/db/repo";
+import { knownYards } from "@/lib/golf/hole-entry";
 
 export const metadata: Metadata = { title: "Round scorecard" };
 export const dynamic = "force-dynamic";
@@ -22,5 +23,5 @@ export default async function RoundScorecardPage({ params }: { params: Promise<{
   const course = courses.find((item) => item.id === round.course_id);
   if (!course) notFound();
 
-  return <ScorecardEntry round={round} holes={course.holes} />;
+  return <ScorecardEntry round={round} holes={knownYards(course.holes)} />;
 }

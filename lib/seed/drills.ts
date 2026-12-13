@@ -1,6 +1,7 @@
 import type { Drill } from "../../types/practice";
 import { QUICK_DRILLS } from "../practice/goals";
 import { TEST_DRILLS } from "../practice/tests";
+import { SWING_DRILL_CATEGORIES } from "../practice/recommend";
 
 /**
  * Reference data for the current tests and legacy sessions. The visible
@@ -1044,11 +1045,11 @@ export const DRILLS: Drill[] = [
     name: "Warm-Up Ladder",
     category: "full_swing",
     sub_category: "warm up",
-    description: "Wedge to driver in eight minutes, building speed gradually.",
+    description: "Build speed gradually, from wedge up to the clubs you'll practice with today.",
     instructions: [
-      "Five half wedges, five three-quarter 9 irons, five 7 irons, three hybrids, three drivers.",
-      "Never swing above 80% until the mid irons.",
-      "Finish with two shots to the target you will start the session on.",
+      "Start with a few half-swing wedges.",
+      "Work up through the clubs you'll use today. Stay under 80% effort until the mid irons.",
+      "Finish with two shots at the target you'll start the session on.",
     ],
     skill_trained: "tempo",
     difficulty: "beginner",
@@ -1068,11 +1069,11 @@ export const DRILLS: Drill[] = [
     name: "Putting Warm-Up Circuit",
     category: "putting",
     sub_category: "warm up",
-    description: "Speed first, then line, in six minutes.",
+    description: "Speed first, then line.",
     instructions: [
-      "Six long putts looking only at the hole.",
-      "Six three-footers with a gate.",
-      "Three putts from your average first-putt distance.",
+      "A few long putts, looking only at the hole.",
+      "A few three-footers through a gate of two tees.",
+      "Finish with putts from your usual first-putt distance.",
     ],
     skill_trained: "speed_control",
     difficulty: "beginner",
@@ -1140,6 +1141,9 @@ export const DRILLS: Drill[] = [
 ];
 
 export const DRILLS_BY_ID = new Map(DRILLS.map((d) => [d.id, d]));
+
+/** Drills that train the swing itself: the swing review picks from these, and the library lists them under Swing. */
+export const SWING_DRILLS = DRILLS.filter((drill) => (SWING_DRILL_CATEGORIES as readonly string[]).includes(drill.category));
 
 export function getDrill(id: string): Drill | undefined {
   return DRILLS_BY_ID.get(id);

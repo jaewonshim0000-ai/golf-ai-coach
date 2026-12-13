@@ -57,7 +57,7 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          We use this data only to run the app for you: to show your records, measure your swing, rank what to practise and
+          We use this data only to run the app for you: to show your records, measure your swing, rank what to practice and
           apply your plan&apos;s allowances. We do not sell it, and we do not use it for advertising.
         </p>
       </Section>

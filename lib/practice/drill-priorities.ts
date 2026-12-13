@@ -5,7 +5,7 @@ import { buildSegments } from "../analytics/aggregate";
 import { identifyWeaknesses } from "../analytics/weaknesses";
 import { baselineForHandicap, rebaseSegment } from "../golf/baselines";
 import { goalForWeakness, practiceGoal, type GoalId } from "./goals";
-import { PRACTICE_TEST_IDS, practiceTest } from "./tests";
+import { PRACTICE_TEST_IDS, practiceTest, testInBand } from "./tests";
 
 /** The 30 supplied range, chipping and putting tests, in reference order. */
 export const PRACTICE_DRILL_IDS = PRACTICE_TEST_IDS;
@@ -49,7 +49,8 @@ export function goalsForDrill(drill: Drill): GoalId[] {
 /** Keep a selected drill in the part of the plan its exercise is designed for. */
 export function blocksForDrill(drill: Drill): PracticeBlock[] {
   const test = practiceTest(drill.id);
-  if (test) return test.kind === "spiral" || test.kind === "up_down" ? ["pressure"] : ["technical", "variable", "pressure"];
+  // Only a test with a consequence for a miss is a pressure test.
+  if (test) return test.kind === "spiral" || test.kind === "up_down" ? ["pressure"] : ["technical", "variable"];
   if (practiceGoal(drill.id) || drill.category === "full_swing") return [];
   if (drill.category === "pressure_practice" || drill.category === "course_simulation") return ["pressure"];
   if (drill.category === "random_practice") return ["variable"];
@@ -61,6 +62,8 @@ export type RankedPracticeDrill = {
   score: number;
   reason: string | null;
   signal: "rounds" | "early" | null;
+  /** Strokes a round lost by the weakness behind the reason; 0 for scorecard counts. */
+  lost?: number;
 };
 
 /** Recent course performance drives the order; preferences don't hide a need. */
@@ -69,6 +72,8 @@ export function rankPracticeDrills(
   { rounds, shots, profile }: { rounds: Round[]; shots: ScoredShot[]; profile: PlayerProfile | null },
 ): RankedPracticeDrill[] {
   const recentRounds = [...rounds]
+    // Only finished rounds: one still being played is not evidence yet.
+    .filter((round) => round.status === "complete")
     .filter((round) => round.holes_played > 0 || shots.some((shot) => shot.round_id === round.id))
     .sort((a, b) => b.played_on.localeCompare(a.played_on) || b.created_at.localeCompare(a.created_at))
     .slice(0, 10);
@@ -98,17 +103,22 @@ export function rankPracticeDrills(
     let score = 0;
     let reason: string | null = null;
     let signal: RankedPracticeDrill["signal"] = null;
+    let lost = 0;
     for (const weakness of weaknesses) {
       if (!goals.includes(goalForWeakness(weakness))) continue;
       // Bunker work needs evidence from a bunker, rather than general chips.
       if (drill.category === "bunker" && !weakness.key.includes("bunker")) continue;
       const clubMatch = weakness.kind === "club" && drill.clubs.includes(weakness.key as Drill["clubs"][number]);
       const skillMatch = weakness.related_skills.includes(drill.skill_trained);
-      const candidate = weakness.priority * (clubMatch ? 1.3 : skillMatch ? 1.15 : 1) * (test?.kind === "carry" ? 0.9 : 1);
+      // A test at the weakness's own distance beats one at another distance.
+      const inBand = test ? testInBand(test, weakness.key) : null;
+      const bandFit = inBand === null ? 1 : inBand ? 1.3 : 0.8;
+      const candidate = weakness.priority * (clubMatch ? 1.3 : skillMatch ? 1.15 : 1) * bandFit * (test?.kind === "carry" ? 0.9 : 1);
       if (candidate <= score) continue;
       score = candidate;
       reason = `${weakness.title}: ${weakness.strokes_lost_per_round.toFixed(2)} strokes lost per round across ${weakness.sample_size} recorded shots.`;
       signal = weakness.sufficient_sample ? "rounds" : "early";
+      lost = weakness.strokes_lost_per_round;
     }
     if (goals.includes("driver_accuracy") && test?.kind !== "carry" && missed > 0) {
       const candidate = missed / (cards.length || 1) * Math.min(1, fairways.length / 14) * 0.1;
@@ -118,8 +128,10 @@ export function rankPracticeDrills(
         signal = fairways.length >= 14 ? "rounds" : "early";
       }
     }
-    if (goals.includes("putting_conversion") && threePutts > 0) {
-      const candidate = threePutts / (cards.length || 1) * Math.min(1, countedPutts.length / 18) *
+    // About one three-putt a round is normal for a club golfer; only the excess is a need.
+    const extraThreePutts = countedPutts.length ? threePutts / (countedPutts.length / 18) - 1 : 0;
+    if (goals.includes("putting_conversion") && extraThreePutts > 0) {
+      const candidate = extraThreePutts * Math.min(1, countedPutts.length / 18) *
         (["lag_putting", "speed_control"].includes(drill.skill_trained) ? 1.15 : 1);
       if (candidate > score) {
         score = candidate;
@@ -127,7 +139,7 @@ export function rankPracticeDrills(
         signal = countedPutts.length >= 18 ? "rounds" : "early";
       }
     }
-    return { drill, score, reason, signal };
+    return { drill, score, reason, signal, lost };
   }).sort((a, b) => b.score - a.score ||
     PRACTICE_DRILL_IDS.indexOf(a.drill.id as typeof PRACTICE_DRILL_IDS[number]) -
     PRACTICE_DRILL_IDS.indexOf(b.drill.id as typeof PRACTICE_DRILL_IDS[number]));

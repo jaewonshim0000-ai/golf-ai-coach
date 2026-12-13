@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useTransition } from "react";
 import { RotateCcw } from "lucide-react";
 
-import { CLUBS, CLUB_LABELS, LIES, SG_CATEGORIES, SG_CATEGORY_LABELS, SHOT_TYPES, labelize } from "@/types/golf";
+import { CLUBS, CLUB_LABELS, LIES, SG_CATEGORIES, SG_CATEGORY_LABELS, SHOT_TYPES, labelize, type Club } from "@/types/golf";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/primitives";
 
@@ -17,7 +17,10 @@ import { Select } from "@/components/ui/primitives";
  * Presented as a scrolling chip rail rather than a stack of full-width inputs:
  * six stacked selects push the actual statistics off a phone screen.
  */
-export function StatsFilters() {
+const DISTANCES = ["0-50", "50-100", "100-150", "150-200", "200-600"];
+
+/** `clubs`: the ones in the bag or in the shots; every club when not given. */
+export function StatsFilters({ clubs = CLUBS }: { clubs?: readonly Club[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -53,7 +56,7 @@ export function StatsFilters() {
 
       <Chip name="club" value={params.get("club")} onChange={set} label="Club">
         <option value="">All clubs</option>
-        {CLUBS.map((c) => (
+        {CLUBS.filter((c) => clubs.includes(c)).map((c) => (
           <option key={c} value={c}>
             {CLUB_LABELS[c]}
           </option>
@@ -85,6 +88,12 @@ export function StatsFilters() {
         <option value="100-150">100-150 yd</option>
         <option value="150-200">150-200 yd</option>
         <option value="200-600">200+ yd</option>
+        {/* A link from a priority can ask for its own band, such as 150-175. */}
+        {params.get("distance") && !DISTANCES.includes(params.get("distance")!) ? (
+          <option value={params.get("distance")!}>
+            {params.get("distance")!.replace("-", "–")} yd
+          </option>
+        ) : null}
       </Chip>
 
       {active ? (

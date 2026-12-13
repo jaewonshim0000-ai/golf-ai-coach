@@ -21,7 +21,16 @@ export const START_OPTIONS = [
 export type StartOption = (typeof START_OPTIONS)[number]["id"];
 export const START_OPTION_IDS = START_OPTIONS.map((option) => option.id) as [StartOption, ...StartOption[]];
 
-export type HoleRow = { start: StartOption; distance: number; penalty: number };
+export type HoleRow = { start: StartOption; distance: number; penalty: number; club?: Club | null };
+
+/** The lengths a typed-in course used to be given before any were known. */
+const GUESSED_YARDS = [400, 370, 165, 510, 425, 390, 150, 530, 415, 395, 185, 440, 505, 360, 420, 165, 385, 525];
+
+/** A course's holes with guessed lengths shown as unknown (0), so nothing invented is pre-filled. */
+export function knownYards<T extends { yards: number }>(holes: T[]): T[] {
+  const guessed = holes.length === GUESSED_YARDS.length && holes.every((hole, index) => hole.yards === GUESSED_YARDS[index]);
+  return guessed ? holes.map((hole) => ({ ...hole, yards: 0 })) : holes;
+}
 
 /** Sand this close is a greenside bunker: the short-game radius used for up-and-downs. */
 const GREENSIDE_SAND_YARDS = AROUND_GREEN_YARDS + 20;
@@ -83,7 +92,7 @@ export function holeShots(roundId: string, holeNumber: number, par: number, rows
       starting_distance: row.distance,
       starting_unit: unit,
       lie,
-      club: row.start === "tee_driver" ? ("driver" as Club) : lie === "green" ? "putter" : null,
+      club: row.start === "tee_driver" ? ("driver" as Club) : lie === "green" ? "putter" : row.club ?? null,
       shot_type: shotType(lie, yards, index + 1, par),
       intended_target: null,
       ending_location: next ? lieFor(next) : "holed",

@@ -11,8 +11,9 @@ import {
   type MetricReading,
   type SwingPhase,
 } from "@/lib/golf/swing-metrics";
-import { cn, formatDate } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Badge, Card, CardContent, CardHeader, CardTitle, Eyebrow } from "@/components/ui/primitives";
+import { LocalDate } from "@/components/ui/local-date";
 
 /**
  * Capture-style reference bands apply only to comparable coach measurements,
@@ -70,7 +71,7 @@ export function SwingDiagnostic({
       {session ? (
         <p className="text-[11.5px] text-fg-subtle">
           {CLUB_LABELS[session.club]} &middot; {labelize(session.camera_angle)} &middot;{" "}
-          {formatDate(session.created_at.slice(0, 10))}
+          <LocalDate iso={session.created_at} />
         </p>
       ) : null}
 

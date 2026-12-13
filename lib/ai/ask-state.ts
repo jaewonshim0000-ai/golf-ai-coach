@@ -39,6 +39,8 @@ export type AskState = {
   note?: string;
   /** The answer was rule-based because a Free player used the day's model answers; Premium has more. */
   upgrade?: boolean;
+  /** AI answers left today, after this one; absent when unknown or unlimited. */
+  left?: number;
   message?: string;
 };
 

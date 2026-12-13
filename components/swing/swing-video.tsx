@@ -144,11 +144,11 @@ export function SwingVideo({
       const span: [number, number] = end > start ? [start, end] : [0, element.duration];
       const { analysed } = await captureGolfPosePro(element, span[0], span[1],
         (done, total) => {
-          setProgress(`GolfPosePro is reading frame ${done} of ${total}`);
+          setProgress(`Reading your swing: frame ${done} of ${total}`);
           setStep({ stage: "reading", done, total });
         }, run.signal);
       run.signal.throwIfAborted();
-      if (!analysed || analysed.track.length < 8) throw new Error("GolfPosePro could not find a swing in this video. Keep your whole body and hands in view from setup through the finish.");
+      if (!analysed || analysed.track.length < 8) throw new Error("Couldn't find a swing in this video. Keep your whole body and hands in view from setup through the finish.");
       setProgress("Saving your video review");
       setStep({ stage: "saving" });
       const packed = packFrames(analysed.track);

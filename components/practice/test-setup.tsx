@@ -6,12 +6,12 @@ import { createTestSessionAction } from "@/app/actions";
 import { IDLE } from "@/lib/action-state";
 import { testObjective, type PracticeTest } from "@/lib/practice/tests";
 import { Button, Card, CardContent, Field, Input } from "@/components/ui/primitives";
+import { useLocalDay } from "@/components/ui/local-date";
 
 export function TestSetup({ test }: { test: PracticeTest }) {
   const [state, formAction, pending] = useActionState(createTestSessionAction, IDLE);
   const [tolerance, setTolerance] = useState(String(test.defaultTolerance ?? ""));
-  const today = new Date();
-  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const date = useLocalDay();
   return (
     <Card>
       <CardContent className="space-y-5 p-5">

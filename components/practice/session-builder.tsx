@@ -11,10 +11,11 @@ import { PRACTICE_BLOCK_LABELS, type PracticeBlock } from "@/types/practice";
 import { cn } from "@/lib/utils";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Field, Input } from "@/components/ui/primitives";
 import { Disclosure } from "@/components/ui/disclosure";
+import { useLocalDay } from "@/components/ui/local-date";
 
 export type PlanPreview = {
   title: string;
-  blocks: { block: PracticeBlock; duration: number; name: string; objective: string; prioritized?: boolean }[];
+  blocks: { block: PracticeBlock; duration: number; name: string; objective: string; prioritized?: boolean; focus?: boolean }[];
 };
 
 /** Goal and length in, the whole plan shown before it starts. */
@@ -25,7 +26,9 @@ export function SessionBuilder({
   initialMinutes,
   previews,
   bands,
+  yardages = {},
   priorityNames,
+  focus = null,
 }: {
   goals: GoalId[];
   recommended: GoalId;
@@ -36,23 +39,37 @@ export function SessionBuilder({
   previews: Record<string, PlanPreview>;
   /** Today's band per goal, earned from the last test. */
   bands: Partial<Record<GoalId, string>>;
+  /** The yardage band each goal's plan works at, when the rounds show one. */
+  yardages?: Partial<Record<GoalId, string>>;
   priorityNames: string[];
+  /** The drill the player came here for; the plan keeps it whenever the goal fits. */
+  focus?: { id: string; name: string } | null;
 }) {
   const [state, formAction, pending] = useActionState(createPracticeSessionAction, IDLE);
   const [goal, setGoal] = useState<GoalId>(initialGoal);
   const [minutes, setMinutes] = useState<PlanLength>(initialMinutes);
   const preview = previews[`${minutes}:${goal}`];
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const today = useLocalDay();
 
   return (
     <form action={formAction} className="space-y-4">
       <input type="hidden" name="scheduled_for" value={today} />
+      {focus ? <input type="hidden" name="focus" value={focus.id} /> : null}
+      {yardages[goal] ? <input type="hidden" name="band" value={yardages[goal]} /> : null}
       <Card>
         <CardHeader>
           <CardTitle>What are you working on?</CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
+          {focus ? (
+            <p className="rounded-xl bg-info-soft px-3.5 py-3 text-[13px] leading-relaxed">
+              {preview?.blocks.some((block) => block.focus) ? (
+                <><strong>{focus.name}</strong> is in this plan.</>
+              ) : (
+                <><strong>{focus.name}</strong> doesn&apos;t train this goal. Pick its goal again to keep it in the plan.</>
+              )}
+            </p>
+          ) : null}
           {priorityNames.length > 0 ? (
             <p className="rounded-xl bg-accent-soft px-3.5 py-3 text-[12px] leading-relaxed text-fg-muted">
               Your saved drills are preferred in matching work blocks: {priorityNames.slice(0, 3).join(", ")}
@@ -104,11 +121,14 @@ export function SessionBuilder({
               ))}
             </div>
           </fieldset>
+          <Field label="Location (optional)">
+            <Input name="location" maxLength={90} placeholder="Range or practice green" />
+          </Field>
         </CardContent>
       </Card>
 
       {preview ? (
-        <Disclosure title={preview.title.replace(/^./, (c) => c.toUpperCase())} count={preview.blocks.length} description="Open to preview your practice blocks.">
+        <Disclosure title={preview.title.replace(/^./, (c) => c.toUpperCase())} count={preview.blocks.length} description="The blocks this plan will run, in order." defaultOpen>
             <ol className="space-y-2.5">
               {preview.blocks.map((block, index) => (
                 <li key={index} className="flex gap-3">
@@ -129,7 +149,7 @@ export function SessionBuilder({
                     <span className="block text-[12px] text-fg-muted">
                       {block.name} — {block.objective}
                     </span>
-                    {block.prioritized ? <Badge tone="accent" className="mt-1">Your priority</Badge> : null}
+                    {block.focus ? <Badge tone="info" className="mt-1">Your drill</Badge> : block.prioritized ? <Badge tone="accent" className="mt-1">Your priority</Badge> : null}
                   </span>
                 </li>
               ))}
@@ -137,9 +157,6 @@ export function SessionBuilder({
         </Disclosure>
       ) : null}
 
-      <Field label="Location (optional)">
-        <Input name="location" maxLength={90} placeholder="Range or practice green" />
-      </Field>
       {state.message ? (
         <p role="alert" className="text-sm text-bad">
           {state.message}

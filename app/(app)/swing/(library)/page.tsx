@@ -14,7 +14,8 @@ import { scoreTrend, swingResult } from "@/lib/swing/result";
 import * as repo from "@/lib/db/repo";
 import { remaining } from "@/lib/billing/plans";
 import { loadPlayerState } from "@/lib/player-state";
-import { cn, formatDate } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { LocalDate } from "@/components/ui/local-date";
 
 export const metadata: Metadata = { title: "Swing" };
 export const dynamic = "force-dynamic";
@@ -67,12 +68,14 @@ export default async function SwingLibraryPage() {
   const newest = swings[0]?.session;
   const sameSide = newest ? swings.map(({ session }) => session).filter((session) => session.camera_angle === newest.camera_angle).slice(0, TREND_SWINGS) : [];
   const models = await repo.getSwingModels(user.id, sameSide.map((session) => session.id));
+  const scores = new Map<string, number>();
   const trend = sameSide
     .flatMap((session) => {
       const model = models.get(session.id) ?? null;
       // A reference is someone else's swing, so it never counts toward yours.
       const fresh = currentSwingModel(model, session) && model.golfPosePro?.version === GPP_VERSION && !model.reference;
       const score = fresh ? swingResult(model).score : null;
+      if (score !== null) scores.set(session.id, score);
       return score === null ? [] : [{ date: session.created_at, value: score }];
     })
     .reverse();
@@ -81,11 +84,11 @@ export default async function SwingLibraryPage() {
     <div className="space-y-5">
       <PageHero
         className="mb-0"
-        art="plain"
+        art="dusk"
         size="sm"
         eyebrow="Your swing"
         title="Swing"
-        action={<AddSwing left={remaining(billing, "swing")} plan={billing.plan} bag={state.profile?.bag} />}
+        action={<AddSwing left={remaining(billing, "swing")} plan={billing.plan} bag={[...new Set([...(state.profile?.bag ?? []), ...state.shots.flatMap((shot) => (shot.club ? [shot.club] : []))])]} />}
         pills={
           <>
             <HeroPill tone="solid">{swings.length} videos</HeroPill>
@@ -122,15 +125,17 @@ export default async function SwingLibraryPage() {
                 </p>
                 <p className="truncate text-[10.5px] text-fg-subtle">
                   {labelize(session.camera_angle)} &middot;{" "}
-                  {formatDate(session.created_at.slice(0, 10))}
+                  <LocalDate iso={session.created_at} />
                 </p>
-                {diagnostic.measured === 0 ? (
+                {scores.has(session.id) ? (
+                  <Badge tone="accent">Score {scores.get(session.id)!.toFixed(1)} / 10</Badge>
+                ) : diagnostic.measured === 0 ? (
                   <Badge tone="neutral">{session.analysis_status === "processed" ? "Review analysis" : "Open swing review"}</Badge>
                 ) : (
                   <Badge tone={diagnostic.outOfRange.length > 0 ? "warn" : "good"}>
                     {diagnostic.outOfRange.length > 0
-                      ? `${diagnostic.outOfRange.length} out of band`
-                      : "all in band"}
+                      ? `${diagnostic.outOfRange.length} check${diagnostic.outOfRange.length === 1 ? "" : "s"} outside the usual range`
+                      : "All checks in the usual range"}
                   </Badge>
                 )}
               </div>

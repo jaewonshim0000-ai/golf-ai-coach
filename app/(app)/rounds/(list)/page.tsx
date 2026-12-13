@@ -7,6 +7,9 @@ import { Suspense } from "react";
 import { CountBars, DivergingBars, TrendLine } from "@/components/charts";
 import { BaselinePicker } from "@/components/stats/baseline-picker";
 import { UpgradePrompt } from "@/components/billing/plan";
+import { DrillPicks } from "@/components/practice/drill-picks";
+import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
+import { roundPicks } from "@/lib/practice/recommend";
 import { StatsFilters } from "@/components/stats/filters";
 import { ShowMore } from "@/components/ui/show-more";
 import {
@@ -225,6 +228,12 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
             })}
           </ShowMore>
           </section>
+
+          <DrillPicks
+            title="Practise next"
+            description="Your rounds say these drills save the most strokes."
+            picks={roundPicks(rankPracticeDrills(state.drills, state))}
+          />
 
           <SectionHeading title="Round statistics" description="Your scoring trends and performance numbers." />
           <Card>

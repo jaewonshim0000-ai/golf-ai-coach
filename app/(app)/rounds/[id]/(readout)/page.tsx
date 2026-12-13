@@ -6,6 +6,9 @@ import { ArrowLeft, ChevronDown, Pencil } from "lucide-react";
 
 import { ReadoutSkeleton, SourceBadge } from "@/components/dashboard/sections";
 import { DeleteRoundButton } from "@/components/rounds/delete-round";
+import { DrillPicks } from "@/components/practice/drill-picks";
+import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
+import { roundPicks } from "@/lib/practice/recommend";
 import { DivergingBars } from "@/components/charts";
 import { ScorecardSummary } from "@/components/rounds/scorecard-summary";
 import { classicStats, holeLines } from "@/lib/analytics/classic";
@@ -23,11 +26,10 @@ import {
   Stat,
 } from "@/components/ui/primitives";
 import { CLUB_LABELS, SG_CATEGORIES, SG_CATEGORY_LABELS, labelize } from "@/types/golf";
-import { summarizeRound } from "@/lib/golf/strokes-gained";
+import { buildHoleResults, scoreShots, summarizeRound } from "@/lib/golf/strokes-gained";
 import { baselineForHandicap, getBaseline, rebaseRound } from "@/lib/golf/baselines";
 import { BaselinePicker } from "@/components/stats/baseline-picker";
 import { UpgradePrompt } from "@/components/billing/plan";
-import { buildHoleResults } from "@/lib/golf/strokes-gained";
 import { summarizeRound as narrateRound } from "@/lib/ai/insights";
 import { getProvider } from "@/lib/ai/provider";
 import { cachedCoach } from "@/lib/ai/reconstruction-coach";
@@ -73,6 +75,8 @@ export default async function RoundDetailPage({
   const scored = holes.flatMap((h) => h.shots);
   const biggestLosses = [...scored].sort((a, b) => a.strokes_gained - b.strokes_gained).slice(0, 3);
   const biggestGains = [...scored].sort((a, b) => b.strokes_gained - a.strokes_gained).slice(0, 3);
+  // What this round alone says to practise: its shots, or its scorecard's fairways and putts.
+  const picks = roundPicks(rankPracticeDrills(repo.getDrills(), { rounds: [round], shots: scoreShots(shots), profile }), 3, "round");
 
   return (
     <div className="space-y-5">
@@ -343,6 +347,13 @@ export default async function RoundDetailPage({
           </section>
         </>
       )}
+
+      <DrillPicks
+        id="round-drills"
+        title="Practise from this round"
+        description="The drills that go after the strokes this round cost."
+        picks={picks}
+      />
 
       {round.notes ? (
         <Card>

@@ -134,6 +134,8 @@ export const practiceSessionSchema = z.object({
   location: z.string().trim().max(90).optional(),
   energy_level: z.coerce.number().int().min(1).max(5).optional(),
   scheduled_for: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** A library drill id the plan must include; unknown ids are ignored by the plan. */
+  focus: z.string().trim().max(80).optional(),
 });
 export type PracticeSessionInput = z.infer<typeof practiceSessionSchema>;
 

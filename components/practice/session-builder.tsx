@@ -14,7 +14,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 
 export type PlanPreview = {
   title: string;
-  blocks: { block: PracticeBlock; duration: number; name: string; objective: string; prioritized?: boolean }[];
+  blocks: { block: PracticeBlock; duration: number; name: string; objective: string; prioritized?: boolean; focus?: boolean }[];
 };
 
 /** Goal and length in, the whole plan shown before it starts. */
@@ -26,6 +26,7 @@ export function SessionBuilder({
   previews,
   bands,
   priorityNames,
+  focus = null,
 }: {
   goals: GoalId[];
   recommended: GoalId;
@@ -37,6 +38,8 @@ export function SessionBuilder({
   /** Today's band per goal, earned from the last test. */
   bands: Partial<Record<GoalId, string>>;
   priorityNames: string[];
+  /** The drill the player came here for; the plan keeps it whenever the goal fits. */
+  focus?: { id: string; name: string } | null;
 }) {
   const [state, formAction, pending] = useActionState(createPracticeSessionAction, IDLE);
   const [goal, setGoal] = useState<GoalId>(initialGoal);
@@ -48,11 +51,21 @@ export function SessionBuilder({
   return (
     <form action={formAction} className="space-y-4">
       <input type="hidden" name="scheduled_for" value={today} />
+      {focus ? <input type="hidden" name="focus" value={focus.id} /> : null}
       <Card>
         <CardHeader>
           <CardTitle>What are you working on?</CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
+          {focus ? (
+            <p className="rounded-xl bg-info-soft px-3.5 py-3 text-[13px] leading-relaxed">
+              {preview?.blocks.some((block) => block.focus) ? (
+                <><strong>{focus.name}</strong> is in this plan.</>
+              ) : (
+                <><strong>{focus.name}</strong> doesn&apos;t train this goal. Pick its goal again to keep it in the plan.</>
+              )}
+            </p>
+          ) : null}
           {priorityNames.length > 0 ? (
             <p className="rounded-xl bg-accent-soft px-3.5 py-3 text-[12px] leading-relaxed text-fg-muted">
               Your saved drills are preferred in matching work blocks: {priorityNames.slice(0, 3).join(", ")}
@@ -129,7 +142,7 @@ export function SessionBuilder({
                     <span className="block text-[12px] text-fg-muted">
                       {block.name} — {block.objective}
                     </span>
-                    {block.prioritized ? <Badge tone="accent" className="mt-1">Your priority</Badge> : null}
+                    {block.focus ? <Badge tone="info" className="mt-1">Your drill</Badge> : block.prioritized ? <Badge tone="accent" className="mt-1">Your priority</Badge> : null}
                   </span>
                 </li>
               ))}

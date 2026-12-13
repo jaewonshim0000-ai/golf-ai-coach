@@ -46,6 +46,19 @@ describe("practice plans", () => {
     assert.equal(plan.items.reduce((sum, item) => sum + item.duration, 0), 60);
   });
 
+  it("always includes the swing drill the player came for, and only in its own goal", () => {
+    for (const minutes of PLAN_LENGTHS) {
+      const plan = buildPlan(minutes, "iron_accuracy", null, [], "drill_half_swing_contact");
+      const item = plan.items.find((entry) => entry.drill_id === "drill_half_swing_contact");
+      assert.ok(item, `${minutes} min`);
+      assert.equal(item.block, minutes === 15 ? "warm_up" : "technical");
+      assert.equal(plan.items.reduce((sum, entry) => sum + entry.duration, 0), minutes);
+      assert.ok(plan.items.some((entry) => entry.block === "skill" && entry.drill_id === "drill_iron_accuracy"));
+    }
+    const putting = buildPlan(30, "putting_conversion", null, [], "drill_half_swing_contact");
+    assert.ok(!putting.items.some((entry) => entry.drill_id === "drill_half_swing_contact"));
+  });
+
   it("keeps every selected-drill combination valid across all goals and lengths", () => {
     for (const minutes of PLAN_LENGTHS) {
       for (const { id } of PRACTICE_GOALS) {

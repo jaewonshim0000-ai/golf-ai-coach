@@ -209,8 +209,7 @@ export async function createRoundAction(
   }
 
   revalidatePath("/rounds");
-  // Shot by shot by default; the quick card when the player chose it.
-  redirect(`/rounds/${roundId}/${formData.get("log") === "card" ? "score" : "play"}`);
+  redirect(`/rounds/${roundId}/play`);
 }
 
 /** Save one hole of a shot-tracked round, entered as where each shot started. */

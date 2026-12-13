@@ -269,7 +269,7 @@ export function Field({
   is under 16px, which on a one-handed shot-entry screen is genuinely disruptive.
 */
 const controlStyles =
-  "h-[50px] w-full rounded-full border-[1.5px] border-transparent bg-[var(--field)] px-[18px] text-base text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none";
+  "h-[50px] w-full rounded-full border-[1.5px] border-transparent bg-surface-2 px-[18px] text-base text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(controlStyles, "tabular", className)} {...props} />;
@@ -654,19 +654,6 @@ export function ArtHero({
   );
 }
 
-/** The white sheet that rides over the bottom of an `ArtHero`. */
-export function Sheet({ className, ...props }: ComponentProps<"div">) {
-  return (
-    <div
-      className={cn(
-        "sheet-rise relative z-10 -mx-4 -mt-7 flex min-h-[calc(100svh-212px)] flex-col gap-4 rounded-t-[28px] bg-surface px-5 pb-32 pt-6 md:-mx-8 md:px-8 md:pb-8",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 /**
  * The buttons of a focused flow, pinned to the bottom of the phone. On a wider
  * screen it simply follows the content.
@@ -706,110 +693,6 @@ export function chip(active: boolean, className?: string): string {
   return cn(chipStyles({ active }), className);
 }
 
-/** A row of chip links, such as the tabs at the top of Play. */
-export function ChipNav({
-  items,
-  label,
-  className,
-  stretch = true,
-}: {
-  items: { href: string; label: ReactNode; active: boolean }[];
-  label: string;
-  className?: string;
-  stretch?: boolean;
-}) {
-  return (
-    <nav aria-label={label} className={cn("no-bar -mx-4 flex gap-2 overflow-x-auto px-4", className)}>
-      {items.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          scroll={false}
-          aria-current={item.active ? "page" : undefined}
-          className={chip(item.active, stretch ? "flex-1" : undefined)}
-        >
-          {item.label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
-export type StepTone = "good" | "bad" | "done" | "now" | "next" | "open";
-
-const STEP_TONE: Record<StepTone, string> = {
-  good: "bg-accent text-white",
-  bad: "bg-[#3a3f33] text-[#e9a08e]",
-  done: "bg-[#3a3f33] text-[#c9ccbf]",
-  now: "step-now bg-white text-[#1e211b]",
-  next: "bg-white text-[#1e211b]",
-  open: "border-[1.5px] border-[#4a5042] text-[#a9ad9f]",
-};
-
-/** One circle in a `StepStrip`. */
-export function StepDot({
-  tone,
-  value,
-  label,
-  href,
-  className,
-  current,
-  ariaLabel,
-}: {
-  tone: StepTone;
-  value: ReactNode;
-  label?: ReactNode;
-  href?: string;
-  className?: string;
-  current?: boolean;
-  ariaLabel?: string;
-}) {
-  const classes = cn(
-    "flex aspect-square min-w-0 flex-col items-center justify-center rounded-full leading-none",
-    STEP_TONE[tone],
-    className,
-  );
-  const body = (
-    <>
-      <span className="font-display tabular text-[20px]">{value}</span>
-      {label ? <span className="mt-0.5 text-[8px] font-bold uppercase tracking-[0.06em]">{label}</span> : null}
-    </>
-  );
-  if (href) {
-    return (
-      <Link
-        href={href}
-        aria-label={ariaLabel}
-        aria-current={current ? "step" : undefined}
-        className={cn("press", classes)}
-      >
-        {body}
-      </Link>
-    );
-  }
-  return (
-    <div aria-label={ariaLabel} className={classes}>
-      {body}
-    </div>
-  );
-}
-
-/** The dark strip of numbered circles: balls in a drill, holes in a round. */
-export function StepStrip({
-  className,
-  columns,
-  style,
-  ...props
-}: ComponentProps<"div"> & { columns: number }) {
-  return (
-    <div
-      className={cn("grid gap-1.5 rounded-[22px] bg-ink p-2.5", className)}
-      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, ...style }}
-      {...props}
-    />
-  );
-}
-
 /** A number in a stone circle with a caps label under it. */
 export function StatCircle({
   value,
@@ -842,38 +725,3 @@ export function StatCircle({
   );
 }
 
-/** A white list row: icon circle, title and detail, something on the right. */
-export function ListRow({
-  href,
-  icon,
-  title,
-  detail,
-  trailing,
-  className,
-}: {
-  href?: string;
-  icon?: ReactNode;
-  title: ReactNode;
-  detail?: ReactNode;
-  trailing?: ReactNode;
-  className?: string;
-}) {
-  const body = (
-    <>
-      {icon ? <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full">{icon}</span> : null}
-      <span className="min-w-0 flex-1">
-        <span className="block text-[16px] font-bold leading-[1.25]">{title}</span>
-        {detail ? <span className="mt-0.5 block text-[12.5px] text-fg-subtle">{detail}</span> : null}
-      </span>
-      {trailing ? <span className="flex shrink-0 items-center">{trailing}</span> : null}
-    </>
-  );
-  const classes = cn("flex items-center gap-3.5 rounded-[22px] bg-surface px-3.5 py-3.5", className);
-  return href ? (
-    <Link href={href} className={cn("press-lg", classes)}>
-      {body}
-    </Link>
-  ) : (
-    <div className={classes}>{body}</div>
-  );
-}

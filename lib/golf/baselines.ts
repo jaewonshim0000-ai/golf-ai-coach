@@ -157,7 +157,10 @@ export function rebaseRound(stats: RoundSummaryStats, baseline: Baseline): Round
   const share = Math.min(1, Math.max(0, stats.sg_holes / FULL_ROUND_HOLES));
   const by = {} as Record<SGCategory, number>;
   for (const category of SG_CATEGORIES) {
-    by[category] = round2(stats.sg_by_category[category] - baseline.gap[category] * share);
+    // No shots, no comparison, as in rebaseSummary: a hole with no chip must
+    // not read as strokes gained around the green.
+    const played = stats.sg_shots_by_category ? stats.sg_shots_by_category[category] > 0 : true;
+    by[category] = round2(stats.sg_by_category[category] - (played ? baseline.gap[category] * share : 0));
   }
   return {
     ...stats,

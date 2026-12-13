@@ -68,7 +68,7 @@ export default async function PracticePage() {
         pills={
           <>
             <HeroPill tone="solid">{state.volume.sessions_completed} sessions</HeroPill>
-            <HeroPill>{state.rounds.length} rounds</HeroPill>
+            <HeroPill>{state.finishedRounds.length} rounds</HeroPill>
           </>
         }
       />

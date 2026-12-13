@@ -198,6 +198,7 @@ function askState(): PlayerState {
     drills: [],
     practiceDrillPriorities: [],
     rounds: [round],
+    finishedRounds: [round],
     shots: [],
     shotsByRound: new Map(),
     baseline: TOUR,

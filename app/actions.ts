@@ -32,6 +32,7 @@ import {
 import type { MotionView } from "@/lib/golf/motion-analysis";
 import type { GolfPoseProResult } from "@/lib/golfposepro/result";
 import { holeShots, type HoleRow } from "@/lib/golf/hole-entry";
+import { canFinishScorecard } from "@/lib/analytics/classic";
 import { DRILLS_BY_ID } from "@/lib/seed/drills";
 import { loadPlayerState } from "@/lib/player-state";
 import * as repo from "@/lib/db/repo";
@@ -370,9 +371,10 @@ export async function finishScorecardAction(
     const [round, courses] = await Promise.all([repo.getRound(user.id, roundId), repo.getCourses(user.id)]);
     if (!round) return { ok: false, message: "Round not found." };
     const course = courses.find((item) => item.id === round.course_id);
-    const missing = (course?.holes ?? []).filter((_, index) => !round.hole_stats?.[index]);
-    if (!course || missing.length > 0) {
-      return { ok: false, message: `Score hole ${missing[0]?.hole_number ?? 1} before finishing.` };
+    const scored = (course?.holes ?? []).map((_, index) => Boolean(round.hole_stats?.[index]));
+    if (!course || !canFinishScorecard(scored)) {
+      const first = scored.indexOf(false) + 1;
+      return { ok: false, message: `Score hole ${first || 1} before finishing.` };
     }
     await repo.updateRound(user.id, round.id, { status: "complete" });
   } catch (error) {

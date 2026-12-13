@@ -29,6 +29,11 @@ export function formatShortDate(iso: string): string {
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+/** A moment's calendar date where it runs: the player's own day in a browser. */
+export function localDay(date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 export function relativeDays(iso: string, today = new Date()): string {
   const date = new Date(`${iso.slice(0, 10)}T12:00:00.000Z`);
   const days = Math.round((today.getTime() - date.getTime()) / 86_400_000);

@@ -21,6 +21,16 @@ export type HoleLine = {
   penalties: number;
 };
 
+/**
+ * A scorecard can be finished once every hole is in, or once a whole nine of
+ * an eighteen-hole card is: plenty of rounds are nine holes.
+ */
+export function canFinishScorecard(scored: boolean[]): boolean {
+  if (scored.every(Boolean)) return true;
+  if (scored.length !== 18) return false;
+  return scored.slice(0, 9).every(Boolean) || scored.slice(9).every(Boolean);
+}
+
 export function lineFromStat(stat: HoleStat, par: number, hole: number): HoleLine {
   return {
     hole,

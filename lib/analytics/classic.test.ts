@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 
 import type { HoleStat, Round } from "../../types/rounds";
-import { classicStats, classicTrends, holeLines, lineFromStat } from "./classic";
+import { canFinishScorecard, classicStats, classicTrends, holeLines, lineFromStat } from "./classic";
 
 const holes = [4, 3, 5, 4, 4, 3, 4, 5, 4].map((par, index) => ({ hole_number: index + 1, par, yards: 380 }));
 
@@ -83,5 +83,18 @@ describe("classic stats", () => {
       trends.fairways.map((point) => [point.date, point.value]),
       [["2026-09-01", 0], ["2026-09-10", 100]],
     );
+  });
+});
+
+describe("canFinishScorecard", () => {
+  const card = (scored: number[]) => Array.from({ length: 18 }, (_, i) => scored.includes(i + 1));
+  it("finishes a full card, the front nine or the back nine", () => {
+    assert.equal(canFinishScorecard(card(Array.from({ length: 18 }, (_, i) => i + 1))), true);
+    assert.equal(canFinishScorecard(card([1, 2, 3, 4, 5, 6, 7, 8, 9])), true);
+    assert.equal(canFinishScorecard(card([10, 11, 12, 13, 14, 15, 16, 17, 18])), true);
+  });
+  it("does not finish part of a nine", () => {
+    assert.equal(canFinishScorecard(card([1, 2, 3, 4, 5, 6, 7, 8])), false);
+    assert.equal(canFinishScorecard(Array.from({ length: 9 }, (_, i) => i < 8)), false);
   });
 });

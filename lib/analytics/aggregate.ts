@@ -230,7 +230,8 @@ export function buildSegments(shots: ScoredShot[]): Segment[] {
         {
           kind: "lie",
           key,
-          label: `From ${labelize(key).toLowerCase()}`,
+          // Par-3 tee shots are approaches, so this row is wider than "Off the tee".
+          label: key === "tee" ? "From the tee (par 3s too)" : `From ${labelize(key).toLowerCase()}`,
           category: dominantCategory(group_),
           shots: group_,
         },

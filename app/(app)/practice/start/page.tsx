@@ -6,7 +6,8 @@ import { ButtonLink, PageHero } from "@/components/ui/primitives";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
 import { PRACTICE_GOALS, earnedTolerance, goalForWeakness, practiceGoal, type GoalId } from "@/lib/practice/goals";
-import { PLAN_LENGTHS, buildPlan, planLengthFor } from "@/lib/practice/plan";
+import { PLAN_LENGTHS, buildPlan, goalBand, planLengthFor } from "@/lib/practice/plan";
+import { yardBand } from "@/lib/practice/tests";
 import { DRILLS_BY_ID } from "@/lib/seed/drills";
 import { goalsForDrill, rankPracticeDrills } from "@/lib/practice/drill-priorities";
 
@@ -45,6 +46,14 @@ export default async function StartPracticePage({
   // A drill link (from a swing, a round or a drill page) puts that drill in the plan.
   const focus = search.goal && DRILLS_BY_ID.has(search.goal) && !practiceGoal(search.goal) ? DRILLS_BY_ID.get(search.goal)! : null;
 
+  // A "Practise this" link names a weakness: its yardage sets the plan's distance.
+  const askedWeakness = state.weaknesses.find((weakness) => weakness.id === search.goal);
+  const bandFor = (goal: GoalId) =>
+    askedWeakness && goalForWeakness(askedWeakness) === goal && yardBand(askedWeakness.key)
+      ? askedWeakness.key
+      : goalBand(state.weaknesses, goal);
+  const yardages = Object.fromEntries(PRACTICE_GOALS.map((goal) => [goal.id, bandFor(goal.id)])) as Partial<Record<GoalId, string>>;
+
   const previews: Record<string, PlanPreview> = {};
   const bands: Partial<Record<GoalId, string>> = {};
   for (const goal of PRACTICE_GOALS) {
@@ -52,7 +61,7 @@ export default async function StartPracticePage({
     const band = earnedTolerance(goal, last);
     if (band !== null) bands[goal.id] = `${band} ${goal.unit === "feet" ? "ft" : "yd"} band${last ? " earned" : ""}`;
     for (const minutes of PLAN_LENGTHS) {
-      const plan = buildPlan(minutes, goal.id, last, priorities.map(({ drill }) => drill.id), focus?.id);
+      const plan = buildPlan(minutes, goal.id, last, priorities.map(({ drill }) => drill.id), focus?.id, yardages[goal.id]);
       previews[`${minutes}:${goal.id}`] = {
         title: plan.title,
         blocks: plan.items.map((item) => ({
@@ -88,6 +97,7 @@ export default async function StartPracticePage({
         initialMinutes={planLengthFor(state.profile?.typical_practice_duration)}
         previews={previews}
         bands={bands}
+        yardages={yardages}
         priorityNames={priorities.map(({ drill }) => drill.name)}
         focus={focus ? { id: focus.id, name: focus.name } : null}
       />

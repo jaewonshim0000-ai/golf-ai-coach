@@ -320,10 +320,12 @@ function recommendAction(segment: Segment, skills: Skill[], sufficient: boolean)
   if (!sufficient) {
     return `Keep logging shots from ${segment.label.toLowerCase()}. Once there are ${MIN_SAMPLE[segment.kind]} we can tell whether this is a real pattern or variance.`;
   }
+  // Named, so two priorities never read the same.
+  const subject = segment.kind === "club" ? `your ${segment.label}` : segment.label.replace(/^From /, "shots from ").toLowerCase();
   if (segment.trend !== null && segment.trend > 0.04) {
-    return `Already trending the right way. Hold the current work on ${primary} and add variability rather than changing the drill.`;
+    return `${segment.label} is already trending the right way. Keep up the ${primary} work for ${subject} and add variety rather than changing the drill.`;
   }
-  return `Build the block around ${primary}, then test it under random and pressure conditions before moving on.`;
+  return `Work on ${primary} for ${subject}, then test it with random targets and under pressure before moving on.`;
 }
 
 /** The single item the dashboard leads with. Null when there is nothing solid to say. */

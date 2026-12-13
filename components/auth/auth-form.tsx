@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 
 import { browserClient } from "@/lib/db/supabase";
 import { LEGAL } from "@/lib/legal";
@@ -27,6 +27,8 @@ export function AuthForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
   const [notice, setNotice] = useState<string | null>(null);
+  // One password box with a reveal, instead of typing it twice blind.
+  const [showPassword, setShowPassword] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,13 +44,7 @@ export function AuthForm({
     const data = new FormData(event.currentTarget);
     const email = String(data.get("email") ?? "").trim();
     const password = String(data.get("password") ?? "");
-    const passwordConfirmation = String(data.get("password_confirmation") ?? "");
     const name = String(data.get("name") ?? "").trim();
-
-    if (mode === "signup" && password !== passwordConfirmation) {
-      setError("Passwords do not match.");
-      return;
-    }
 
     setPending(true);
     try {
@@ -92,27 +88,27 @@ export function AuthForm({
         <Input name="email" type="email" autoComplete="email" required />
       </Field>
 
-      <Field label="Password" hint={mode === "signup" ? "At least 8 characters" : undefined}>
-        <Input
-          name="password"
-          type="password"
-          autoComplete={mode === "signup" ? "new-password" : "current-password"}
-          required
-          minLength={8}
-        />
-      </Field>
-
-      {mode === "signup" ? (
-        <Field label="Confirm password">
+      <div className="relative">
+        <Field label="Password" hint={mode === "signup" ? "At least 8 characters" : undefined}>
           <Input
-            name="password_confirmation"
-            type="password"
-            autoComplete="new-password"
+            name="password"
+            type={showPassword ? "text" : "password"}
+            autoComplete={mode === "signup" ? "new-password" : "current-password"}
             required
             minLength={8}
+            className="pr-12"
           />
         </Field>
-      ) : null}
+        <button
+          type="button"
+          onClick={() => setShowPassword((shown) => !shown)}
+          aria-label={showPassword ? "Hide password" : "Show password"}
+          aria-pressed={showPassword}
+          className="absolute right-2 top-[2.05rem] flex h-[34px] w-[34px] items-center justify-center rounded-full text-fg-muted hover:text-fg"
+        >
+          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </button>
+      </div>
 
       {mode === "signup" ? (
         <label className="flex items-start gap-2.5 text-sm text-fg-muted">

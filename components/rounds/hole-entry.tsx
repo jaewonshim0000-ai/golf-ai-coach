@@ -8,6 +8,7 @@ import { clearHoleAction, finishRoundAction, saveHoleShotsAction } from "@/app/a
 import { IDLE } from "@/lib/action-state";
 import { START_OPTIONS, optionFor, unitFor, type StartOption } from "@/lib/golf/hole-entry";
 import type { HoleSpec, Round, Shot } from "@/types/rounds";
+import { CLUB_LABELS, type Club } from "@/types/golf";
 import { cn, toParLabel } from "@/lib/utils";
 import { Button, ButtonLink, HeroPill, MiniCard } from "@/components/ui/primitives";
 
@@ -16,23 +17,32 @@ import { Button, ButtonLink, HeroPill, MiniCard } from "@/components/ui/primitiv
  * and how far it was from the hole. The last shot finished in the hole.
  */
 
-type Row = { start: StartOption; distance: string; penalty: number };
+type Row = { start: StartOption; distance: string; penalty: number; club: Club | "" };
 type HoleDraft = { par: number; rows: Row[] };
 
 const PARS = [3, 4, 5];
 
 function freshHole(hole: HoleSpec): HoleDraft {
   const par = Math.min(5, Math.max(3, hole.par));
-  return { par, rows: [{ start: par >= 4 ? "tee_driver" : "tee", distance: String(hole.yards), penalty: 0 }] };
+  // An unknown length (0) stays blank rather than a guess.
+  return { par, rows: [{ start: par >= 4 ? "tee_driver" : "tee", distance: hole.yards ? String(hole.yards) : "", penalty: 0, club: "" }] };
 }
 
-function nextStart(previous: Row | undefined): StartOption {
-  return previous?.start === "green" ? "green" : "fairway";
+/** Where the next shot most likely starts: the fairway after a tee shot or a long one, otherwise the green. */
+function nextStart(previous: Row | undefined, par: number): StartOption {
+  if (!previous) return "fairway";
+  if (previous.start === "green") return "green";
+  const fromTee = previous.start === "tee_driver" || (previous.start === "tee" && par >= 4);
+  return fromTee || Number(previous.distance) > 220 ? "fairway" : "green";
 }
+
+/** The club a shot needs asking for: the driver and putter rows already say it. */
+const asksClub = (start: StartOption) => start !== "tee_driver" && start !== "green";
 
 const strokesOf = (draft: HoleDraft) => draft.rows.length + draft.rows.reduce((sum, row) => sum + row.penalty, 0);
 
-export function HoleEntry({ round, holes, initialShots }: { round: Round; holes: HoleSpec[]; initialShots: Shot[] }) {
+export function HoleEntry({ round, holes, initialShots, bag }: { round: Round; holes: HoleSpec[]; initialShots: Shot[]; bag: Club[] }) {
+  const clubs = bag.filter((club) => club !== "driver" && club !== "putter");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -41,10 +51,12 @@ export function HoleEntry({ round, holes, initialShots }: { round: Round; holes:
     const byHole = new Map<number, HoleDraft>();
     for (const shot of initialShots) {
       const draft = byHole.get(shot.hole_number) ?? { par: shot.hole_par, rows: [] };
+      const start = optionFor(shot);
       draft.rows[shot.shot_number - 1] = {
-        start: optionFor(shot),
+        start,
         distance: String(Math.round(shot.starting_distance)),
         penalty: shot.penalty_strokes,
+        club: asksClub(start) && shot.club ? shot.club : "",
       };
       byHole.set(shot.hole_number, draft);
     }
@@ -63,12 +75,13 @@ export function HoleEntry({ round, holes, initialShots }: { round: Round; holes:
   });
   const [draft, setDraft] = useState<HoleDraft>(() => draftFor(holeIndex));
   const [dirty, setDirty] = useState(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
 
   const hole = holes[holeIndex]!;
   const last = holeIndex === holes.length - 1;
   const strokes = strokesOf(draft);
-  const played = new Map(saved);
-  if (dirty) played.set(hole.hole_number, draft);
+  // Saved holes only: a hole half entered is not a score yet.
+  const played = saved;
   const totalStrokes = [...played.values()].reduce((sum, item) => sum + strokesOf(item), 0);
   const totalPar = [...played.values()].reduce((sum, item) => sum + item.par, 0);
 
@@ -92,7 +105,7 @@ export function HoleEntry({ round, holes, initialShots }: { round: Round; holes:
       round_id: round.id,
       hole_number: hole.hole_number,
       par: draft.par,
-      rows: draft.rows.map((row) => ({ start: row.start, distance: Number(row.distance), penalty: row.penalty })),
+      rows: draft.rows.map((row) => ({ start: row.start, distance: Number(row.distance), penalty: row.penalty, club: asksClub(row.start) && row.club ? row.club : null })),
     });
     if (!result.ok) {
       setError(result.message ?? "Could not save this hole.");
@@ -153,7 +166,7 @@ export function HoleEntry({ round, holes, initialShots }: { round: Round; holes:
             Back
           </Button>
           <div className="flex items-center gap-2">
-            {saved.size === 0 && !dirty ? (
+            {saved.size === 0 ? (
               <ButtonLink href={`/rounds/${round.id}/score`} variant="onHero" size="sm">
                 Score only
               </ButtonLink>
@@ -222,7 +235,7 @@ export function HoleEntry({ round, holes, initialShots }: { round: Round; holes:
         </div>
 
         <div>
-          <div className="grid grid-cols-[1rem_minmax(0,1fr)_5.5rem_3.75rem] items-center gap-2 pb-2 text-[11px] font-semibold tracking-[0.12em]">
+          <div className="grid grid-cols-[1rem_minmax(0,1fr)_5.5rem_4.75rem] items-center gap-2 pb-2 text-[11px] font-semibold tracking-[0.12em]">
             <span />
             <span>STARTING LIE</span>
             <span>LENGTH</span>
@@ -232,8 +245,9 @@ export function HoleEntry({ round, holes, initialShots }: { round: Round; holes:
             {draft.rows.map((row, index) => {
               const unit = unitFor(row.start) === "feet" ? "ft" : "yd";
               return (
-                <li key={index} className="grid grid-cols-[1rem_minmax(0,1fr)_5.5rem_3.75rem] items-center gap-2">
-                  <span className="tabular text-[13px] text-fg-muted">{index + 1}</span>
+                <li key={index} className="grid grid-cols-[1rem_minmax(0,1fr)_5.5rem_4.75rem] items-start gap-2">
+                  <span className="tabular pt-3.5 text-[13px] text-fg-muted">{index + 1}</span>
+                  <div className="space-y-1.5">
                   <div className="relative">
                     <select
                       value={row.start}
@@ -248,6 +262,22 @@ export function HoleEntry({ round, holes, initialShots }: { round: Round; holes:
                       ))}
                     </select>
                     <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" />
+                  </div>
+                  {asksClub(row.start) && clubs.length > 0 ? (
+                    <select
+                      value={row.club}
+                      onChange={(event) => editRow(index, { club: event.target.value as Club | "" })}
+                      aria-label={`Shot ${index + 1} club`}
+                      className="h-9 w-full rounded-lg border border-border bg-surface px-2.5 text-[13px] text-fg-muted"
+                    >
+                      <option value="">Club (optional)</option>
+                      {clubs.map((club) => (
+                        <option key={club} value={club}>
+                          {CLUB_LABELS[club]}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
                   </div>
                   <div className="relative">
                     <input
@@ -266,7 +296,7 @@ export function HoleEntry({ round, holes, initialShots }: { round: Round; holes:
                       {unit}
                     </span>
                   </div>
-                  <div className="flex items-center justify-end gap-0.5">
+                  <div className="flex h-12 items-center justify-end gap-0.5">
                     <button
                       type="button"
                       onClick={() => editRow(index, { penalty: row.penalty ? 0 : 1 })}
@@ -274,11 +304,11 @@ export function HoleEntry({ round, holes, initialShots }: { round: Round; holes:
                       aria-label={`Penalty stroke on shot ${index + 1}`}
                       title="Penalty stroke: water, out of bounds, lost or unplayable"
                       className={cn(
-                        "tabular h-8 rounded-lg border px-1.5 text-[11px] font-semibold",
+                        "tabular h-8 whitespace-nowrap rounded-lg border px-1.5 text-[11px] font-semibold",
                         row.penalty ? "border-bad bg-bad text-white" : "border-border-strong text-fg-subtle",
                       )}
                     >
-                      +1
+                      +1 pen
                     </button>
                     <button
                       type="button"
@@ -300,7 +330,7 @@ export function HoleEntry({ round, holes, initialShots }: { round: Round; holes:
             onClick={() =>
               edit((current) => ({
                 ...current,
-                rows: [...current.rows, { start: nextStart(current.rows.at(-1)), distance: "", penalty: 0 }],
+                rows: [...current.rows, { start: nextStart(current.rows.at(-1), current.par), distance: "", penalty: 0, club: "" }],
               }))
             }
             disabled={draft.rows.length >= 20}
@@ -344,14 +374,17 @@ export function HoleEntry({ round, holes, initialShots }: { round: Round; holes:
                 Clear hole
               </Button>
             ) : null}
-            {!last ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={pending}
-                onClick={() => window.confirm(`End the round after ${played.size} hole${played.size === 1 ? "" : "s"}?`) && finish()}
-              >
+            {!last && confirmEnd ? (
+              <>
+                <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => setConfirmEnd(false)}>
+                  Keep playing
+                </Button>
+                <Button type="button" variant="primary" size="sm" disabled={pending} onClick={finish}>
+                  End after {played.size + (dirty ? 1 : 0)} hole{played.size + (dirty ? 1 : 0) === 1 ? "" : "s"}
+                </Button>
+              </>
+            ) : !last ? (
+              <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => setConfirmEnd(true)}>
                 End round
               </Button>
             ) : null}

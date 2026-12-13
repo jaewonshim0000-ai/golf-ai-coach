@@ -253,7 +253,8 @@ export function Field({
 }) {
   return (
     <label className={cn("flex flex-col gap-2", className)}>
-      <Eyebrow>{label}</Eyebrow>
+      {/* A span, not Eyebrow's <p>: a label may only hold phrasing content, and its text names the input. */}
+      <span className="dsp text-[11px] tracking-[0.1em] text-fg-muted">{label}</span>
       {children}
       {error ? (
         <span className="text-xs text-bad">{error}</span>
@@ -336,7 +337,7 @@ export function SectionHeading({
   count,
 }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   action?: ReactNode;
   count?: number;
 }) {

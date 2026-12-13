@@ -38,7 +38,7 @@ export default function SupportPage() {
       <Section title="Your account">
         <ul>
           <li>
-            <strong>Forgot your password?</strong> Use <Link href="/reset">Reset password</Link> on the sign-in screen.
+            <strong>Forgot your password?</strong> Tap <Link href="/reset">Forgot your password?</Link> on the sign-in screen and we&apos;ll email you a link to set a new one.
           </li>
           <li>
             <strong>AI coaching:</strong> turn it on or off in Profile → AI coaching. Off, the app writes your coaching from

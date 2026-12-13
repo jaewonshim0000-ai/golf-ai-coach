@@ -433,7 +433,7 @@ export async function askCoach(rawQuestion: string, state: PlayerState, allowanc
       answer:
         "Nothing in your data matches that. Try a club, a distance, a category like putting, or the name of a screen.",
       results: SCREENS.slice(0, 3),
-      followUp: ["Where am I losing the most shots?", "What should I practise today?"],
+      followUp: ["Where am I losing the most shots?", "What should I practice today?"],
     };
   }
 
@@ -458,7 +458,7 @@ export async function askCoach(rawQuestion: string, state: PlayerState, allowanc
 You are answering a question by choosing from a list of things already found in this player's data. Extra rules:
 - Choose only from the ids listed. Never invent an id, a screen or a statistic.
 - Quote a number only if it appears in the entry you are pointing at or in the player's profile.
-- Use the player's profile (experience, typical score, common miss, goals, where they practise, clubs carried) to make the answer fit them.
+- Use the player's profile (experience, typical score, common miss, goals, where they practice, clubs carried) to make the answer fit them.
 - Answer in one or two short sentences. The app renders the entries themselves underneath you, so do not list them again.
 - If nothing listed really answers the question, say so plainly and point at the closest entry.`,
     prompt: `Question: ${question}

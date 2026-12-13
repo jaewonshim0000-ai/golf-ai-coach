@@ -40,6 +40,13 @@ describe("a scorecard hole", () => {
     assert.equal(lineFromStat(hole(3, 2, "hit"), 3, 1).fairway, null);
     assert.equal(lineFromStat(hole(5, null, "hit"), 4, 1).gir, null);
   });
+
+  it("counts a sand save only out of a bunker, as one putt after it", () => {
+    assert.equal(lineFromStat({ ...hole(4, 1), sand: true }, 4, 1).sandSave, true);
+    assert.equal(lineFromStat({ ...hole(5, 2), sand: true }, 4, 1).sandSave, false);
+    assert.equal(lineFromStat(hole(4, 1), 4, 1).sandSave, null);
+    assert.equal(classicStats([lineFromStat({ ...hole(4, 1), sand: true }, 4, 1), lineFromStat(hole(4, 2), 4, 2)]).sandSaves.pct, 1);
+  });
 });
 
 describe("classic stats", () => {

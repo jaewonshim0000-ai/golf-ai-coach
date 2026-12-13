@@ -15,6 +15,10 @@ export const metadata: Metadata = {
 
 const FAQ: [question: string, answer: string][] = [
   [
+    "What is strokes gained?",
+    "A way of scoring every shot against how a benchmark golfer would do from the same spot. A drive that leaves you better placed than a 10 handicap would be gains strokes; a three-putt loses them. Added up by club, distance and part of the game, it shows where your strokes really go.",
+  ],
+  [
     "What counts as a swing analysis?",
     "Each new swing or reference clip you add. Looking at a swing again is free, and deleting one does not give it back.",
   ],
@@ -44,22 +48,22 @@ function Numbers({ plan, tone }: { plan: Plan; tone: "stone" | "white" }) {
   );
 }
 
-/** A feature on its way, on the Premium card. It says plainly that it is not part of the plan yet. */
+/** A feature on its way, kept apart from both plans so it never reads as part of what you pay for. */
 function ComingSoon() {
   return (
-    <div className="relative flex items-start gap-3 rounded-[20px] border border-white/15 bg-white/[0.06] p-3">
-      <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#3a3f33] text-gold">
+    <Card className="flex items-start gap-3 p-5">
+      <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-fg-muted">
         <LocateFixed className="h-4 w-4" strokeWidth={2.2} />
       </span>
       <p className="flex flex-col gap-0.5">
-        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-gold">Coming soon</span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-fg-subtle">Coming soon · not in either plan yet</span>
         <span className="text-[14px] font-bold">On-course GPS</span>
-        <span className="text-[12px] leading-snug text-white/70">
+        <span className="text-[12px] leading-snug text-fg-muted">
           A map of each hole with live yardages to the front, middle and back of the green, and to the bunkers and water in
-          play. In the works; not included yet.
+          play.
         </span>
       </p>
-    </div>
+    </Card>
   );
 }
 
@@ -110,10 +114,9 @@ export default async function PricingPage() {
               <span className="font-display text-[44px] leading-none">{price?.amount ?? "Monthly"}</span>
               {price ? <span className="text-[14px] text-white/70">a {price.interval}</span> : null}
             </p>
-            <p className="text-[13px] text-white/70">For players who practise and play every week. Cancel any time.</p>
+            <p className="text-[13px] text-white/70">For players who practice and play every week. Cancel any time.</p>
           </div>
           <Numbers plan="premium" tone="white" />
-          <ComingSoon />
           <div className="mt-auto flex flex-col gap-2.5">
             {plan === null ? (
               <>
@@ -136,6 +139,8 @@ export default async function PricingPage() {
           </div>
         </InkCard>
       </div>
+
+      <ComingSoon />
 
       <Card className="flex flex-col gap-3 p-5">
         <h2 className="dsp text-[22px] leading-none">Compare plans</h2>

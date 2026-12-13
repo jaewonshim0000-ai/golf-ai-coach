@@ -175,6 +175,10 @@ export function TargetPlot({
       </div>
 
       {typing ? (
+        <>
+        <p className="text-[11.5px] text-fg-muted">
+          In {unit}: first box left (−) or right (+), second box short (−) or long (+). 0 is on target.
+        </p>
         <div className="grid gap-2 sm:grid-cols-2">
           {Array.from({ length: balls }, (_, index) => (
             <div key={index} className="flex items-center gap-2">
@@ -187,16 +191,17 @@ export function TargetPlot({
                   inputMode="decimal"
                   disabled={disabled || index > points.length}
                   aria-label={`Ball ${index + 1} ${axis === 0 ? `${unit} left (negative) or right` : `${unit} short (negative) or long`}`}
-                  placeholder={axis === 0 ? "L− / R+" : "S− / L+"}
+                  placeholder={axis === 0 ? "Left/right" : "Short/long"}
                   value={drafts[`${index}:${axis}`] ?? points[index]?.[axis] ?? ""}
                   onChange={(event) => edit(index, axis, event.target.value)}
                   onBlur={() => setDrafts((now) => Object.fromEntries(Object.entries(now).filter(([key]) => key !== `${index}:${axis}`)))}
-                  className="h-9 min-w-0 px-2 text-center"
+                  className="h-9 min-w-0 px-2 text-center text-[13px]"
                 />
               ))}
             </div>
           ))}
         </div>
+        </>
       ) : null}
 
       {pattern && !measurement ? (

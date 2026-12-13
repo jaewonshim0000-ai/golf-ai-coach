@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 
-import { holeShots, optionFor, type HoleRow } from "./hole-entry";
+import { holeShots, knownYards, optionFor, type HoleRow } from "./hole-entry";
 import { buildHoleResults } from "./strokes-gained";
 import { shotSchema } from "../validation/schemas";
 
@@ -44,6 +44,23 @@ describe("hole entry", () => {
     const [hole] = buildHoleResults(shots.map((shot, index) => ({ ...shot, id: `s${index}`, user_id: "u", created_at: "" })));
     assert.equal(hole!.strokes, 4);
     assert.equal(shots[0]!.shot_type, "approach");
+  });
+
+  it("keeps the club the player picked, and never overrides driver or putter", () => {
+    const shots = holeShots("round_1", 1, 4, [
+      { start: "tee_driver", distance: 400, penalty: 0, club: "3_wood" },
+      { start: "fairway", distance: 160, penalty: 0, club: "6_iron" },
+      { start: "green", distance: 4, penalty: 0 },
+    ]);
+    assert.deepEqual(shots.map((shot) => shot.club), ["driver", "6_iron", "putter"]);
+  });
+
+  it("treats the old guessed course lengths as unknown", () => {
+    const guessed = [400, 370, 165, 510, 425, 390, 150, 530, 415, 395, 185, 440, 505, 360, 420, 165, 385, 525]
+      .map((yards, index) => ({ hole_number: index + 1, par: 4, yards }));
+    assert.ok(knownYards(guessed).every((hole) => hole.yards === 0));
+    const real = guessed.map((hole) => ({ ...hole, yards: hole.yards + 3 }));
+    assert.deepEqual(knownYards(real), real);
   });
 
   it("reopens stored shots as the options they were entered with", () => {

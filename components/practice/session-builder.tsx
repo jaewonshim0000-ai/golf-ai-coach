@@ -26,6 +26,7 @@ export function SessionBuilder({
   initialMinutes,
   previews,
   bands,
+  yardages = {},
   priorityNames,
   focus = null,
 }: {
@@ -38,6 +39,8 @@ export function SessionBuilder({
   previews: Record<string, PlanPreview>;
   /** Today's band per goal, earned from the last test. */
   bands: Partial<Record<GoalId, string>>;
+  /** The yardage band each goal's plan works at, when the rounds show one. */
+  yardages?: Partial<Record<GoalId, string>>;
   priorityNames: string[];
   /** The drill the player came here for; the plan keeps it whenever the goal fits. */
   focus?: { id: string; name: string } | null;
@@ -52,6 +55,7 @@ export function SessionBuilder({
     <form action={formAction} className="space-y-4">
       <input type="hidden" name="scheduled_for" value={today} />
       {focus ? <input type="hidden" name="focus" value={focus.id} /> : null}
+      {yardages[goal] ? <input type="hidden" name="band" value={yardages[goal]} /> : null}
       <Card>
         <CardHeader>
           <CardTitle>What are you working on?</CardTitle>
@@ -117,11 +121,14 @@ export function SessionBuilder({
               ))}
             </div>
           </fieldset>
+          <Field label="Location (optional)">
+            <Input name="location" maxLength={90} placeholder="Range or practice green" />
+          </Field>
         </CardContent>
       </Card>
 
       {preview ? (
-        <Disclosure title={preview.title.replace(/^./, (c) => c.toUpperCase())} count={preview.blocks.length} description="Open to preview your practice blocks.">
+        <Disclosure title={preview.title.replace(/^./, (c) => c.toUpperCase())} count={preview.blocks.length} description="The blocks this plan will run, in order." defaultOpen>
             <ol className="space-y-2.5">
               {preview.blocks.map((block, index) => (
                 <li key={index} className="flex gap-3">
@@ -150,9 +157,6 @@ export function SessionBuilder({
         </Disclosure>
       ) : null}
 
-      <Field label="Location (optional)">
-        <Input name="location" maxLength={90} placeholder="Range or practice green" />
-      </Field>
       {state.message ? (
         <p role="alert" className="text-sm text-bad">
           {state.message}

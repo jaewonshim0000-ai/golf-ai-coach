@@ -161,7 +161,6 @@ export async function completeOnboardingAction(
 // A course first typed into a round gets a standard card; each hole's par is
 // picked as it is played and kept with the shots.
 const DEFAULT_PARS = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 4, 3, 4, 5];
-const DEFAULT_YARDS = [400, 370, 165, 510, 425, 390, 150, 530, 415, 395, 185, 440, 505, 360, 420, 165, 385, 525];
 
 export async function createRoundAction(
   _prev: ActionState,
@@ -186,7 +185,8 @@ export async function createRoundAction(
         name,
         city: null,
         par: DEFAULT_PARS.reduce((a, b) => a + b, 0),
-        holes: DEFAULT_PARS.map((par, index) => ({ hole_number: index + 1, par, yards: DEFAULT_YARDS[index]! })),
+        // Lengths stay unknown (0) until the player enters them; none is invented.
+        holes: DEFAULT_PARS.map((par, index) => ({ hole_number: index + 1, par, yards: 0 })),
       }));
 
     const round = await repo.createRound({
@@ -264,6 +264,7 @@ export async function saveHoleAction(input: {
   putts: number | null;
   fairway: "hit" | "left" | "right" | null;
   penalties: number;
+  sand?: boolean;
 }): Promise<HoleState> {
   const user = await requireUser();
   const parsed = holeSchema.safeParse(input);
@@ -298,6 +299,7 @@ export async function saveHoleAction(input: {
       putts: parsed.data.putts,
       fairway: hole.par >= 4 ? parsed.data.fairway : null,
       penalties: parsed.data.penalties,
+      ...(parsed.data.sand ? { sand: true } : {}),
     };
     const played = stats.filter((stat): stat is HoleStat => stat !== null);
     await repo.updateRound(user.id, round.id, {
@@ -457,6 +459,7 @@ export async function createPracticeSessionAction(
     energy_level: formData.get("energy_level") || undefined,
     scheduled_for: formData.get("scheduled_for"),
     focus: formData.get("focus") || undefined,
+    band: formData.get("band") || undefined,
   });
   if (!parsed.success) return fail(parsed.error);
 
@@ -471,7 +474,7 @@ export async function createPracticeSessionAction(
       .filter((attempt) => attempt.drill_id === `drill_${parsed.data.goal}` && attempt.shot_offsets?.length)
       .sort((a, b) => a.completed_at.localeCompare(b.completed_at))
       .at(-1);
-    const plan = buildPlan(parsed.data.minutes, parsed.data.goal, last?.shot_offsets, priorities, parsed.data.focus);
+    const plan = buildPlan(parsed.data.minutes, parsed.data.goal, last?.shot_offsets, priorities, parsed.data.focus, parsed.data.band);
 
     const session = await repo.createPracticeSession(
       {
@@ -849,13 +852,19 @@ export async function askAction(_prev: AskState, formData: FormData): Promise<As
   const user = await requireUser();
   const question = String(formData.get("question") ?? "");
   try {
-    return await askCoach(question, await loadPlayerState(user.id), {
+    const answer = await askCoach(question, await loadPlayerState(user.id), {
       use: repo.claimAiAnswer,
       limited: async () => {
         const { plan } = await repo.getBilling(user.id);
         return { note: askLimitMessage(plan), upgrade: plan === "free" };
       },
     });
+    // After a model answer, say how many are left today.
+    if (answer.ok && answer.source === "ai") {
+      const left = await repo.aiAnswersLeft(user.id, (await repo.getBilling(user.id)).plan).catch(() => null);
+      if (left !== null) answer.left = left;
+    }
+    return answer;
   } catch (error) {
     return {
       ...ASK_IDLE,

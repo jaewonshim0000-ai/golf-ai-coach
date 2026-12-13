@@ -94,6 +94,35 @@ export const PRACTICE_TESTS: PracticeTest[] = [
     instructions: ["Choose a new putt between 3 and 30 feet before each attempt.", "Hit ten putts with your normal read and routine.", "Tap Made or Missed after each putt. Record makes out of ten."] },
 ];
 
+/** "150-175" as [150, 175]; null for a key that isn't a yardage band. */
+export function yardBand(key: string): [number, number] | null {
+  const match = /^(\d+)-(\d+)$/.exec(key);
+  return match ? [Number(match[1]), Number(match[2])] : null;
+}
+
+/** Range tests whose yardage covers the band, distance control (both misses plotted) first. */
+export function testsForBand(key: string | undefined): string[] {
+  const band = key ? yardBand(key) : null;
+  if (!band) return [];
+  return PRACTICE_TESTS.filter((test) => {
+    const range = /^(\d+)–(\d+) yd$/.exec(test.focus);
+    return (test.kind === "dispersion" || test.kind === "line") && range &&
+      Number(range[1]) <= band[0] && band[1] <= Number(range[2]);
+  })
+    .sort((a, b) => Number(b.kind === "dispersion") - Number(a.kind === "dispersion"))
+    .map((test) => test.id);
+}
+
+/** Whether a test's stated distance ("150–200 yd", "3 ft") falls in a band such as "150-175" or "3-6". */
+export function testInBand(test: PracticeTest, key: string): boolean | null {
+  const band = yardBand(key);
+  const match = /^(\d+)(?:–(\d+))? (?:yd|ft)$/.exec(test.focus);
+  if (!band || !match) return null;
+  const low = Number(match[1]);
+  const high = Number(match[2] ?? match[1]);
+  return low < band[1] && band[0] < Math.max(high, low + 1);
+}
+
 const testById = new Map(PRACTICE_TESTS.map((test) => [test.id as string, test]));
 export const practiceTest = (id: string) => testById.get(id);
 export const measuredTest = (test: PracticeTest) => test.kind === "dispersion" || test.kind === "carry";

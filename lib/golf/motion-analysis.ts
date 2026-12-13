@@ -421,7 +421,7 @@ export function motionCriteria(view: MotionView) {
 /** Interpret observed geometry against the player's setup, without ideal bands. */
 export function describeMotionReading(reading: MotionReading, report: MotionReport): string {
   const kind = reading.id.split("_")[0];
-  const hipLabel = report.view === "down_the_line" ? "tracked hip" : "hip centre";
+  const hipLabel = report.view === "down_the_line" ? "tracked hip" : "hip center";
   const amount = Math.abs(reading.value);
   const baseline = report.readings.find((row) => row.id === `${kind}_address`);
   if (reading.range) {
@@ -446,7 +446,7 @@ export function describeMotionReading(reading: MotionReading, report: MotionRepo
   if (kind === "shoulders") return `The lead shoulder is ${reading.value >= 0 ? "higher" : "lower"} than the trail shoulder in the picture. The shoulder line slopes by ${amount}°${baseline && reading.phase !== "address" ? `, compared with ${baseline.value}° at address` : " at setup"}.`;
   if (kind === "lift") return `The ${hipLabel} sits ${amount}% of visible body height ${reading.value >= 0 ? "higher" : "lower"} than at address.`;
   if ((kind === "hips" || kind === "head") && reading.unit === "% stance") {
-    return `The ${kind === "hips" ? "hip centre" : "head"} moved ${amount}% of stance width toward the ${reading.value >= 0 ? "lead" : "trail"} foot from address${kind === "hips" ? ". This shows position, not foot pressure" : ""}.`;
+    return `The ${kind === "hips" ? "hip center" : "head"} moved ${amount}% of stance width toward the ${reading.value >= 0 ? "lead" : "trail"} foot from address${kind === "hips" ? ". This shows position, not foot pressure" : ""}.`;
   }
   if (kind === "hips" || kind === "head") return `The ${kind === "hips" ? hipLabel : "head"} moved ${amount}% of visible body height to screen ${reading.value >= 0 ? "right" : "left"} from address. Use the overlay to relate this direction to the ball.`;
   return reading.note;
@@ -594,8 +594,8 @@ export function analyseMotion(
   if (report.tempo) report.observations.push(rhythmObservation(report.tempo));
   const hip = report.readings.find((reading) => reading.id === "hips_impact");
   if (hip) report.observations.push({ title: "Hip movement", detail: view === "face_on" ?
-    `At the impact marker, the hip centre is ${Math.abs(hip.value)}% of stance width ${hip.value < 0 ? "toward the trail foot" : "toward the lead foot"} from address. Compare the green hip line with the dashed address guide; this does not establish pressure transfer or a swing fault.` :
-    `At the impact marker, the ${view === "down_the_line" ? "tracked hip" : "hip centre"} moved ${Math.abs(hip.value)}% of visible body height to screen ${hip.value < 0 ? "left" : "right"}. Compare the green hip guide against address to review whether the body moved toward the ball.` });
+    `At the impact marker, the hip center is ${Math.abs(hip.value)}% of stance width ${hip.value < 0 ? "toward the trail foot" : "toward the lead foot"} from address. Compare the green hip line with the dashed address guide; this does not establish pressure transfer or a swing fault.` :
+    `At the impact marker, the ${view === "down_the_line" ? "tracked hip" : "hip center"} moved ${Math.abs(hip.value)}% of visible body height to screen ${hip.value < 0 ? "left" : "right"}. Compare the green hip guide against address to review whether the body moved toward the ball.` });
   const torsoAddress = report.readings.find((reading) => reading.id === "torso_address"), torsoImpact = report.readings.find((reading) => reading.id === "torso_impact");
   if (torsoAddress && torsoImpact) report.observations.push({ title: "Posture through the swing", detail: `Torso inclination in the picture changes from ${torsoAddress.value}° at address to ${torsoImpact.value}° at the impact marker. Review the orange shoulder line and green hips together. Turning changes this projected angle, so it is not a diagnosis of early extension.` });
   report.usable = report.readings.length > 0;

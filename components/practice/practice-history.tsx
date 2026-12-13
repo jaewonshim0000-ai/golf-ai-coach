@@ -27,7 +27,7 @@ export function PracticeHistory({ sessions }: { sessions: PracticeSession[] }) {
     {[{ title: "Saved practices", rows: active, empty: "No practices in progress" },
       { title: "Recent sessions", rows: completed, empty: "No completed sessions yet" }].map(({ title, rows, empty }) =>
       <section key={title} className="space-y-3">
-        <SectionHeading title={title} count={rows.length} description={rows.length ? "Swipe right for Delete, or use the row’s action button." : undefined} />
+        <SectionHeading title={title} count={rows.length} description={rows.length ? <span className="[@media(pointer:fine)]:hidden">Swipe right for Delete, or use the row’s action button.</span> : undefined} />
         {rows.length ? <Card className="space-y-3 p-3.5">
           <ShowMore as="ul" limit={5} className="space-y-2">{rows.map((session) => <SwipePracticeRow key={session.id} session={session} onDeleted={onDeleted} />)}</ShowMore>
         </Card> : <EmptyState title={empty} message="Your saved sessions will appear here." />}

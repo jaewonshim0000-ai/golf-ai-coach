@@ -23,10 +23,13 @@ export function drillHref(drillId: string): string {
  */
 export function roundPicks(ranked: RankedPracticeDrill[], limit = 3, source: "rounds" | "round" = "rounds"): DrillPick[] {
   const needed = ranked.filter((entry): entry is RankedPracticeDrill & { reason: string } => Boolean(entry.reason));
-  const firsts = needed.filter((entry, index) => needed.findIndex((other) => other.reason === entry.reason) === index);
+  // One drill per weakness, costliest first, so the strokes on the cards read in order.
+  const firsts = needed.filter((entry, index) => needed.findIndex((other) => other.reason === entry.reason) === index)
+    .sort((a, b) => (b.lost ?? 0) - (a.lost ?? 0));
   return [...new Set([...firsts, ...needed])]
     .slice(0, limit)
-    .map(({ drill, reason }) => ({ drill, source, reason }));
+    // One round is one round: its losses aren't an average.
+    .map(({ drill, reason }) => ({ drill, source, reason: source === "round" ? reason.replace(" per round", " in this round") : reason }));
 }
 
 /** Swing and course picks taken in turn, so neither hides the other; a drill shows once. */

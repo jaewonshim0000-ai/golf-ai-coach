@@ -187,7 +187,7 @@ export default async function RoundDetailPage({
           <Card>
             <CardContent className="grid grid-cols-2 gap-x-3 gap-y-4 p-5 sm:grid-cols-4">
               <Stat label="Fairways" value={`${stats.fairways_hit}/${stats.fairway_opportunities}`} />
-              <Stat label="GIR" value={`${stats.greens_in_regulation}/${stats.holes_played}`} />
+              <Stat label="Greens in reg." value={`${stats.greens_in_regulation}/${stats.holes_played}`} />
               <Stat label="Putts" value={stats.putts} />
               <Stat
                 label="Up & down"
@@ -261,8 +261,8 @@ export default async function RoundDetailPage({
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
-                      {hole.green_in_regulation ? <Badge tone="good">GIR</Badge> : null}
-                      {hole.up_and_down ? <Badge tone="accent">U&amp;D</Badge> : null}
+                      {hole.green_in_regulation ? <Badge tone="good">Green in reg.</Badge> : null}
+                      {hole.up_and_down ? <Badge tone="accent">Up &amp; down</Badge> : null}
                       {hole.penalties > 0 ? <Badge tone="bad">+{hole.penalties}</Badge> : null}
                       {premium ? (
                         <span
@@ -353,7 +353,7 @@ export default async function RoundDetailPage({
 
       <DrillPicks
         id="round-drills"
-        title="Practise from this round"
+        title="Practice from this round"
         description="The drills that go after the strokes this round cost."
         picks={picks}
       />

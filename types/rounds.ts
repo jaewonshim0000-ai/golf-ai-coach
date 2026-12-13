@@ -54,6 +54,8 @@ export type HoleStat = {
   /** Tee shot on a par 4 or 5. Null on a par 3 or when not recorded. */
   fairway: "hit" | "left" | "right" | null;
   penalties: number;
+  /** Played a shot from a greenside bunker. Missing on holes saved before this was asked. */
+  sand?: boolean;
 };
 
 export type Shot = {

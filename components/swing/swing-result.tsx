@@ -67,7 +67,7 @@ export function SwingResultCard({ result, coach = null, writing = false }: {
         <p className="mt-2 text-[12px] text-fg-subtle">{dose ?? `${drill.recommended_reps} reps · ${drill.recommended_duration} min`}
           {drill.equipment_required.length ? ` · needs ${list.format(drill.equipment_required)}` : ""}</p>
         <Link href={drillHref(drill.id)} className="mt-2 inline-flex min-h-11 items-center text-[13px] font-semibold text-accent underline underline-offset-2">
-          Practise this drill
+          Practice this drill
         </Link>
       </li>)}</ol>
     </Card> : null}

@@ -22,7 +22,7 @@ import type { PoseModel } from "../golf/pose";
 import { compactMotionModel, expandMotionModel } from "../golf/motion-storage";
 import { readSwingReference, swingReferenceSchema, type SwingReference, type SwingReferenceMetadata } from "../golf/swing-reference";
 import { DEMO_USER_ID, newId, store } from "./demo-store";
-import { COMP_PREFIX, LIMIT_ERROR, monthStart, planFor, type Billing, type Metered } from "../billing/plans";
+import { ASK_PER_DAY, COMP_PREFIX, LIMIT_ERROR, monthStart, planFor, type Billing, type Metered, type Plan } from "../billing/plans";
 
 /**
  * Single data-access layer.
@@ -176,6 +176,17 @@ export async function getBilling(userId: string): Promise<Billing> {
     comp: row?.stripe_customer_id.startsWith(COMP_PREFIX) ?? false,
     used: { swing: swings.count ?? 0, round: rounds.count ?? 0 },
   };
+}
+
+/** Ask Coach model answers left today (UTC day, as claim_ai_answer counts them); null in demo mode or on error. */
+export async function aiAnswersLeft(userId: string, plan: Plan): Promise<number | null> {
+  const sb = await client();
+  if (!sb) return null;
+  const since = new Date();
+  since.setUTCHours(0, 0, 0, 0);
+  const { count, error } = await sb.from("usage_events").select("id", { count: "exact", head: true })
+    .eq("user_id", userId).eq("kind", "ask").gte("created_at", since.toISOString());
+  return error ? null : Math.max(0, ASK_PER_DAY[plan] - (count ?? 0));
 }
 
 // -------------------------------------------------------------- feedback

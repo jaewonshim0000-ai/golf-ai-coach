@@ -120,6 +120,25 @@ export function SessionRunner({
     tests.every(logged) &&
     Object.values(dirty).every((value) => !value);
   const totalMinutes = Math.round(Object.values(elapsed).reduce((sum, value) => sum + value, 0) / 60);
+  // The clock only counts while it runs, so logged blocks' planned time is the floor.
+  const loggedMinutes = items.filter(logged).reduce((sum, block) => sum + block.duration, 0);
+  const unlogged = items.filter((block) => !logged(block)).map((block) => PRACTICE_BLOCK_LABELS[block.block].replace(" block", ""));
+
+  // Saving a block moves on to the next one still to do.
+  const loggedCount = items.filter(logged).length;
+  const seen = useRef(loggedCount);
+  const top = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (loggedCount > seen.current && item && logged(item)) {
+      const next = items.findIndex((block, index) => index > current && !logged(block));
+      if (next >= 0) {
+        setCurrent(next);
+        top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+    seen.current = loggedCount;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loggedCount]);
 
   const tracker = (block: PracticeItem, readOnly: boolean) => {
     const drill = drills.find((candidate) => candidate.id === block.drill_id);
@@ -163,7 +182,7 @@ export function SessionRunner({
 
   return (
     <div className="space-y-4">
-      <nav aria-label="Blocks" className="flex gap-1.5 overflow-x-auto pb-1">
+      <nav ref={top} aria-label="Blocks" className="flex scroll-mt-4 gap-1.5 overflow-x-auto pb-1">
         {items.map((block, index) => (
           <button
             key={block.id}
@@ -227,7 +246,7 @@ export function SessionRunner({
       </div>
 
       {current === items.length - 1 || tests.every(logged) ? (
-        <CompleteSessionForm session={session} canFinish={canFinish} minutes={totalMinutes || session.planned_duration} />
+        <CompleteSessionForm session={session} canFinish={canFinish} minutes={Math.max(totalMinutes, loggedMinutes) || session.planned_duration} unlogged={unlogged} />
       ) : null}
     </div>
   );
@@ -249,6 +268,7 @@ function DrillTracker({
   onDirty: (id: string, value: boolean) => void;
 }) {
   const [state, formAction, pending] = useActionState(recordAttemptAction, IDLE);
+  const warmUp = item.block === "warm_up" && drill.sub_category === "warm up";
   const goal = practiceGoal(drill.id);
   const tolerance = goal ? (item.tolerance ?? goal.tolerance) : null;
   const plotted = goal !== undefined && tolerance !== null;
@@ -276,7 +296,7 @@ function DrillTracker({
       : putting
         ? putts.filter(Boolean).length
         : good;
-  const ready = plotted || putting ? attempts === item.target_reps : attempts > 0;
+  const ready = warmUp || (plotted || putting ? attempts === item.target_reps : attempts > 0);
 
   const hasChanges = !attempt || attempts !== attempt.attempts || successes !== attempt.successes ||
     (plotted && JSON.stringify(points) !== JSON.stringify(attempt.shot_points ?? []));
@@ -293,6 +313,39 @@ function DrillTracker({
   const previous =
     history.length > (attempt ? 1 : 0) ? history[history.length - (attempt ? 2 : 1)]?.value ?? null : null;
   const change = previous !== null && attempts > 0 ? score - previous : null;
+
+  if (warmUp) {
+    return (
+      <Card>
+        <CardHeader className="flex-row items-start justify-between gap-3">
+          <div className="min-w-0">
+            <CardTitle>{drill.name}</CardTitle>
+            <p className="mt-0.5 text-xs text-fg-muted">{drill.description}</p>
+          </div>
+          <Badge tone="neutral">{PRACTICE_BLOCK_LABELS[item.block]}</Badge>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <ol className="list-decimal space-y-1 pl-5 text-[12.5px] text-fg-muted">
+            {drill.instructions.map((line) => <li key={line}>{line}</li>)}
+          </ol>
+          {!readOnly ? (
+            <form action={formAction} className="flex flex-wrap items-center gap-3">
+              <input type="hidden" name="session_id" value={item.session_id} />
+              <input type="hidden" name="practice_item_id" value={item.id} />
+              <input type="hidden" name="drill_id" value={drill.id} />
+              <input type="hidden" name="attempts" value={1} />
+              <input type="hidden" name="successes" value={1} />
+              <Button type="submit" size="sm" variant={attempt ? "secondary" : "primary"} disabled={pending || attempt !== null}>
+                {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                {attempt ? "Warmed up" : "Done warming up"}
+              </Button>
+              {state.message && !state.ok ? <span className="text-xs text-bad">{state.message}</span> : null}
+            </form>
+          ) : null}
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>
@@ -315,17 +368,15 @@ function DrillTracker({
           <input type="hidden" name="successes" value={successes} />
           {plotted ? <input type="hidden" name="shot_points" value={JSON.stringify(points)} /> : null}
 
-          {goal ? null : (
-            <details className="text-[12.5px] text-fg-muted">
-              <summary className="cursor-pointer font-medium text-fg">How to do it</summary>
-              <p className="mt-2">{drill.description}</p>
-              <ol className="mt-2 list-decimal space-y-1 pl-5">
-                {drill.instructions.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ol>
-            </details>
-          )}
+          <details className="text-[12.5px] text-fg-muted">
+            <summary className="cursor-pointer font-medium text-fg">How to do it</summary>
+            <p className="mt-2">{drill.description}</p>
+            <ol className="mt-2 list-decimal space-y-1 pl-5">
+              {drill.instructions.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ol>
+          </details>
 
           {plotted ? (
             <TargetPlot goal={goal} tolerance={tolerance} points={points} onChange={setPoints} balls={item.target_reps} disabled={readOnly || pending} />
@@ -488,10 +539,13 @@ function CompleteSessionForm({
   session,
   canFinish,
   minutes,
+  unlogged,
 }: {
   session: PracticeSession;
   canFinish: boolean;
   minutes: number;
+  /** Blocks with no result yet, named so finishing early is a choice, not an accident. */
+  unlogged: string[];
 }) {
   const [state, formAction, pending] = useActionState(completeSessionAction, IDLE);
   // Kept in state: React empties a form's own fields after its action runs, even when it fails.
@@ -505,7 +559,7 @@ function CompleteSessionForm({
       <CardContent>
         <form action={formAction} className="space-y-4">
           <input type="hidden" name="session_id" value={session.id} />
-          <Field label="Minutes practised">
+          <Field label="Minutes practiced">
             <Input key={minutes} name="actual_duration" type="number" min={1} max={300} defaultValue={minutes} />
           </Field>
           <Field label="Reflection" hint="What felt different? What is still not working?">
@@ -516,6 +570,10 @@ function CompleteSessionForm({
           ) : null}
           {!canFinish ? (
             <p className="text-xs text-fg-muted">Save the test block&apos;s result (and any unsaved edits) before finishing.</p>
+          ) : unlogged.length > 0 ? (
+            <p className="rounded-lg bg-warn-soft px-3 py-2 text-xs">
+              No result yet for {unlogged.join(", ")}. Finishing now saves {unlogged.length === 1 ? "it" : "them"} as skipped.
+            </p>
           ) : null}
           <Button type="submit" disabled={pending || !canFinish}>
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}

@@ -88,6 +88,21 @@ export function priorityKind(weakness: Weakness): "Swing related" | "Course patt
   return weakness.evidence.some((item) => item.source === "swing") ? "Swing related" : "Course pattern";
 }
 
+/** The Play page filtered to the shots behind a priority. */
+function shotsHref(weakness: Weakness): string {
+  const filter: Partial<Record<Weakness["kind"], string>> = {
+    category: `category=${weakness.key}`,
+    approach_distance: `category=approach&distance=${weakness.key}`,
+    // The distance filter is in yards; putt bands are feet, so putts open as all putts.
+    putt_distance: "category=putting",
+    club: `club=${weakness.key}`,
+    lie: `lie=${weakness.key}`,
+    shot_type: `shot_type=${weakness.key}`,
+  };
+  const query = filter[weakness.kind];
+  return query ? `/rounds?${query}#breakdown` : "/rounds";
+}
+
 /**
  * A ranked priority. Rank 1 gets the ink card because there is only ever one
  * thing that costs the most; rank 2 gets the same content at card weight.
@@ -110,7 +125,7 @@ export function PriorityCard({ weakness, rank }: { weakness: Weakness | null; ra
               Log a round
             </ButtonLink>
             <ButtonLink href="/practice/start" size="sm" variant="onHero">
-              Practise
+              Practice
             </ButtonLink>
           </div>
         </div>
@@ -194,9 +209,9 @@ export function PriorityCard({ weakness, rank }: { weakness: Weakness | null; ra
               </p>
               <div className="mt-6 flex gap-2">
                 <ButtonLink href={`/practice/start?goal=${weakness.id}`} size="md" className="press flex-1">
-                  Practise this
+                  Practice this
                 </ButtonLink>
-                <ButtonLink href="/rounds" size="md" variant="onHero" className="press">
+                <ButtonLink href={shotsHref(weakness)} size="md" variant="onHero" className="press">
                   See shots
                 </ButtonLink>
               </div>
@@ -247,17 +262,25 @@ export function PriorityCard({ weakness, rank }: { weakness: Weakness | null; ra
         </p>
 
         {weakness.evidence.length > 0 ? (
-          <div className="mt-4 border-t border-border pt-3.5">
-            <p className="dsp text-[10px] font-medium tracking-[0.17em] text-fg-subtle">
+          <details className="mt-4 border-t border-border pt-3.5">
+            <summary className="dsp cursor-pointer text-[10px] font-medium tracking-[0.17em] text-fg-subtle">
               Evidence ({weakness.evidence.length})
-            </p>
+            </summary>
             <ul className="mt-3 flex flex-col gap-2.5">
               {weakness.evidence.map((item, index) => (
                 <EvidenceLine key={index} evidence={item} />
               ))}
             </ul>
-          </div>
+          </details>
         ) : null}
+        <div className="mt-4 flex gap-2">
+          <ButtonLink href={`/practice/start?goal=${weakness.id}`} size="sm" variant="secondary">
+            Practice this
+          </ButtonLink>
+          <ButtonLink href={shotsHref(weakness)} size="sm" variant="ghost">
+            See shots
+          </ButtonLink>
+        </div>
       </CardContent>
     </Card>
   );
@@ -592,7 +615,7 @@ export function RecentRound({ state, baseline }: { state: PlayerState; baseline:
           value={`${stats.fairways_hit}/${stats.fairway_opportunities}`}
           size="sm"
         />
-        <Stat label="GIR" value={`${stats.greens_in_regulation}/${stats.holes_played}`} size="sm" />
+        <Stat label="Greens" value={`${stats.greens_in_regulation}/${stats.holes_played}`} size="sm" />
       </CardContent>
     </Card>
   );

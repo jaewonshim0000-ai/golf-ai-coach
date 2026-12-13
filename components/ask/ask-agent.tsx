@@ -7,7 +7,7 @@ import { ArrowRight, Loader2, Search, Sparkles, X } from "lucide-react";
 import { askAction } from "@/app/actions";
 import { PlanMessage, useUpgrade } from "@/components/billing/plan";
 import { askLimitMessage, ASK_PER_DAY } from "@/lib/billing/plans";
-import { ASK_IDLE, type AskEntry } from "@/lib/ai/ask-state";
+import { ASK_IDLE, type AskEntry, type AskState } from "@/lib/ai/ask-state";
 import { Badge, Eyebrow } from "@/components/ui/primitives";
 
 /**
@@ -42,6 +42,14 @@ export function AskAgent() {
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  // Earlier answers stay on screen under the new one, newest first.
+  const [earlier, setEarlier] = useState<AskState[]>([]);
+  const shown = useRef<AskState>(ASK_IDLE);
+  useEffect(() => {
+    const before = shown.current;
+    if (state !== before && state.ok && before.ok) setEarlier((list) => [before, ...list].slice(0, 5));
+    shown.current = state;
+  }, [state]);
 
   useEffect(() => {
     const element = dialog.current;
@@ -162,6 +170,10 @@ export function AskAgent() {
                 <p className="mt-1.5 text-[13px] leading-[1.6] text-fg">{state.answer}</p>
                 {state.note ? (
                   <p className="mt-2 text-[11px] text-fg-subtle"><PlanMessage text={state.note} /></p>
+                ) : state.left !== undefined ? (
+                  <p className="mt-2 text-[11px] text-fg-subtle">
+                    {state.left} AI answer{state.left === 1 ? "" : "s"} left today
+                  </p>
                 ) : null}
                 {state.upgrade ? (
                   <button
@@ -222,6 +234,20 @@ export function AskAgent() {
                 </div>
               ) : null}
             </>
+          ) : null}
+
+          {earlier.length > 0 ? (
+            <div>
+              <Eyebrow>Earlier</Eyebrow>
+              <ul className="mt-2 space-y-2">
+                {earlier.map((entry, index) => (
+                  <li key={index} className="rounded-[var(--radius-soft)] border border-border p-3">
+                    <p className="text-[11px] font-semibold text-fg-muted">{entry.question}</p>
+                    <p className="mt-1 text-[12.5px] leading-[1.55] text-fg-muted">{entry.answer}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : null}
         </div>
       </dialog>

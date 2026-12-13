@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { AuthShell } from "@/components/auth/auth-shell";
+import AuthLayout from "./(auth)/layout";
 import { DesktopLanding } from "@/components/landing/desktop-landing";
 import { MobileLanding } from "@/components/landing/mobile-landing";
 import * as repo from "@/lib/db/repo";
@@ -17,9 +17,9 @@ export default async function Home() {
   return (
     <>
       <div className="md:hidden">
-        <AuthShell hero={{ kind: "landing" }}>
+        <AuthLayout>
           <MobileLanding />
-        </AuthShell>
+        </AuthLayout>
       </div>
       <DesktopLanding />
     </>

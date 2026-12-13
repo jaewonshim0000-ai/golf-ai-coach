@@ -37,6 +37,8 @@ export type DemoStore = {
   practiceDrillPriorities: string[];
   /** The demo player's answer to AI coaching; null until asked, like a new account. */
   aiConsent: boolean | null;
+  /** The demo player's simple-view choice; null follows their experience level. */
+  simpleView?: boolean | null;
   feedback: Feedback[];
 };
 

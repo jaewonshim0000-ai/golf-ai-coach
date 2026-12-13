@@ -36,6 +36,7 @@ import { canFinishScorecard } from "@/lib/analytics/classic";
 import { DRILLS_BY_ID } from "@/lib/seed/drills";
 import { loadPlayerState } from "@/lib/player-state";
 import * as repo from "@/lib/db/repo";
+import { simpleView } from "@/lib/simple-view";
 import { resetDemoStore } from "@/lib/db/demo-store";
 import { deleteCustomer } from "@/lib/billing/stripe";
 import type { ActionState } from "@/lib/action-state";
@@ -852,13 +853,14 @@ export async function askAction(_prev: AskState, formData: FormData): Promise<As
   const user = await requireUser();
   const question = String(formData.get("question") ?? "");
   try {
-    const answer = await askCoach(question, await loadPlayerState(user.id), {
+    const state = await loadPlayerState(user.id);
+    const answer = await askCoach(question, state, {
       use: repo.claimAiAnswer,
       limited: async () => {
         const { plan } = await repo.getBilling(user.id);
         return { note: askLimitMessage(plan), upgrade: plan === "free" };
       },
-    });
+    }, simpleView(user, state.profile));
     // After a model answer, say how many are left today.
     if (answer.ok && answer.source === "ai") {
       const left = await repo.aiAnswersLeft(user.id, (await repo.getBilling(user.id)).plan).catch(() => null);
@@ -1000,6 +1002,12 @@ export async function setFeedbackStatusAction(formData: FormData): Promise<void>
 export async function setAiConsentAction(formData: FormData): Promise<void> {
   await requireUser();
   await repo.setAiConsent(formData.get("allow") === "yes");
+  revalidatePath("/", "layout");
+}
+
+export async function setSimpleViewAction(formData: FormData): Promise<void> {
+  await requireUser();
+  await repo.setSimpleView(formData.get("on") === "yes");
   revalidatePath("/", "layout");
 }
 

@@ -165,6 +165,14 @@ html {
   color-scheme: light dark;
 }
 
+/*
+  The simple view (lib/simple-view.ts) makes the whole app bigger, the way
+  browser zoom does, so every size scales together and nothing is restyled.
+*/
+[data-simple] {
+  zoom: 1.15;
+}
+
 body {
   background: var(--c-bg);
   color: var(--c-fg);

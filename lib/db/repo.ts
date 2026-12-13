@@ -109,6 +109,8 @@ export type SessionUser = {
   wantsPremium: boolean;
   /** Their answer to sending their data to the AI model (lib/ai/provider.ts aiAllowed); null until asked. */
   aiConsent: boolean | null;
+  /** Their own choice of the simple view (lib/simple-view.ts); null follows their experience level. */
+  simpleView: boolean | null;
 };
 
 export async function currentUser(): Promise<SessionUser | null> {
@@ -116,7 +118,7 @@ export async function currentUser(): Promise<SessionUser | null> {
   const sb = await client();
   if (!sb) {
     const demo = store().user;
-    return { id: demo.id, email: demo.email, name: demo.name, wantsPremium: false, aiConsent: store().aiConsent ?? null };
+    return { id: demo.id, email: demo.email, name: demo.name, wantsPremium: false, aiConsent: store().aiConsent ?? null, simpleView: store().simpleView ?? null };
   }
   const { data } = await sb.auth.getUser();
   if (!data.user) return null;
@@ -126,6 +128,7 @@ export async function currentUser(): Promise<SessionUser | null> {
     name: (data.user.user_metadata?.name as string | undefined) ?? null,
     wantsPremium: data.user.user_metadata?.wants_premium === true,
     aiConsent: typeof data.user.user_metadata?.ai_consent === "boolean" ? data.user.user_metadata.ai_consent : null,
+    simpleView: typeof data.user.user_metadata?.simple_view === "boolean" ? data.user.user_metadata.simple_view : null,
   };
 }
 
@@ -138,6 +141,17 @@ export async function setAiConsent(allow: boolean): Promise<void> {
   }
   const { error } = await sb.auth.updateUser({ data: { ai_consent: allow, ai_consent_at: new Date().toISOString() } });
   if (error) throw new Error(`setAiConsent: ${error.message}`);
+}
+
+/** Saved on the account like the AI answer, so it needs no table column. */
+export async function setSimpleView(on: boolean): Promise<void> {
+  const sb = await client();
+  if (!sb) {
+    store().simpleView = on;
+    return;
+  }
+  const { error } = await sb.auth.updateUser({ data: { simple_view: on } });
+  if (error) throw new Error(`setSimpleView: ${error.message}`);
 }
 
 export async function signOut(): Promise<void> {

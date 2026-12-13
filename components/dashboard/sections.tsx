@@ -10,6 +10,7 @@ import type { SuggestedSession } from "@/lib/practice/session";
 import { rebaseRound } from "@/lib/golf/baselines";
 import { summarizeRound } from "@/lib/golf/strokes-gained";
 import { benchmarkFor } from "@/lib/practice/benchmark";
+import { aboutShots, golferLike } from "@/lib/simple-view";
 import { cn, formatDate, percent, signed, toParLabel } from "@/lib/utils";
 import {
   Badge,
@@ -107,7 +108,8 @@ function shotsHref(weakness: Weakness): string {
  * A ranked priority. Rank 1 gets the ink card because there is only ever one
  * thing that costs the most; rank 2 gets the same content at card weight.
  */
-export function PriorityCard({ weakness, rank }: { weakness: Weakness | null; rank: 1 | 2 }) {
+/** `versus` is the baseline label; given, the card is the simple view's plain sentence instead of the numbers. */
+export function PriorityCard({ weakness, rank, versus }: { weakness: Weakness | null; rank: 1 | 2; versus?: string }) {
   if (!weakness) {
     if (rank === 2) return null;
     return (
@@ -130,6 +132,27 @@ export function PriorityCard({ weakness, rank }: { weakness: Weakness | null; ra
           </div>
         </div>
       </InkCard>
+    );
+  }
+
+  if (versus) {
+    const cost = aboutShots(weakness.strokes_lost_per_round);
+    return (
+      <Card className="p-5">
+        <Eyebrow>{rank === 1 ? "Work on this first" : "Next up"}</Eyebrow>
+        <h2 className="dsp mt-2 text-[26px] leading-[1.02]">{weakness.title}</h2>
+        <p className="mt-3 text-[14px] leading-relaxed">
+          {cost
+            ? `This costs you ${cost} a round compared with ${golferLike(versus)}.`
+            : `This is close to ${golferLike(versus)}, but it is still your weakest area.`}
+        </p>
+        <p className="mt-2 text-[14px] leading-relaxed text-fg-muted">{weakness.recommended_action}</p>
+        {rank === 1 ? (
+          <ButtonLink href="/practice/start" className="mt-4">
+            Start today&rsquo;s session
+          </ButtonLink>
+        ) : null}
+      </Card>
     );
   }
 

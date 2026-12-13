@@ -1,15 +1,14 @@
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { ChevronLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import { AREA_LABELS, drillArea } from "@/components/practice/drill-picks";
-import { ActionBar, ArtHero, ButtonLink, RoundButton, Sheet, barButton } from "@/components/ui/primitives";
+import { Badge, ButtonLink, Card, InkCard, PageHero } from "@/components/ui/primitives";
 import * as repo from "@/lib/db/repo";
 import { practiceTest } from "@/lib/practice/tests";
 import { DRILLS_BY_ID } from "@/lib/seed/drills";
-import { swingPicks, swingScores } from "@/lib/swing/score-trend";
+import { latestSwingPicks } from "@/lib/swing/picks";
 import { CLUB_LABELS, labelize } from "@/types/golf";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Drill" };
 export const dynamic = "force-dynamic";
@@ -17,7 +16,7 @@ export const dynamic = "force-dynamic";
 const list = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
- * One drill that isn't a scored test - mostly the swing drills - as its own
+ * One drill that isn't a scored test - mostly the swing drills - on its own
  * page: why it was picked for you, how to run it, what to count, and a way to
  * put it in today's session.
  */
@@ -31,110 +30,75 @@ export default async function DrillPage({ params }: { params: Promise<{ id: stri
   if (!user) return null;
 
   const area = drillArea(drill);
-  const swing = area === "swing" ? swingPicks(await swingScores(user.id, await repo.getSwingSessions(user.id))) : [];
-  const why = swing.find((pick) => pick.drill.id === drill.id)?.reason ?? null;
+  const picks = area === "swing" ? await latestSwingPicks(user.id, await repo.getSwingSessions(user.id)) : [];
+  const why = picks.find((pick) => pick.drill.id === drill.id)?.reason ?? null;
   const target = Math.ceil(drill.recommended_reps * drill.success_threshold);
-  const words = drill.name.split(" ");
-  const tags = [
-    AREA_LABELS[area],
-    drill.clubs.length ? drill.clubs.slice(0, 2).map((club) => CLUB_LABELS[club]).join(" / ") : null,
-    `${drill.recommended_duration} min`,
-    `${drill.recommended_reps} reps`,
-  ].filter((tag): tag is string => Boolean(tag));
+  const clubs = drill.clubs.slice(0, 2).map((club) => CLUB_LABELS[club]).join(" / ");
 
   return (
-    <div className="flex flex-col">
-      <ArtHero
+    <div className="space-y-5">
+      <PageHero
         art="range"
-        height="sm"
-        eyebrow={why ? "Picked from your swing" : labelize(drill.skill_trained)}
-        title={
-          words.length > 2 ? (
-            <>
-              {words.slice(0, Math.ceil(words.length / 2)).join(" ")}
-              <br />
-              {words.slice(Math.ceil(words.length / 2)).join(" ")}
-            </>
-          ) : (
-            drill.name
-          )
-        }
+        size="sm"
+        eyebrow={`${AREA_LABELS[area]} drill · ${labelize(drill.skill_trained)}`}
+        title={drill.name}
+        description={`${drill.recommended_duration} min · ${drill.recommended_reps} reps${clubs ? ` · ${clubs}` : ""}`}
         topLeft={
-          <RoundButton href="/practice/drills" tone="hero" label="Back to drills">
-            <ChevronLeft className="h-[18px] w-[18px]" strokeWidth={2.2} />
-          </RoundButton>
+          <ButtonLink href="/practice/drills" variant="onHero" size="sm">
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> All drills
+          </ButtonLink>
         }
-        className="[&_h1]:text-[40px]"
       />
-      <Sheet className="[--bar-fade:var(--c-surface)]">
-        <ul className="flex flex-wrap gap-1.5" aria-label="About this drill">
-          {tags.map((tag) => (
-            <li key={tag} className="inline-flex h-[30px] items-center rounded-full bg-surface-2 px-3 text-[12px] font-semibold">
-              {tag}
-            </li>
-          ))}
-          <li className="inline-flex h-[30px] items-center rounded-full bg-accent-soft px-3 text-[12px] font-bold text-accent-strong">
-            {labelize(drill.difficulty)}
-          </li>
-        </ul>
 
-        <section aria-labelledby="why" className="flex flex-col gap-1.5 rounded-[22px] bg-ink p-4 text-white">
-          <h2 id="why" className="dsp text-[12px] tracking-[0.1em] text-gold">
-            {why ? "Why it's for you" : "What it trains"}
-          </h2>
-          <p className="text-[15px] leading-[1.45]">{why ?? drill.description}</p>
-        </section>
+      <div className="space-y-4">
+        {why ? (
+          <InkCard className="p-5">
+            <h2 className="dsp text-[12px] tracking-[0.1em] text-gold">Why it&apos;s for you</h2>
+            <p className="mt-2 text-[15px] leading-relaxed">{why}</p>
+          </InkCard>
+        ) : null}
 
-        {why ? <p className="text-[14px] leading-[1.5] text-fg-muted">{drill.description}</p> : null}
-
-        <section aria-labelledby="how" className="flex flex-col gap-2.5">
-          <h2 id="how" className="dsp text-[22px] leading-none">
-            How to run it
-          </h2>
-          <ol className="flex flex-col gap-2.5">
-            {drill.instructions.map((line, index) => (
-              <li key={index} className="flex items-start gap-3">
-                <span
-                  className={cn(
-                    "font-display flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px]",
-                    index === 0 ? "bg-accent text-white" : "border-[1.5px] border-fg",
-                  )}
-                  aria-hidden
-                >
-                  {index + 1}
-                </span>
-                <span className="pt-1 text-[14px] leading-[1.45]">{line}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <div className="flex flex-col gap-1 rounded-[22px] bg-surface-2 px-4 py-3.5">
-            <dt className="dsp text-[11px] tracking-[0.1em] text-fg-subtle">Count</dt>
-            <dd className="text-[14px] leading-snug">
-              {drill.metric_to_track}. <strong>Aim for {target} of {drill.recommended_reps}.</strong>
-            </dd>
+        <Card className="space-y-4 p-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="accent">{labelize(drill.difficulty)}</Badge>
+            <Badge>{AREA_LABELS[area]}</Badge>
           </div>
-          {drill.equipment_required.length ? (
-            <div className="flex flex-col gap-1 rounded-[22px] bg-surface-2 px-4 py-3.5">
-              <dt className="dsp text-[11px] tracking-[0.1em] text-fg-subtle">You need</dt>
-              <dd className="text-[14px] leading-snug">{list.format(drill.equipment_required)}</dd>
-            </div>
-          ) : null}
-        </dl>
+          <p className="text-[14px] leading-relaxed">{drill.description}</p>
 
-        <ActionBar className="[--bar-fade:var(--c-surface)]">
+          <section aria-labelledby="how" className="space-y-2">
+            <h2 id="how" className="text-[15px] font-semibold">How to run it</h2>
+            <ol className="list-decimal space-y-1.5 pl-5 text-[14px] leading-relaxed">
+              {drill.instructions.map((line, index) => (
+                <li key={index}>{line}</li>
+              ))}
+            </ol>
+          </section>
+
+          <dl className="grid gap-3 border-t border-border pt-4 text-[14px] sm:grid-cols-2">
+            <div>
+              <dt className="text-[12px] font-semibold text-fg-subtle">Count</dt>
+              <dd className="mt-0.5 leading-snug">
+                {drill.metric_to_track}. Aim for {target} of {drill.recommended_reps}.
+              </dd>
+            </div>
+            {drill.equipment_required.length ? (
+              <div>
+                <dt className="text-[12px] font-semibold text-fg-subtle">You need</dt>
+                <dd className="mt-0.5 leading-snug">{list.format(drill.equipment_required)}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </Card>
+
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink href={`/practice/start?goal=${drill.id}`}>Add to a session</ButtonLink>
           {area === "swing" ? (
-            <ButtonLink href="/swing?record=1" variant="secondary" className={cn(barButton, "bg-surface")}>
-              Film a swing
+            <ButtonLink href="/swing" variant="secondary">
+              Film a swing to check it
             </ButtonLink>
           ) : null}
-          <ButtonLink href={`/practice/start?goal=${drill.id}`} className={barButton}>
-            Add to a session
-          </ButtonLink>
-        </ActionBar>
-      </Sheet>
+        </div>
+      </div>
     </div>
   );
 }

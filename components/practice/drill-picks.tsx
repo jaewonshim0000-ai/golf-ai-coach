@@ -2,13 +2,14 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
 import type { Drill } from "@/types/practice";
+import { Badge, Card, SectionHeading } from "@/components/ui/primitives";
 import { SWING_DRILL_CATEGORIES, drillHref, type DrillPick } from "@/lib/practice/recommend";
 import { practiceTest, type TestGroup } from "@/lib/practice/tests";
 import { cn } from "@/lib/utils";
 
 export type DrillArea = TestGroup | "swing";
 
-export const AREA_LABELS: Record<DrillArea, string> = { swing: "Swing", range: "Range", chipping: "Chipping", putting: "Putting" };
+export const AREA_LABELS: Record<DrillArea, string> = { range: "Range", chipping: "Chipping", putting: "Putting", swing: "Swing" };
 
 /** Where a drill is practised: a test's own group, the swing drills, or the area its category needs. */
 export function drillArea(drill: Drill): DrillArea {
@@ -20,48 +21,10 @@ export function drillArea(drill: Drill): DrillArea {
   return "range";
 }
 
-/* One small picture per practice area, in the icon circle of each row. */
-export function AreaIcon({ area }: { area: DrillArea }) {
-  const common = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
-  if (area === "putting") {
-    return (
-      <svg {...common}>
-        <path d="M9 18V4l6 2.5L9 9" />
-        <circle cx="9" cy="19.5" r="1.5" />
-      </svg>
-    );
-  }
-  if (area === "chipping") {
-    return (
-      <svg {...common}>
-        <path d="M4 19c4-1 9-5 13-12" />
-        <circle cx="18.5" cy="6" r="1.8" fill="currentColor" stroke="none" />
-      </svg>
-    );
-  }
-  if (area === "swing") {
-    // A club swinging through an arc.
-    return (
-      <svg {...common}>
-        <path d="M5 8a9 9 0 0 0 14 9" strokeDasharray="2 3" />
-        <path d="M12 3l3 13" />
-        <path d="M15 16l3.5-.5" />
-      </svg>
-    );
-  }
-  return (
-    <svg {...common}>
-      <circle cx="12" cy="12" r="9" />
-      <circle cx="12" cy="12" r="5" />
-      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
-    </svg>
-  );
-}
-
-const SOURCE: Record<DrillPick["source"], { label: string; className: string }> = {
-  swing: { label: "From your swing", className: "bg-info-soft text-info" },
-  rounds: { label: "From your rounds", className: "bg-accent-soft text-accent-strong" },
-  round: { label: "From this round", className: "bg-accent-soft text-accent-strong" },
+const SOURCE: Record<DrillPick["source"], { label: string; tone: "info" | "accent" }> = {
+  swing: { label: "From your swing", tone: "info" },
+  rounds: { label: "From your rounds", tone: "accent" },
+  round: { label: "From this round", tone: "accent" },
 };
 
 /**
@@ -83,45 +46,27 @@ export function DrillPicks({
 }) {
   if (picks.length === 0) return null;
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className={cn("flex scroll-mt-6 flex-col gap-2.5", className)}>
-      <div className="flex flex-col gap-1">
-        <h2 id={`${id}-title`} className="dsp text-[24px] leading-none">
-          {title}
-        </h2>
-        {description ? <p className="text-[13px] leading-snug text-fg-muted">{description}</p> : null}
-      </div>
-      <ol className="grid grid-cols-1 gap-2 md:grid-cols-2">
-        {picks.map(({ drill, source, reason }, index) => {
-          const test = practiceTest(drill.id);
-          return (
-            <li key={drill.id}>
-              <Link
-                href={drillHref(drill.id)}
-                className="press-lg flex h-full items-start gap-3.5 rounded-[22px] bg-surface p-3.5 shadow-[var(--shadow-card)]"
-              >
-                <span
-                  className={cn(
-                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-full",
-                    index === 0 ? "bg-accent text-white" : "bg-surface-2 text-fg",
-                  )}
-                >
-                  <AreaIcon area={drillArea(drill)} />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                  <span className={cn("inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-bold", SOURCE[source].className)}>
-                    {SOURCE[source].label}
-                  </span>
-                  <span className="text-[16px] font-bold leading-[1.25]">{drill.name}</span>
-                  <span className="line-clamp-3 text-[13px] leading-snug text-fg-muted">{reason}</span>
-                  <span className="text-[12px] font-semibold text-fg-subtle">
-                    {drill.recommended_duration} min · {test ? "Scored test" : `${drill.recommended_reps} reps`}
-                  </span>
-                </span>
-                <ChevronRight className="mt-3 h-5 w-5 shrink-0 text-fg-muted" aria-hidden />
-              </Link>
-            </li>
-          );
-        })}
+    <section id={id} aria-label={title} className={cn("scroll-mt-6 space-y-3", className)}>
+      <SectionHeading title={title} count={picks.length} description={description} />
+      <ol className="grid gap-2.5 md:grid-cols-2">
+        {picks.map(({ drill, source, reason }) => (
+          <li key={drill.id}>
+            <Link href={drillHref(drill.id)} className="group block h-full rounded-[var(--radius-card)]">
+              <Card className="flex h-full items-start gap-3 border border-transparent p-4 transition-colors group-hover:border-accent">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <Badge tone={SOURCE[source].tone}>{SOURCE[source].label}</Badge>
+                  <h3 className="text-[15px] font-semibold leading-snug">{drill.name}</h3>
+                  <p className="text-[13px] leading-relaxed text-fg-muted">{reason}</p>
+                  <p className="text-[12px] text-fg-subtle">
+                    {AREA_LABELS[drillArea(drill)]} · {drill.recommended_duration} min ·{" "}
+                    {practiceTest(drill.id) ? "scored test" : `${drill.recommended_reps} reps`}
+                  </p>
+                </div>
+                <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-fg-subtle" aria-hidden />
+              </Card>
+            </Link>
+          </li>
+        ))}
       </ol>
     </section>
   );

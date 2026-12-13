@@ -1,15 +1,29 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Download } from "lucide-react";
 
 import { saveProfileAction, setAiConsentAction, signOutAction } from "@/app/actions";
 import { DeleteAccountButton } from "@/components/auth/delete-account";
 import { PlanCard } from "@/components/billing/plan";
-import { Button } from "@/components/ui/primitives";
 import { ProfileForm } from "@/components/forms/profile-form";
+import { TrendLine } from "@/components/charts";
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  HeroPill,
+  PageHero,
+  Stat,
+} from "@/components/ui/primitives";
 import { getProvider } from "@/lib/ai/provider";
 import * as repo from "@/lib/db/repo";
-import { billingConfigured, syncCheckout } from "@/lib/billing/stripe";
 import { AI_SHARED } from "@/lib/legal";
+import { billingConfigured, syncCheckout } from "@/lib/billing/stripe";
 import { loadPlayerState } from "@/lib/player-state";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -33,116 +47,132 @@ export default async function ProfilePage({
     // The webhook catches up if this fails.
     await syncCheckout(search.checkout!, user.id).catch((error) => console.error("checkout sync", error));
   }
-  const [state, billing, askedToday] = await Promise.all([
-    loadPlayerState(user.id),
-    repo.getBilling(user.id),
-    repo.getAskedToday(user.id),
-  ]);
+  const [state, billing] = await Promise.all([loadPlayerState(user.id), repo.getBilling(user.id)]);
   const notice = checkout
     ? billing.plan === "premium"
       ? "Welcome to Premium."
       : "Payment received. Your plan updates in a moment; refresh to check."
     : (NOTICES.get(search.billing ?? "") ?? null);
 
-  const name = state.profile?.display_name ?? "Profile";
-  const initials = name
-    .split(/\s+/)
-    .map((word) => word[0] ?? "")
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-  const handicap = state.profile?.handicap_index;
-  const sessions = state.volume.sessions_completed;
-  const subline = [
-    handicap !== null && handicap !== undefined ? `HCP ${handicap.toFixed(1)}` : null,
-    `${state.rounds.length} round${state.rounds.length === 1 ? "" : "s"}`,
-    `${sessions} session${sessions === 1 ? "" : "s"}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const supabase = repo.mode() === "supabase";
-  const link = "underline underline-offset-2";
+  const handicapPoints = state.handicapHistory.map((entry) => ({
+    date: entry.recorded_on,
+    label: "Handicap index",
+    value: entry.handicap_index,
+  }));
 
   return (
-    <div className="flex flex-col gap-3.5 pt-1">
-      <header className="flex items-center gap-3.5">
-        <span className="font-display flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full border-4 border-white bg-accent text-[22px] text-white shadow-[0_10px_20px_-12px_rgb(30_33_27_/_0.5)]">
-          {initials || "You"}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h1 className="dsp truncate text-[32px] leading-none">{name}</h1>
-          <p className="truncate text-[13px] text-fg-muted">{subline}</p>
-        </div>
-      </header>
-
-      {supabase ? <PlanCard billing={billing} askedToday={askedToday} notice={notice} /> : null}
+    <div className="space-y-5">
+      <PageHero
+        art="plain"
+        size="sm"
+        eyebrow="Your profile"
+        title={state.profile?.display_name ?? "Profile"}
+        description="Your details, goals and practice preferences."
+        pills={
+          state.profile?.handicap_index !== null && state.profile?.handicap_index !== undefined ? (
+            <HeroPill tone="solid">HCP {state.profile.handicap_index.toFixed(1)}</HeroPill>
+          ) : null
+        }
+        topLeft={
+          <ButtonLink href="/practice" variant="onHero" size="sm" className="md:hidden">
+            Close
+          </ButtonLink>
+        }
+      />
 
       <ProfileForm profile={state.profile} action={saveProfileAction} />
 
+      <Card>
+        <CardHeader>
+          <CardTitle>Your progress</CardTitle>
+          <CardDescription>{state.rounds.length} rounds · {state.volume.sessions_completed} completed practices</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+        <div className="grid grid-cols-3 gap-3 rounded-xl bg-surface-2 p-4">
+          <Stat
+            label="Handicap"
+            value={state.profile?.handicap_index ?? "—"}
+            sub={`${state.rounds.length} rounds`}
+          />
+          <Stat
+            label="Rounds"
+            value={state.rounds.length}
+            sub="logged"
+          />
+          <Stat
+            label="Practice"
+            value={state.volume.sessions_completed}
+            sub={`${state.volume.total_minutes} min`}
+          />
+        </div>
+
+      {handicapPoints.length > 1 ? (
+        <div>
+          <p className="mb-2 text-xs font-medium text-fg-muted">Handicap trend</p>
+          <TrendLine points={handicapPoints} height={170} invert />
+        </div>
+      ) : null}
+        </CardContent>
+      </Card>
+
+      {repo.mode() === "supabase" ? <PlanCard billing={billing} notice={notice} /> : null}
+
       {getProvider().id === "anthropic" ? (
-        <section aria-labelledby="ai-title" className="flex flex-col gap-2.5 rounded-[28px] bg-surface p-[18px] shadow-[var(--shadow-card)]">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="ai-title" className="dsp text-[22px] leading-none">AI coaching</h2>
-            <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] ${user.aiConsent ? "bg-accent-soft text-accent-strong" : "bg-surface-2 text-fg-muted"}`}>
-              {user.aiConsent ? "On" : "Off"}
-            </span>
-          </div>
-          <p className="text-[13px] leading-normal text-fg-muted">
-            {user.aiConsent
-              ? `Claude, Anthropic's AI model, writes your coaching from ${AI_SHARED}.`
-              : "Coaching is written by the app's own rules. Turn this on to have Claude, Anthropic's AI model, write it from your data."}
-          </p>
-          <form action={setAiConsentAction}>
-            <Button type="submit" name="allow" value={user.aiConsent ? "no" : "yes"} size="sm" variant={user.aiConsent ? "secondary" : "primary"}>
-              {user.aiConsent ? "Turn off" : "Turn on"}
-            </Button>
-          </form>
-        </section>
+        <Card>
+          <CardHeader className="flex-row items-center justify-between gap-3">
+            <CardTitle>AI coaching</CardTitle>
+            <Badge tone={user.aiConsent ? "accent" : "neutral"}>{user.aiConsent ? "On" : "Off"}</Badge>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm leading-relaxed text-fg-muted">
+              {user.aiConsent
+                ? `Claude, Anthropic's AI model, writes your coaching from ${AI_SHARED}.`
+                : "Coaching is written by the app's own rules. Turn this on to have Claude, Anthropic's AI model, write it from your data."}
+            </p>
+            <form action={setAiConsentAction}>
+              <Button type="submit" name="allow" value={user.aiConsent ? "no" : "yes"} size="sm" variant={user.aiConsent ? "secondary" : "primary"}>
+                {user.aiConsent ? "Turn off" : "Turn on"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
       ) : null}
 
-      <nav aria-label="Account" className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 pt-1 text-[13px] font-semibold">
-        <Link href="/api/export" prefetch={false} className={`text-accent ${link}`}>
-          Download my data
-        </Link>
-        <Link href="/feedback" className={`text-accent ${link}`}>
-          Send feedback
-        </Link>
-        {repo.ownsInbox(user) ? (
-          <Link href="/inbox" className={`text-accent ${link}`}>
-            Inbox
-          </Link>
-        ) : null}
-        <Link href="/support" className={`text-accent ${link}`}>
-          Help
-        </Link>
-        <Link href="/privacy" className={`text-accent ${link}`}>
-          Privacy
-        </Link>
-        <Link href="/terms" className={`text-accent ${link}`}>
-          Terms
-        </Link>
-        {supabase ? (
-          <form action={signOutAction}>
-            <button type="submit" className={`font-semibold text-fg-muted ${link}`}>
-              Sign out
-            </button>
-          </form>
-        ) : null}
-      </nav>
-      {supabase ? (
-        <div className="flex flex-col items-center gap-2 text-center text-[12px] text-fg-subtle">
-          {user.email ? <p>Signed in as {user.email}</p> : null}
-          <details className="group w-full">
-            <summary className="cursor-pointer list-none font-semibold text-bad">Delete account</summary>
-            <div className="mt-3 flex flex-col items-center gap-3 rounded-[22px] bg-surface p-4">
-              <p className="text-[13px] text-fg-muted">Permanently remove your account and saved golf data.</p>
-              <DeleteAccountButton />
+      {repo.mode() === "supabase" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Account</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><p className="text-xs text-fg-muted">Signed in as</p><p className="mt-1 break-all text-sm font-medium">{user.email}</p></div>
+              <form action={signOutAction}><Button type="submit" variant="secondary" size="sm">Sign out</Button></form>
             </div>
-          </details>
-        </div>
-      ) : (
-        <p className="text-center text-[12px] text-fg-subtle">Demo mode: no account to sign out of.</p>
-      )}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-2 p-3.5">
+              <div>
+                <p className="text-sm font-medium">Your data</p>
+                <p className="mt-0.5 text-xs text-fg-muted">Download a copy of your profile and golf records.</p>
+              </div>
+              <ButtonLink href="/api/export" variant="secondary" size="sm" prefetch={false}>
+                <Download className="h-3.5 w-3.5" /> Download data
+              </ButtonLink>
+            </div>
+            <details className="border-t border-border pt-3">
+              <summary className="min-h-10 cursor-pointer py-2 text-xs font-medium text-bad">Delete account</summary>
+              <p className="mb-3 text-xs text-fg-muted">Permanently remove your account and saved golf data.</p>
+              <DeleteAccountButton />
+            </details>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <nav aria-label="Help and legal" className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[13px] font-medium">
+        <Link href="/feedback" className="text-accent hover:underline">Send feedback</Link>
+        {repo.ownsInbox(user) ? <Link href="/inbox" className="text-accent hover:underline">Inbox</Link> : null}
+        <Link href="/support" className="text-accent hover:underline">Help</Link>
+        <Link href="/privacy" className="text-accent hover:underline">Privacy policy</Link>
+        <Link href="/terms" className="text-accent hover:underline">Terms of service</Link>
+      </nav>
     </div>
   );
 }

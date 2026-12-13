@@ -1,25 +1,24 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ChevronRight } from "lucide-react";
 
 import { resetDemoAction } from "@/app/actions";
-import { AskCoachButton } from "@/components/ask/ask-agent";
-import { DemoNotice } from "@/components/dashboard/sections";
-import { Avatar } from "@/components/layout/screen-header";
+import { DemoNotice, PriorityCard, TodaysSession } from "@/components/dashboard/sections";
 import { PracticeDrillPriorities } from "@/components/practice/drill-priorities";
 import { DrillPicks } from "@/components/practice/drill-picks";
-import { ShowMore } from "@/components/ui/show-more";
-import { BaselineCard, GetStarted, PriorityHero, SwingScoreCard, TodayCard, WeekCard } from "@/components/practice/home";
-import { TodayDate } from "@/components/practice/today-date";
-import { Badge, ScreenTitle, SectionHeading, TopBar } from "@/components/ui/primitives";
-import { weekStart } from "@/lib/analytics/practice-progress";
+import { PracticeHistory } from "@/components/practice/practice-history";
+import {
+  Badge,
+  ButtonLink,
+  EmptyState,
+  HeroPill,
+  MiniCard,
+  PageHero,
+  SectionHeading,
+} from "@/components/ui/primitives";
 import { benchmarkFor, benchmarkNote } from "@/lib/practice/benchmark";
-import { defaultPlan } from "@/lib/practice/plan-defaults";
-import { DRILLS_BY_ID } from "@/lib/seed/drills";
-import { scoreTrend } from "@/lib/swing/result";
-import { swingPicks, swingScores } from "@/lib/swing/score-trend";
 import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
 import { mergePicks, roundPicks } from "@/lib/practice/recommend";
+import { latestSwingPicks } from "@/lib/swing/picks";
 import { practiceTest } from "@/lib/practice/tests";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
@@ -43,139 +42,98 @@ export default async function PracticePage() {
     .map((drill) => benchmarkFor(drill, state.drillAttempts));
 
   const name = state.profile?.display_name ?? "";
-  const firstName = name.split(/\s+/)[0] ?? "";
-  const priority = state.weaknesses[0] ?? null;
-
-  // Today's session previews the plan Build a session opens on.
-  const { minutes, plan } = defaultPlan(state);
-  const firstUp = plan.items.find((item) => item.block !== "warm_up") ?? plan.items[0];
-  const today = (
-    <TodayCard
-      minutes={minutes}
-      blocks={plan.items}
-      firstUp={firstUp ? (DRILLS_BY_ID.get(firstUp.drill_id)?.name ?? null) : null}
-    />
-  );
+  const initials = name.split(/\s+/).map((word) => word[0] ?? "").join("").slice(0, 2).toUpperCase();
+  const handicap = state.profile?.handicap_index;
 
   // Everything ends in drills: what the last swing and the recent rounds point at.
-  const scores = await swingScores(user.id, state.swingSessions);
   const ranked = rankPracticeDrills(state.drills, state);
-  const fromSwing = swingPicks(scores);
-  const picks = (
-    <DrillPicks
-      picks={mergePicks(fromSwing, roundPicks(ranked))}
-      description={
-        fromSwing.length
-          ? "Picked from your last swing and your recent rounds. Tap one to see how to do it."
-          : "Picked from your recent rounds. Record a swing and its drills join these."
-      }
-    />
-  );
-
-  // A new player: no priority to name yet, so the screen says how to get one.
-  if (!priority) {
-    const steps = [
-      { title: "Set up your profile", detail: "Handicap, scores and your common miss", href: "/profile", done: Boolean(state.profile) },
-      {
-        title: "Log your first round",
-        detail: "Shot by shot finds your weak spot fastest",
-        href: "/rounds/new",
-        done: state.rounds.length > 0,
-      },
-      { title: "Record one swing", detail: "Face on, phone on a stand", href: "/swing?record=1", done: state.swingSessions.length > 0 },
-    ];
-    return (
-      <div className="flex flex-col gap-4">
-        <TopBar left={<AskCoachButton />} right={<Avatar name={name} />} />
-        <ScreenTitle>
-          Welcome,
-          <br />
-          {firstName || "golfer"}!
-        </ScreenTitle>
-        <BaselineCard done={steps.filter((step) => step.done).length} total={steps.length} />
-        <GetStarted steps={steps} />
-        {picks}
-        {today}
-        {repo.mode() === "demo" ? <DemoNotice onReset={resetDemoAction} /> : null}
-      </div>
-    );
-  }
-
-  // This week against the player's weekly target, and the swing score beside it.
-  const monday = weekStart(new Date().toISOString());
-  const week = state.practiceSessions.filter(
-    (session) => session.status === "complete" && weekStart(session.completed_at ?? session.scheduled_for) === monday,
-  );
-  const weekMinutes = week.reduce((sum, session) => sum + (session.actual_duration ?? session.planned_duration), 0);
-  const { trend } = scores;
-  const swing = scoreTrend(trend);
+  const fromSwing = await latestSwingPicks(user.id, state.swingSessions);
+  const picks = mergePicks(fromSwing, roundPicks(ranked));
 
   return (
-    <div className="flex flex-col gap-3.5">
-      <TopBar left={<AskCoachButton />} right={<Avatar name={name} />} />
+    <div className="space-y-5">
+      <PageHero
+        art="plain"
+        title={name ? <>Hello<br />{name}!</> : "Practice"}
+        description={handicap !== null && handicap !== undefined ? `HCP ${handicap.toFixed(1)}` : undefined}
+        topRight={
+          <Link
+            href="/profile"
+            aria-label="Profile"
+            className="flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-white bg-accent text-[14px] font-bold text-accent-fg md:hidden"
+          >
+            {initials || "You"}
+          </Link>
+        }
+        pills={
+          <>
+            <HeroPill tone="solid">{state.volume.sessions_completed} sessions</HeroPill>
+            <HeroPill>{state.rounds.length} rounds</HeroPill>
+          </>
+        }
+      />
 
-      <div className="flex flex-col gap-1">
-        <TodayDate className="dsp text-[12px] tracking-[0.12em] text-fg-subtle" />
-        <ScreenTitle className="text-[42px] leading-none">{firstName ? `Hello, ${firstName}!` : "Practice"}</ScreenTitle>
-      </div>
+      {repo.mode() === "demo" ? <DemoNotice onReset={resetDemoAction} /> : null}
 
-      <PriorityHero weakness={priority} />
-      <div className="grid grid-cols-2 gap-3">
-        <WeekCard done={week.length} target={state.profile?.practice_days_per_week ?? 3} minutes={weekMinutes} />
-        <SwingScoreCard average={swing.average} change={swing.change} values={trend.slice(-10).map((point) => point.value)} />
-      </div>
-      {today}
-      {picks}
+      {state.weaknesses.length ? <section className="space-y-3">
+        <SectionHeading title="Recommendations from your rounds" count={Math.min(2, state.weaknesses.length)}
+          description={`Where you lose the most strokes against a ${state.baseline.label.toLowerCase()}.`} />
+        <div className="grid gap-3 lg:grid-cols-2">{state.weaknesses.slice(0, 2).map((weakness, index) => <PriorityCard key={weakness.key} weakness={weakness} rank={index === 0 ? 1 : 2} />)}</div>
+      </section> : null}
 
-      <section className="mt-4 flex flex-col gap-3">
-        <SectionHeading title="Your benchmarks" description="The numbers you are working to beat." />
+      <DrillPicks
+        picks={picks}
+        description={
+          fromSwing.length
+            ? "Picked from your last swing and your recent rounds. Open one to see how to do it."
+            : "Picked from your recent rounds. Record a swing and its drills join these."
+        }
+      />
+
+      <TodaysSession session={state.session} attempts={state.drillAttempts} />
+
+      <section className="space-y-3">
+        <SectionHeading title="Your benchmarks" count={benchmarks.length} description="The numbers you are working to beat." />
         {benchmarks.length === 0 ? (
-          <p className="text-[14px] text-fg-muted">Run a session and the standards you are chasing show up here.</p>
+          <EmptyState
+            title="No drills tracked yet"
+            message="Run a session and the standards you are chasing show up here."
+            action={
+              <ButtonLink href="/practice/drills" size="sm" variant="secondary">
+                Browse drills
+              </ButtonLink>
+            }
+          />
         ) : (
-          <ShowMore as="ul" limit={3} className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          <div className="grid gap-2.5 md:grid-cols-2">
             {benchmarks.map((benchmark) => {
               const note = benchmarkNote(benchmark);
-              const isTest = Boolean(practiceTest(benchmark.drill.id));
               return (
-                <li key={benchmark.drill.id} className="flex flex-col gap-1 rounded-[22px] bg-surface p-4">
+                <MiniCard key={benchmark.drill.id} className="space-y-2 p-3.5">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="min-w-0 truncate text-[15px] font-bold">{benchmark.drill.name}</p>
+                    <p className="min-w-0 truncate text-[13px] font-semibold">
+                      {benchmark.drill.name}
+                    </p>
                     <Badge tone={benchmark.beaten ? "good" : "neutral"}>
-                      {isTest
-                        ? benchmark.beaten
-                          ? "completed"
-                          : benchmark.best
-                            ? "tracked"
-                            : "open"
-                        : benchmark.beaten
-                          ? "beaten"
-                          : "open"}
+                      {practiceTest(benchmark.drill.id) ? benchmark.beaten ? "completed" : benchmark.best ? "tracked" : "open" : benchmark.beaten ? "beaten" : "open"}
                     </Badge>
                   </div>
-                  <p className="font-display tabular text-[22px] leading-none text-accent">{benchmark.label}</p>
-                  <p className="text-[12.5px] leading-[1.5] text-fg-subtle">
+                  <p className="tabular text-[15px] font-semibold text-accent">{benchmark.label}</p>
+                  <p className="text-[11.5px] leading-[1.5] text-fg-muted">
                     {note ?? `${benchmark.drill.metric_to_track}. No result logged yet.`}
                   </p>
-                </li>
+                </MiniCard>
               );
             })}
-          </ShowMore>
+          </div>
         )}
       </section>
 
-      <PracticeDrillPriorities drills={ranked} initialSelected={state.practiceDrillPriorities} />
-
-      <Link href="/practice/history" className="press-lg flex items-center gap-3.5 rounded-[22px] bg-surface px-4 py-4">
-        <span className="min-w-0 flex-1">
-          <span className="block text-[16px] font-bold">Practice history</span>
-          <span className="mt-0.5 block text-[12.5px] text-fg-subtle">
-            {state.practiceSessions.length} session{state.practiceSessions.length === 1 ? "" : "s"} · this week and before
-          </span>
-        </span>
-        <ChevronRight className="h-5 w-5 text-fg-muted" />
-      </Link>
-
-      {repo.mode() === "demo" ? <DemoNotice onReset={resetDemoAction} /> : null}
+      <PracticeDrillPriorities
+        drills={ranked}
+        initialSelected={state.practiceDrillPriorities}
+      />
+      <PracticeHistory sessions={state.practiceSessions} />
     </div>
   );
 }

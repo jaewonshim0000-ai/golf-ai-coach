@@ -1,124 +1,114 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import type { Drill } from "@/types/practice";
-import { AREA_LABELS, AreaIcon, drillArea, type DrillArea } from "@/components/practice/drill-picks";
-import { drillHref } from "@/lib/practice/recommend";
-import { TEST_GROUPS, practiceTest } from "@/lib/practice/tests";
+import { TEST_GROUPS, practiceTest, type TestGroup } from "@/lib/practice/tests";
 import { cn } from "@/lib/utils";
-import { CLUB_LABELS, labelize } from "@/types/golf";
-import { Input, chip } from "@/components/ui/primitives";
+import { Badge, ButtonLink, Card, CardContent, EmptyState, Input } from "@/components/ui/primitives";
+import { Disclosure } from "@/components/ui/disclosure";
+import { labelize } from "@/types/golf";
 
-const AREAS: DrillArea[] = [...TEST_GROUPS, "swing"];
+const GROUP_LABELS: Record<TestGroup, string> = { range: "Range", chipping: "Chipping", putting: "Putting" };
 
-/**
- * The drill library: search, area chips, then one white row per drill, most
- * needed first. Drills your rounds or your last swing point at are marked For
- * you; the ones you have bookmarked, Saved. Swing drills sit beside the tests.
- */
-export function DrillLibrary({
-  drills,
-  priorities,
-}: {
-  drills: { drill: Drill; forYou: boolean }[];
-  priorities: string[];
-}) {
+/** The 30 tests by area, then the drills that train the swing itself; the ones your last swing picked say so. */
+export function DrillLibrary({ drills, swingDrills = [], forYou = [] }: { drills: Drill[]; swingDrills?: Drill[]; forYou?: string[] }) {
   const [query, setQuery] = useState("");
-  const [area, setArea] = useState<DrillArea | "">("");
+  const [area, setArea] = useState<TestGroup | "swing" | "">("");
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return drills.filter(({ drill }) => {
+    return drills.filter((drill) => {
       const test = practiceTest(drill.id);
-      const words = test ? `${test.focus} ${test.scoring}` : `${drill.description} ${labelize(drill.skill_trained)}`;
-      return (!area || drillArea(drill) === area) && `${drill.name} ${words}`.toLowerCase().includes(needle);
+      return test && (!area || test.group === area) && `${drill.name} ${test.focus} ${test.scoring}`.toLowerCase().includes(needle);
     });
   }, [drills, area, query]);
+  const swing = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (area && area !== "swing") return [];
+    return swingDrills
+      .filter((drill) => `${drill.name} ${drill.description} ${labelize(drill.skill_trained)}`.toLowerCase().includes(needle))
+      .sort((a, b) => Number(forYou.includes(b.id)) - Number(forYou.includes(a.id)));
+  }, [swingDrills, forYou, area, query]);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="space-y-5">
       <div className="relative">
         <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-fg-subtle" />
-        <Input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search drills, skills or distances"
-          aria-label="Search drills"
-          className="pl-11"
-        />
+        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search tests, drills or distances" aria-label="Search tests and drills" className="bg-surface pl-11" />
       </div>
-      <div className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Practice area">
-        {(["", ...AREAS] as const).map((group) => (
-          <button
-            key={group}
-            type="button"
-            aria-pressed={area === group}
-            onClick={() => setArea(group)}
-            className={chip(area === group, "min-w-[80px]")}
-          >
-            {group ? AREA_LABELS[group] : "All"}
+      <div className="flex flex-wrap gap-2" aria-label="Practice area">
+        {(["", ...TEST_GROUPS] as const).map((group) => (
+          <button key={group} type="button" aria-pressed={area === group} onClick={() => setArea(group)}
+            className={cn("dsp min-h-10 rounded-full border-[1.5px] px-4 text-[11px]", area === group ? "border-transparent bg-accent text-accent-fg" : "border-fg bg-transparent text-fg")}>
+            {group ? `${GROUP_LABELS[group]} · 10` : "All 30 tests"}
           </button>
         ))}
+        {swingDrills.length ? (
+          <button type="button" aria-pressed={area === "swing"} onClick={() => setArea("swing")}
+            className={cn("dsp min-h-10 rounded-full border-[1.5px] px-4 text-[11px]", area === "swing" ? "border-transparent bg-accent text-accent-fg" : "border-fg bg-transparent text-fg")}>
+            Swing drills · {swingDrills.length}
+          </button>
+        ) : null}
       </div>
-      <div className="flex items-baseline justify-between">
-        <span className="dsp text-[12px] tracking-[0.1em] text-fg-muted">Most needed first</span>
-        <span role="status" className="text-[12px] font-semibold text-fg-subtle">
-          {filtered.length} drill{filtered.length === 1 ? "" : "s"}
-        </span>
-      </div>
-      {filtered.length === 0 ? (
-        <p className="rounded-[22px] bg-surface px-4 py-5 text-[14px] text-fg-muted">
-          No drills match. Try another distance or choose all areas.
-        </p>
-      ) : (
-        <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
-          {filtered.map(({ drill, forYou }) => {
-            const test = practiceTest(drill.id);
-            const group = drillArea(drill);
-            const saved = priorities.includes(drill.id);
-            const detail = [
-              AREA_LABELS[group],
-              test ? (test.clubs[0] && test.group !== "putting" ? CLUB_LABELS[test.clubs[0]] : test.focus) : labelize(drill.skill_trained),
-              `${drill.recommended_duration} min`,
-            ].join(" · ");
-            return (
-              <li key={drill.id}>
-                <Link
-                  href={drillHref(drill.id)}
-                  className="press-lg flex items-center gap-3.5 rounded-[22px] bg-surface py-3 pl-3 pr-4"
-                >
-                  <span
-                    className={cn(
-                      "flex h-11 w-11 shrink-0 items-center justify-center rounded-full",
-                      forYou ? "bg-accent text-white" : "bg-surface-2 text-fg",
-                    )}
-                  >
-                    <AreaIcon area={group} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[16px] font-bold leading-[1.25]">{drill.name}</span>
-                    <span className="mt-0.5 block truncate text-[12.5px] text-fg-subtle">{detail}</span>
-                  </span>
-                  {forYou ? (
-                    <span className="dsp inline-flex h-[26px] shrink-0 items-center rounded-full bg-accent-soft px-2.5 text-[10px] text-accent-strong">
-                      For you
-                    </span>
-                  ) : saved ? (
-                    <span className="dsp inline-flex h-[26px] shrink-0 items-center rounded-full border-[1.5px] border-fg px-2.5 text-[10px]">
-                      Saved
-                    </span>
-                  ) : !test || test.kind === "spiral" ? null : (
-                    <span className="dsp inline-flex h-[26px] shrink-0 items-center rounded-full border-[1.5px] border-fg px-2.5 text-[10px]">
-                      Test
-                    </span>
-                  )}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <p role="status" className="text-[13px] text-fg-subtle">
+        {area === "swing" ? `${swing.length} of ${swingDrills.length} swing drills` : `${filtered.length} of 30 tests${swing.length ? ` · ${swing.length} swing drills` : ""}`}
+      </p>
+      {filtered.length === 0 && swing.length === 0 ? <EmptyState title="Nothing matches" message="Try another distance or choose all areas." /> : null}
+      {TEST_GROUPS.filter((group) => !area || group === area).map((group) => {
+        const groupDrills = filtered.filter((drill) => practiceTest(drill.id)!.group === group);
+        if (!groupDrills.length) return null;
+        return (
+          <Disclosure key={group} title={`${GROUP_LABELS[group]} practice tests`} count={groupDrills.length} defaultOpen={Boolean(query.trim() || area)}
+            description={group === "putting" ? "9 ten-putt tests + spiral" : group === "chipping" ? "10 tests · 100 attempts" : "10 tests · 100 shots"}>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {groupDrills.map((drill) => <DrillCard key={drill.id} drill={drill} />)}
+            </div>
+          </Disclosure>
+        );
+      })}
+      {swing.length ? (
+        <Disclosure title="Swing drills" count={swing.length} defaultOpen={Boolean(query.trim() || area === "swing" || swing.some((drill) => forYou.includes(drill.id)))}
+          description="Technique drills for contact, face, tempo and transition. Your swing review picks from these.">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {swing.map((drill) => (
+              <Card key={drill.id}>
+                <CardContent className="flex h-full flex-col gap-3 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-sm font-semibold leading-snug">{drill.name}</h3>
+                    {forYou.includes(drill.id) ? <Badge tone="info">From your swing</Badge> : <Badge tone="neutral">{drill.recommended_duration} min</Badge>}
+                  </div>
+                  <p className="text-xs font-medium text-accent">{labelize(drill.skill_trained)}</p>
+                  <p className="text-xs leading-relaxed text-fg-muted">{drill.description}</p>
+                  <ButtonLink href={`/practice/drills/${drill.id}`} size="sm" variant="secondary" className="mt-auto">Open drill</ButtonLink>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </Disclosure>
+      ) : null}
     </div>
+  );
+}
+
+export function DrillCard({ drill }: { drill: Drill }) {
+  const test = practiceTest(drill.id)!;
+  return (
+    <Card>
+      <CardContent className="flex h-full flex-col gap-3 p-4">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="text-sm font-semibold leading-snug">{drill.name}</h3>
+          <Badge tone="neutral">{test.kind === "spiral" ? "Until completed" : "10 balls"}</Badge>
+        </div>
+        <p className="text-xs font-medium text-accent">{test.focus}</p>
+        <p className="text-xs leading-relaxed text-fg-muted">{test.scoring}</p>
+        <details className="text-xs">
+          <summary className="min-h-9 cursor-pointer py-2 font-medium text-accent">How to run it</summary>
+          <ol className="list-decimal space-y-2 pl-4 leading-relaxed text-fg-muted">
+            {drill.instructions.map((line, index) => <li key={index}>{line}</li>)}
+          </ol>
+        </details>
+        <ButtonLink href={`/practice/tests/${drill.id}`} size="sm" variant="secondary" className="mt-auto">Start test</ButtonLink>
+      </CardContent>
+    </Card>
   );
 }

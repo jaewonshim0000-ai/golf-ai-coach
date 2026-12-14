@@ -5,7 +5,7 @@ import { AskAgent } from "@/components/ask/ask-agent";
 import { UpgradeProvider } from "@/components/billing/plan";
 import { MobileNav, Sidebar } from "@/components/layout/nav";
 import { getProvider } from "@/lib/ai/provider";
-import { premiumPrice } from "@/lib/billing/stripe";
+import { planPrices } from "@/lib/billing/stripe";
 import * as repo from "@/lib/db/repo";
 import { simpleView } from "@/lib/simple-view";
 
@@ -13,11 +13,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await repo.currentUser();
   if (!user) redirect("/login");
 
-  const [profile, price] = await Promise.all([repo.getProfile(user.id), premiumPrice()]);
+  const [profile, prices] = await Promise.all([repo.getProfile(user.id), planPrices()]);
   if (!profile) redirect("/onboarding");
 
   return (
-    <UpgradeProvider price={price}>
+    <UpgradeProvider prices={prices}>
       <div className="flex min-h-svh bg-bg" data-simple={simpleView(user, profile) || undefined}>
         <Sidebar mode={repo.mode()} />
         <div className="flex min-w-0 flex-1 flex-col">

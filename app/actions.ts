@@ -16,7 +16,7 @@ import type { Goal, PracticeFacility } from "@/types/player";
 import type { Club } from "@/types/golf";
 import type { HoleStat } from "@/types/rounds";
 import { ASK_IDLE, askCoach, type AskState } from "@/lib/ai/ask";
-import { askLimitMessage } from "@/lib/billing/plans";
+import { askLimitMessage, NEXT_PLAN } from "@/lib/billing/plans";
 import { feedbackSchema } from "@/lib/feedback";
 import { METRICS_BY_ID } from "@/lib/golf/swing-metrics";
 import { reviewFaceOn } from "@/lib/golf/face-on-review";
@@ -858,7 +858,7 @@ export async function askAction(_prev: AskState, formData: FormData): Promise<As
       use: repo.claimAiAnswer,
       limited: async () => {
         const { plan } = await repo.getBilling(user.id);
-        return { note: askLimitMessage(plan), upgrade: plan === "free" };
+        return { note: askLimitMessage(plan), upgrade: NEXT_PLAN[plan] };
       },
     }, simpleView(user, state.profile));
     // After a model answer, say how many are left today.

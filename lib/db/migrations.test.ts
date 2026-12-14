@@ -21,7 +21,7 @@ test("live schema: atomic practice, persistent results, and cross-user isolation
       create table storage.objects(id text primary key, bucket_id text, name text);
       create function storage.foldername(text) returns text[] language sql as $$ select string_to_array($1, '/') $$;
     `);
-    for (const path of ["supabase/migrations/0001_init.sql", "supabase/migrations/0002_live_practice.sql", "supabase/migrations/0003_swing_vision.sql", "supabase/migrations/0004_swing_clips.sql", "supabase/migrations/0005_delete_account.sql", "supabase/migrations/0006_pose_source.sql", "supabase/migrations/0007_scorecards.sql", "supabase/migrations/0008_swing_model.sql", "supabase/migrations/0009_plans_plots_scorecards.sql", "supabase/migrations/0010_round_type.sql", "supabase/migrations/0011_practice_tests.sql", "supabase/migrations/0012_subscriptions.sql", "supabase/migrations/0013_ask_limit.sql", "supabase/migrations/0014_feedback.sql", "supabase/seed/seed.sql"]) {
+    for (const path of ["supabase/migrations/0001_init.sql", "supabase/migrations/0002_live_practice.sql", "supabase/migrations/0003_swing_vision.sql", "supabase/migrations/0004_swing_clips.sql", "supabase/migrations/0005_delete_account.sql", "supabase/migrations/0006_pose_source.sql", "supabase/migrations/0007_scorecards.sql", "supabase/migrations/0008_swing_model.sql", "supabase/migrations/0009_plans_plots_scorecards.sql", "supabase/migrations/0010_round_type.sql", "supabase/migrations/0011_practice_tests.sql", "supabase/migrations/0012_subscriptions.sql", "supabase/migrations/0013_ask_limit.sql", "supabase/migrations/0014_feedback.sql", "supabase/migrations/0015_pro_plan.sql", "supabase/seed/seed.sql"]) {
       const sql = (await readFile(path, "utf8")).replace('create extension if not exists "pgcrypto";', "");
       await db.exec(sql);
     }
@@ -147,13 +147,37 @@ test("live schema: atomic practice, persistent results, and cross-user isolation
     await assert.rejects(db.exec(`insert into usage_events(user_id, kind) values ('${user}', 'swing')`));
     await db.exec("delete from usage_events");
     assert.equal((await db.query("select * from usage_events")).rows.length, LIMITS.free.round + LIMITS.free.swing);
-    // The webhook (service role) marks the player Premium.
+    // The webhook (service role) marks the player Premium: a row written without a plan is Premium.
     await db.exec(`reset role; insert into subscriptions(user_id, stripe_customer_id, status) values ('${user}', 'cus_test', 'active'); set role authenticated;`);
-    await round("round_premium");
+    for (let i = LIMITS.free.round; i < LIMITS.premium.round; i++) await round(`round_p${i}`);
+    await assert.rejects(round("round_over"), limited("premium", "round"));
     for (let i = LIMITS.free.swing; i < LIMITS.premium.swing; i++) await swing(`swing_${i}`);
     await assert.rejects(swing("swing_over"), limited("premium", "swing"));
+    // Personal drills are Pro's alone.
+    const drill = (id: string) => db.exec(`insert into personal_drills(id, drill, requests) values ('${id}', '{"name":"v0"}', '["Coach''s choice"]')`);
+    await assert.rejects(drill("pd_premium"), limited("premium", "drill"));
+    await assert.rejects(db.exec(`reset role; update subscriptions set plan = 'gold'`));
+    // Pro: unlimited rounds, more swings, and personal drills where every new version counts.
+    await db.exec(`reset role; update subscriptions set plan = 'pro'; set role authenticated;`);
+    await round("round_pro");
+    for (let i = LIMITS.premium.swing; i < LIMITS.pro.swing; i++) await swing(`swing_${i}`);
+    await assert.rejects(swing("swing_over"), limited("pro", "swing"));
+    await drill("pd_1");
+    assert.equal((await db.query<{ user_id: string }>("select user_id from personal_drills")).rows[0]!.user_id, user);
+    for (let i = 1; i < LIMITS.pro.drill; i++) await db.exec(`update personal_drills set drill = '{"name":"v${i}"}' where id = 'pd_1'`);
+    await assert.rejects(db.exec(`update personal_drills set drill = '{"name":"one too many"}' where id = 'pd_1'`), limited("pro", "drill"));
+    await assert.rejects(drill("pd_2"), limited("pro", "drill"));
+    // Changing anything but the drill itself costs nothing.
+    await db.exec(`update personal_drills set requests = '["Make it shorter"]' where id = 'pd_1'`);
+    await assert.rejects(db.exec(`update personal_drills set drill = '"not a drill"' where id = 'pd_1'`));
+    await db.exec(`set request.jwt.claim.sub = '${other}'`);
+    assert.equal((await db.query("select * from personal_drills")).rows.length, 0);
+    await assert.rejects(db.exec(`insert into personal_drills(id, user_id, drill) values ('pd_spoof', '${user}', '{}')`));
+    await db.exec(`update personal_drills set drill = '{"name":"hijacked"}'`);
+    await db.exec(`set request.jwt.claim.sub = '${user}'`);
+    assert.equal((await db.query<{ name: string }>("select drill->>'name' as name from personal_drills")).rows[0]!.name, `v${LIMITS.pro.drill - 1}`);
     // A lapsed subscription falls back to Free; last month's use no longer counts.
-    await db.exec(`reset role; update subscriptions set status = 'canceled'; update usage_events set created_at = now() - interval '40 days'; set role authenticated;`);
+    await db.exec(`reset role; update subscriptions set status = 'canceled', plan = 'premium'; update usage_events set created_at = now() - interval '40 days'; set role authenticated;`);
     await swing("swing_next_month");
     // Ask Coach model answers: a daily number per plan, the same as plans.ts.
     const claims = async (count: number) => {
@@ -165,6 +189,9 @@ test("live schema: atomic practice, persistent results, and cross-user isolation
     await db.exec(`reset role; update subscriptions set status = 'active'; set role authenticated;`);
     const more = ASK_PER_DAY.premium - ASK_PER_DAY.free;
     assert.deepEqual(await claims(more + 1), [...Array(more).fill(true), false]);
+    await db.exec(`reset role; update subscriptions set plan = 'pro'; set role authenticated;`);
+    const most = ASK_PER_DAY.pro - ASK_PER_DAY.premium;
+    assert.deepEqual(await claims(most + 1), [...Array(most).fill(true), false]);
     // Yesterday's answers no longer count.
     await db.exec(`reset role; update usage_events set created_at = now() - interval '1 day' where kind = 'ask'; update subscriptions set status = 'canceled'; set role authenticated;`);
     assert.deepEqual(await claims(1), [true]);

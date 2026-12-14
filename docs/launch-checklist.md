@@ -143,15 +143,15 @@ If any step fails, stop and tell Claude.
 
 1. In the Stripe dashboard, finish account activation: business details, bank account and identity.
 2. Turn off **Test mode**.
-3. Create the **Premium** product with a **$9.99 monthly** price. Copy its `price_…` id.
+3. Create the **Premium** product with a **$9.99 monthly** price and the **Pro** product with its monthly price. Copy both `price_…` ids.
 4. Go to **Developers → Webhooks → Add endpoint**:
    - URL: `https://<your domain>/api/stripe/webhook`
    - Events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
    - Copy its signing secret (`whsec_…`). The live secret is different from the test one.
-5. Go to **Settings → Billing → Customer portal** and save it in live mode. Allow cancelling, and updating the payment method.
+5. Go to **Settings → Billing → Customer portal** and save it in live mode. Allow cancelling, updating the payment method, and switching plans between Premium and Pro.
 6. Set your public business name, statement descriptor and support email.
 7. Decide on tax. To collect it, turn on Stripe Tax and tell Claude, because Checkout then needs `automatic_tax`.
-8. In **Vercel → Settings → Environment Variables (Production)**, replace `STRIPE_SECRET_KEY` (`sk_live_…`), `STRIPE_PRICE_ID` and `STRIPE_WEBHOOK_SECRET`.
+8. In **Vercel → Settings → Environment Variables (Production)**, replace `STRIPE_SECRET_KEY` (`sk_live_…`), `STRIPE_PRICE_ID`, `STRIPE_PRO_PRICE_ID` and `STRIPE_WEBHOOK_SECRET`.
 9. In the Supabase SQL editor, run `delete from public.subscriptions;` to remove the test-mode rows. A leftover test customer makes live checkout fail.
 10. Redeploy in Vercel: **Deployments → … → Redeploy**.
 11. Buy Premium once with your own card, then refund yourself in Stripe.

@@ -41,6 +41,13 @@ export type GenerateRequest<T> = {
   images?: string[];
   /** Thinking depth; lower answers sooner. The model's default when omitted. */
   effort?: "low" | "medium" | "high";
+  /** A different model for this one call; the provider's own when omitted. */
+  model?: string;
+  /**
+   * Let the API retry a refused request on a suitable fallback model
+   * (server-side-fallback beta). For models that support it, such as Opus 5.5.
+   */
+  fallbacks?: boolean;
 };
 
 export interface AIProvider {
@@ -99,11 +106,13 @@ export class AnthropicProvider implements AIProvider {
       const { default: Anthropic } = await import("@anthropic-ai/sdk");
       const client = new Anthropic({ apiKey: this.apiKey });
 
+      const model = request.model ?? this.model;
       const message = await client.messages.create({
-        model: this.model,
+        model,
         max_tokens: request.maxTokens ?? 2000,
-        // SDK 0.68 predates `output_config`; the API accepts it.
+        // SDK 0.68 predates `output_config` and `fallbacks`; the API accepts them.
         ...(request.effort ? { output_config: { effort: request.effort } } as object : {}),
+        ...(request.fallbacks ? { fallbacks: "default" } as object : {}),
         system: request.system,
         messages: [
           {
@@ -123,21 +132,29 @@ export class AnthropicProvider implements AIProvider {
             ],
           },
         ],
-      }, requestOptions(request));
+      }, {
+        ...requestOptions(request),
+        ...(request.fallbacks ? { headers: { "anthropic-beta": "server-side-fallback-2026-07-01" } } : {}),
+      });
 
+      // A refusal has no usable text; it falls back like any failure.
+      if ((message.stop_reason as string) === "refusal") {
+        reportError(new Error(`AI refused ${request.name}`));
+        return { data: request.fallback(), source: "rules", model, note: AI_DOWN_NOTE };
+      }
       const text = message.content
         .map((block) => (block.type === "text" ? block.text : ""))
         .join("");
       const parsed = request.schema.safeParse(parseJson(text));
       if (parsed.success) {
-        return { data: parsed.data, source: "ai", model: this.model };
+        return { data: parsed.data, source: "ai", model };
       }
-      reportError(new Error(`AI output failed validation for ${request.name}`));
-      return { data: request.fallback(), source: "rules", model: this.model, note: AI_DOWN_NOTE };
+      reportError(new Error(`AI output failed validation for ${request.name}: ${parsed.error.issues.slice(0, 3).map((issue) => `${issue.path.join(".")} ${issue.message}`).join("; ")}`));
+      return { data: request.fallback(), source: "rules", model, note: AI_DOWN_NOTE };
     } catch (error) {
       // Also where a spending limit lands; players see a plain note, the log keeps the details.
       reportError(error);
-      return { data: request.fallback(), source: "rules", model: this.model, note: AI_DOWN_NOTE };
+      return { data: request.fallback(), source: "rules", model: request.model ?? this.model, note: AI_DOWN_NOTE };
     }
   }
 }

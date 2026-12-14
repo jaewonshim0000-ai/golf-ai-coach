@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { CountBars, DivergingBars, TrendLine } from "@/components/charts";
 import { BaselinePicker } from "@/components/stats/baseline-picker";
 import { UpgradePrompt } from "@/components/billing/plan";
+import { hasStrokesGained } from "@/lib/billing/plans";
 import { DrillPicks } from "@/components/practice/drill-picks";
 import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
 import { roundPicks } from "@/lib/practice/recommend";
@@ -92,8 +93,8 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
     repo.getCourses(user.id),
     repo.getBilling(user.id),
   ]);
-  // Strokes gained is the Premium reading of a round; the classic numbers stay free.
-  const premium = billing.plan === "premium";
+  // Strokes gained is the paid reading of a round; the classic numbers stay free.
+  const premium = hasStrokesGained(billing.plan);
   const simple = simpleView(user, state.profile);
 
   // The classic numbers, from every finished round whichever way it was logged.

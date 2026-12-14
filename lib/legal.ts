@@ -21,4 +21,4 @@ export const LEGAL = {
 
 /** What goes to the AI model, in the player's words; the consent sheet, Profile and the privacy policy say the same. */
 export const AI_SHARED =
-  "your golf profile, the stats from your rounds, practice and swings, the questions you ask, and six still frames from each swing you analyze";
+  "your golf profile, the stats from your rounds, practice and swings, the questions you ask, what you ask for in personal drills, and six still frames from each swing you analyze";

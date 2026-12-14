@@ -1,5 +1,5 @@
 /**
- * Tester accounts with Premium, for a closed test before launch.
+ * Tester accounts with Pro, for a closed test before launch.
  *
  *   $env:SUPABASE_SERVICE_ROLE_KEY = "<service_role key from Supabase → Project Settings → API>"
  *   npm run testers -- you@gmail.com 10
@@ -7,14 +7,14 @@
  * Makes you+tester01@gmail.com … you+tester10@gmail.com: plus-addresses of
  * your own inbox, so any confirmation or password-reset email reaches you, not
  * a stranger. Each is confirmed (no email step) with a random password and
- * Premium: a subscriptions row whose customer id starts with comp_, which
+ * Pro: a subscriptions row whose customer id starts with comp_, which
  * Stripe never sees and the webhook never rewrites. Running it again keeps
- * existing passwords and just grants Premium again.
+ * existing passwords and just grants Pro again (needs migration 0015).
  *
  * The passwords are written to test-accounts.csv (git-ignored), never printed.
  * Hand each tester one line of it. Add --dry-run to see the emails only.
  *
- * To take Premium back before launch, in the Supabase SQL editor:
+ * To take Pro back before launch, in the Supabase SQL editor:
  *   update public.subscriptions set status = 'canceled' where stripe_customer_id like 'comp_%';
  */
 import { randomBytes } from "node:crypto";
@@ -88,6 +88,7 @@ for (const [index, email] of emails.entries()) {
       stripe_customer_id: `${COMP_PREFIX}${id}`,
       stripe_subscription_id: null,
       status: "active",
+      plan: "pro",
       current_period_end: null,
       cancel_at_period_end: false,
       updated_at: new Date().toISOString(),
@@ -95,12 +96,12 @@ for (const [index, email] of emails.entries()) {
     { onConflict: "user_id" },
   );
   if (error) {
-    console.error(`${email}: account ready but Premium not granted: ${error.message}`);
+    console.error(`${email}: account ready but Pro not granted: ${error.message}`);
     failed++;
     continue;
   }
-  rows.push(`${email},${password},Premium`);
-  console.log(`${email}: ready with Premium`);
+  rows.push(`${email},${password},Pro`);
+  console.log(`${email}: ready with Pro`);
 }
 
 writeFileSync("test-accounts.csv", `${rows.join("\n")}\n`, { mode: 0o600 });

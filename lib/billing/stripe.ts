@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import { unstable_cache } from "next/cache";
 import { serviceClient } from "../db/supabase";
 
-import { COMP_PREFIX, formatPrice, planFor, type Price } from "./plans";
+import { COMP_PREFIX, formatPrice, paying, type PaidPlan, type Price, type Prices } from "./plans";
 
 /**
  * Server-only Stripe wiring. The service-role key is used for one table,
@@ -17,6 +17,16 @@ export function billingConfigured(): boolean {
       process.env.SUPABASE_SERVICE_ROLE_KEY &&
       process.env.NEXT_PUBLIC_SUPABASE_URL,
   );
+}
+
+/** Each paid plan's Stripe price id: STRIPE_PRICE_ID is Premium, STRIPE_PRO_PRICE_ID is Pro. */
+export function priceId(plan: PaidPlan): string | undefined {
+  return (plan === "pro" ? process.env.STRIPE_PRO_PRICE_ID : process.env.STRIPE_PRICE_ID) || undefined;
+}
+
+/** The plan a Stripe price belongs to. Anything that is not the Pro price is Premium, as before Pro existed. */
+export function planOfPrice(id: string | null | undefined): PaidPlan {
+  return id && id === process.env.STRIPE_PRO_PRICE_ID ? "pro" : "premium";
 }
 
 let client: Stripe | undefined;
@@ -40,23 +50,32 @@ const cachedPrice = unstable_cache(
   { revalidate: 3600 },
 );
 
-/** Premium's price, cached for an hour; null when billing is not set up or Stripe cannot be reached. */
-export async function premiumPrice(): Promise<Price | null> {
-  if (!billingConfigured()) return null;
-  return cachedPrice(process.env.STRIPE_PRICE_ID!).catch((error) => {
-    console.error("premiumPrice", error);
+/** One plan's price, cached for an hour; null when that plan is not set up or Stripe cannot be reached. */
+async function planPrice(plan: PaidPlan): Promise<Price | null> {
+  const id = priceId(plan);
+  if (!billingConfigured() || !id) return null;
+  return cachedPrice(id).catch((error) => {
+    console.error("planPrice", plan, error);
     return null;
   });
+}
+
+/** Premium's and Pro's prices, as checkout charges them. */
+export async function planPrices(): Promise<Prices> {
+  const [premium, pro] = await Promise.all([planPrice("premium"), planPrice("pro")]);
+  return { premium, pro };
 }
 
 /** The fields the app keeps from a customer's subscriptions (newest first, as Stripe lists them). */
 export function subscriptionRow(subscriptions: Stripe.Subscription[]) {
   // A cancelled old subscription must not hide a live one.
-  const sub = subscriptions.find((s) => planFor(s.status) === "premium") ?? subscriptions[0];
-  const end = sub?.cancel_at ?? sub?.items.data[0]?.current_period_end ?? null;
+  const sub = subscriptions.find((s) => paying(s.status)) ?? subscriptions[0];
+  const item = sub?.items.data[0];
+  const end = sub?.cancel_at ?? item?.current_period_end ?? null;
   return {
     stripe_subscription_id: sub?.id ?? null,
     status: sub?.status ?? null,
+    plan: planOfPrice(item?.price?.id),
     current_period_end: end === null ? null : new Date(end * 1000).toISOString(),
     cancel_at_period_end: Boolean(sub && (sub.cancel_at_period_end || sub.cancel_at)),
     updated_at: new Date().toISOString(),
@@ -83,6 +102,37 @@ export async function syncCheckout(sessionId: string, userId: string): Promise<v
   if (session.client_reference_id === userId && typeof session.customer === "string") {
     await syncCustomer(session.customer);
   }
+}
+
+/** Re-read the player's own subscription, e.g. on return from switching plans in the billing portal. */
+export async function syncUser(userId: string): Promise<void> {
+  const { data, error } = await admin().from("subscriptions").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
+  if (error) throw new Error(`syncUser: ${error.message}`);
+  if (data && !data.stripe_customer_id.startsWith(COMP_PREFIX)) await syncCustomer(data.stripe_customer_id);
+}
+
+/**
+ * A billing-portal page that confirms moving the player's live subscription to
+ * another plan's price, with Stripe's own proration preview. Null when there
+ * is no single-item subscription to move.
+ */
+export async function switchPlanUrl(customerId: string, plan: PaidPlan, returnUrl: string, doneUrl: string): Promise<string | null> {
+  const price = priceId(plan);
+  if (!price) return null;
+  const { data } = await stripe().subscriptions.list({ customer: customerId, status: "all", limit: 10 });
+  const sub = data.find((s) => paying(s.status));
+  const item = sub?.items.data.length === 1 ? sub.items.data[0] : undefined;
+  if (!sub || !item || item.price.id === price) return null;
+  const session = await stripe().billingPortal.sessions.create({
+    customer: customerId,
+    return_url: returnUrl,
+    flow_data: {
+      type: "subscription_update_confirm",
+      subscription_update_confirm: { subscription: sub.id, items: [{ id: item.id, price, quantity: 1 }] },
+      after_completion: { type: "redirect", redirect: { return_url: doneUrl } },
+    },
+  });
+  return session.url;
 }
 
 /** The player's Stripe customer, created on their first checkout. */

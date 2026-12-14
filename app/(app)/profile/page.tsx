@@ -23,7 +23,8 @@ import {
 import { getProvider } from "@/lib/ai/provider";
 import * as repo from "@/lib/db/repo";
 import { AI_SHARED } from "@/lib/legal";
-import { billingConfigured, syncCheckout } from "@/lib/billing/stripe";
+import { billingConfigured, syncCheckout, syncUser } from "@/lib/billing/stripe";
+import { PLAN_NAMES } from "@/lib/billing/plans";
 import { loadPlayerState } from "@/lib/player-state";
 import { simpleView } from "@/lib/simple-view";
 
@@ -33,6 +34,7 @@ export const dynamic = "force-dynamic";
 const NOTICES = new Map([
   ["unavailable", "Billing is not set up yet."],
   ["error", "Could not open Stripe. Please try again."],
+  ["switched", "Your plan has changed."],
 ]);
 
 export default async function ProfilePage({
@@ -47,11 +49,14 @@ export default async function ProfilePage({
   if (checkout && billingConfigured()) {
     // The webhook catches up if this fails.
     await syncCheckout(search.checkout!, user.id).catch((error) => console.error("checkout sync", error));
+  } else if (search.billing === "switched" && billingConfigured()) {
+    // Back from moving to another plan in Stripe; the webhook catches up if this fails.
+    await syncUser(user.id).catch((error) => console.error("plan switch sync", error));
   }
   const [state, billing] = await Promise.all([loadPlayerState(user.id), repo.getBilling(user.id)]);
   const notice = checkout
-    ? billing.plan === "premium"
-      ? "Welcome to Premium."
+    ? billing.plan !== "free"
+      ? `Welcome to ${PLAN_NAMES[billing.plan]}.`
       : "Payment received. Your plan updates in a moment; refresh to check."
     : (NOTICES.get(search.billing ?? "") ?? null);
 

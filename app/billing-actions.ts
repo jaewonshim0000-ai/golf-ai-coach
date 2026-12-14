@@ -4,8 +4,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import * as repo from "@/lib/db/repo";
-import { planFor } from "@/lib/billing/plans";
-import { billingConfigured, customerFor, stripe } from "@/lib/billing/stripe";
+import { paying, type PaidPlan } from "@/lib/billing/plans";
+import { billingConfigured, customerFor, priceId, stripe, switchPlanUrl } from "@/lib/billing/stripe";
 
 /** Where Stripe sends the player back to: the address they are using now. */
 async function origin(): Promise<string> {
@@ -14,33 +14,44 @@ async function origin(): Promise<string> {
 }
 
 /**
- * Stripe-hosted pages for the signed-in player: checkout to upgrade, or the
- * customer portal to change card, see invoices or cancel. A player who already
- * has Premium is sent to the portal, so a second click never buys twice.
+ * Stripe-hosted pages for the signed-in player: checkout to subscribe to a
+ * plan, or the customer portal to change card, see invoices or cancel. A
+ * player who already pays never checks out twice: asking for another plan
+ * opens Stripe's confirm page for moving their subscription to it, and
+ * anything else opens the portal.
  */
-async function billingPage(want: "upgrade" | "manage"): Promise<never> {
+async function billingPage(want: "upgrade" | "manage", plan: PaidPlan = "premium"): Promise<never> {
   const user = await repo.currentUser();
   if (!user) redirect("/login");
-  if (repo.mode() !== "supabase" || !billingConfigured()) redirect("/profile?billing=unavailable#plan");
+  if (repo.mode() !== "supabase" || !billingConfigured() || !priceId(plan)) redirect("/profile?billing=unavailable#plan");
 
   let url: string | null;
   try {
     const customer = await customerFor(user);
     const base = await origin();
-    url =
-      want === "manage" || planFor(customer.status) === "premium"
-        ? (await stripe().billingPortal.sessions.create({ customer: customer.id, return_url: `${base}/profile#plan` })).url
-        : (
-            await stripe().checkout.sessions.create({
-              mode: "subscription",
-              customer: customer.id,
-              client_reference_id: user.id,
-              line_items: [{ price: process.env.STRIPE_PRICE_ID!, quantity: 1 }],
-              allow_promotion_codes: true,
-              success_url: `${base}/profile?checkout={CHECKOUT_SESSION_ID}#plan`,
-              cancel_url: `${base}/profile#plan`,
-            })
-          ).url;
+    const portal = async () =>
+      (await stripe().billingPortal.sessions.create({ customer: customer.id, return_url: `${base}/profile#plan` })).url;
+    if (want === "manage") url = await portal();
+    else if (paying(customer.status)) {
+      // Moving between plans; when Stripe can't show that page, the portal still can.
+      url = await switchPlanUrl(customer.id, plan, `${base}/profile#plan`, `${base}/profile?billing=switched#plan`)
+        .catch((error) => {
+          console.error("switchPlan", error);
+          return null;
+        }) ?? (await portal());
+    } else {
+      url = (
+        await stripe().checkout.sessions.create({
+          mode: "subscription",
+          customer: customer.id,
+          client_reference_id: user.id,
+          line_items: [{ price: priceId(plan)!, quantity: 1 }],
+          allow_promotion_codes: true,
+          success_url: `${base}/profile?checkout={CHECKOUT_SESSION_ID}#plan`,
+          cancel_url: `${base}/profile#plan`,
+        })
+      ).url;
+    }
   } catch (error) {
     console.error("billing", error);
     url = null;
@@ -48,8 +59,9 @@ async function billingPage(want: "upgrade" | "manage"): Promise<never> {
   redirect(url ?? "/profile?billing=error#plan");
 }
 
-export async function upgradeAction(): Promise<void> {
-  await billingPage("upgrade");
+/** The form says which plan: a hidden `plan` field, "premium" or "pro". */
+export async function upgradeAction(formData: FormData): Promise<void> {
+  await billingPage("upgrade", formData.get("plan") === "pro" ? "pro" : "premium");
 }
 
 export async function manageBillingAction(): Promise<void> {

@@ -104,9 +104,9 @@ Reply with JSON only, in this shape:
 /** What a single camera cannot see; a claim about it is dropped however the prompt is followed. Fix steps may still use it as a feel. */
 const UNSEEN = /\b(weight|pressure|club ?face|face angle|club ?path|swing path|clubhead speed|swing speed|ball speed|ball flight)\b/i;
 
-const numbers = (value: string) => [...value.matchAll(/-?\d+(?:\.\d+)?/g)].map((match) => Number(match[0]));
+export const numbers = (value: string) => [...value.matchAll(/-?\d+(?:\.\d+)?/g)].map((match) => Number(match[0]));
 /** Every figure the coach quotes must be one it was given, allowing rounding and a dropped sign. Small counts are free. */
-function grounded(value: string, known: number[]) {
+export function grounded(value: string, known: number[]) {
   return numbers(value).map(Math.abs).every((n) => (Number.isInteger(n) && n <= 10) ||
     known.some((k) => Math.abs(n - k) <= 0.051 || (Number.isInteger(n) && Math.abs(n - k) < 1)));
 }

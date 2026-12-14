@@ -71,11 +71,12 @@ export default function PrivacyPage() {
             <strong>Vercel</strong> hosts the app and its servers.
           </li>
           <li>
-            <strong>Stripe</strong> takes Premium payments and holds your card and invoices.
+            <strong>Stripe</strong> takes Premium and Pro payments and holds your card and invoices.
           </li>
           <li>
             <strong>Anthropic</strong> writes coaching text. To do that it receives your golf profile, the statistics we
-            computed from your rounds, practice and swings, and any question you ask the coach. For swing feedback it also
+            computed from your rounds, practice and swings, any question you ask the coach, and what you ask for in a
+            personal drill. For swing feedback it also
             receives six still frames from that swing, with the tracked body points drawn on them, but never the video
             file, your email or your name. Anthropic does not train its models on this data. We ask before sending
             Anthropic anything, and you can change your answer any time in Profile → AI coaching. If you say no, the app

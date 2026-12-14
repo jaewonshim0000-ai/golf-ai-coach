@@ -25,8 +25,11 @@ export async function GET() {
     repo.getSwingFindings(user.id),
     repo.getSwingMeasurements(user.id),
   ]);
-  // Missing until migration 0014 is applied; the rest of the export doesn't wait on it.
-  const feedback = await repo.getMyFeedback(user.id).catch(() => []);
+  // Missing until migrations 0014 and 0015 are applied; the rest of the export doesn't wait on them.
+  const [feedback, personalDrills] = await Promise.all([
+    repo.getMyFeedback(user.id).catch(() => []),
+    repo.getPersonalDrills(user.id).catch(() => []),
+  ]);
 
   // Same shape as version 1: each session with its blocks and results.
   const practice = extras.practice
@@ -54,6 +57,7 @@ export async function GET() {
     swing_findings: swingFindings,
     swing_measurements: swingMeasurements,
     swing_analyses: extras.swingAnalyses,
+    personal_drills: personalDrills,
     subscription: extras.subscription,
     usage_events: extras.usage,
     feedback,

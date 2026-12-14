@@ -10,6 +10,7 @@ import type {
 } from "../../types/practice";
 import type { PoseModel } from "../golf/pose";
 import type { Feedback } from "../feedback";
+import type { PersonalDrill } from "../practice/personal-drill";
 import { demoData, DEMO_USER_ID } from "../seed/demo-player";
 
 /**
@@ -40,6 +41,9 @@ export type DemoStore = {
   /** The demo player's simple-view choice; null follows their experience level. */
   simpleView?: boolean | null;
   feedback: Feedback[];
+  personalDrills: PersonalDrill[];
+  /** When each personal drill was written or changed, for the month's count. */
+  personalDrillUses: string[];
 };
 
 declare global {
@@ -66,6 +70,8 @@ function create(): DemoStore {
     practiceDrillPriorities: [],
     aiConsent: null,
     feedback: [],
+    personalDrills: [],
+    personalDrillUses: [],
   };
 }
 

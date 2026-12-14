@@ -4,6 +4,79 @@ Written 2026-12-02 against `main` at `0efaa71` (after PR #52). It lists what is 
 
 The phone apps load the website, so every website step below also fixes the apps. Do Part 1 first.
 
+## Update on 2026-12-13: App Store in-app purchase
+
+The iPhone app now sells Premium and Pro with Apple In-App Purchase (option C below), so 1.0.0 can earn money from the first day. RevenueCat checks Apple's receipts. The server copies each player's plan into `public.subscriptions`, so the database limits work the same as for Stripe. **No new SQL.** App Store rows use the customer id `appstore_<user id>`, like tester rows use `comp_`. Android still sells nothing (the TWA can't use the plugin). The website keeps Stripe until you decide to drop it.
+
+Until `NEXT_PUBLIC_REVENUECAT_IOS_KEY` is set and the iPhone build has the plugin, the app behaves as before and sells nothing. So the code is safe to deploy first.
+
+### Your steps, in order
+
+**1. Apple: agreements and money** (App Store Connect)
+
+1. **Business → Agreements:** accept the **Paid Apps** agreement, and add your bank account and tax form (W-9 in the US). Purchases, even sandbox test ones, don't work until it shows **Active**.
+2. Apply to the **App Store Small Business Program** (developer.apple.com/app-store/small-business-program). Apple then takes 15% instead of 30%.
+
+**2. Apple: the two subscriptions** (App Store Connect → your app → Monetization → Subscriptions)
+
+1. Create a subscription group named **GolfDoc**.
+2. Add two subscriptions to it. The product ids must be exactly these; they are in `lib/billing/plans.ts`:
+
+| | Product ID | Duration | Level in group | Price |
+|---|---|---|---|---|
+| Pro | `com.golfaicoach.pro.monthly` | 1 month | 1 (top) | yours to choose |
+| Premium | `com.golfaicoach.premium.monthly` | 1 month | 2 | $9.99, like the website |
+
+   Pro must rank above Premium, so Apple treats Premium → Pro as an upgrade, charges the difference and starts Pro at once.
+3. Give each one a display name, a description and a review screenshot (the Plans screen).
+
+**3. Apple: a key for RevenueCat**
+
+Go to **Users and Access → Integrations → In-App Purchase** and generate a key. Download the `.p8` file (Apple allows only one download). Note the Key ID and the Issuer ID.
+
+**4. RevenueCat** (revenuecat.com; free until your revenue is meaningful)
+
+1. Create a project **GolfDoc**, then add an **App Store** app with bundle id `com.golfaicoach.app`. Upload the In-App Purchase key from step 3.
+2. **Products:** import the two subscriptions.
+3. **Entitlements:** create `premium` (attach the Premium product) and `pro` (attach the Pro product). The names must be exactly these.
+4. **Offerings:** in the **default** offering (it must be "current"), add two packages, one with each product. Package names don't matter; the app finds products by id.
+5. **Apple Server Notifications:** RevenueCat shows a URL. Paste it into App Store Connect → App Information → **App Store Server Notifications** (Production and Sandbox, Version 2), so cancellations and refunds reach RevenueCat at once.
+6. **API keys:**
+   - Copy the App Store app's **public** key (`appl_…`).
+   - Create a **secret** key, API version **V1** (`sk_…`).
+7. **Integrations → Webhooks:** add a webhook.
+   - URL: `https://<domain>/api/revenuecat/webhook`
+   - Authorization header: a long random string. Make one in PowerShell with `[guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")`.
+   - Environment: both production and sandbox (TestFlight and App Review buy in sandbox).
+
+**5. Vercel → Settings → Environment Variables (Production), then redeploy**
+
+| Variable | Value |
+|---|---|
+| `NEXT_PUBLIC_REVENUECAT_IOS_KEY` | the `appl_…` public key |
+| `REVENUECAT_SECRET_KEY` | the `sk_…` secret key |
+| `REVENUECAT_WEBHOOK_AUTH` | the same random string as the webhook's Authorization header |
+
+**6. Supabase and merging**
+
+This builds on the Pro plan (PR #73). In order:
+1. Run `supabase/migrations/0015_pro_plan.sql` in the SQL editor.
+2. Merge PR #73.
+3. Merge this PR.
+
+The Stripe Pro price (`STRIPE_PRO_PRICE_ID`) only matters if the website keeps selling.
+
+**7. Test on your iPhone with TestFlight**
+
+Run **Actions → TestFlight**, install the build, sign in with a Free account. TestFlight purchases are free sandbox purchases with your own Apple ID.
+- Buy Premium. Profile → Plan should show Premium within a few seconds.
+- Upgrade to Pro. Apple's sheet shows it as an upgrade.
+- Delete the app, reinstall, sign in, tap **Restore purchases**.
+- In RevenueCat → Customers, your account id should show the purchases. In Vercel's logs, `/api/revenuecat/webhook` should answer 200.
+- Sandbox months last 5 minutes, so you can watch a renewal and an expiry happen.
+
+**8. Submit 1.0.0** with both subscriptions added on the version page (see `mobile/ios/store/listing.md`). Add `Terms of use: https://<domain>/terms` to the end of the App Store description; guideline 3.1.2 asks for it.
+
 ## Update on 2026-12-10: GolfDoc
 
 - The app is now called **GolfDoc** on the website, both phone apps, the store listings, the link preview image and the Play feature graphic. The package and bundle ID stay `com.golfaicoach.app`, and the web address stays the same.
@@ -253,6 +326,8 @@ Apple and Google take a fee on digital subscriptions sold inside their apps. The
   - The biggest build: weeks, and native code in both apps.
 
 Starting with A, and adding B or C if store sales matter, is the lowest-risk path.
+
+**2026-12-13: option C is built for the iPhone** (see the update at the top). Android still uses option A.
 
 **Option A is built.** Inside the store apps, every Upgrade, Manage billing and Pricing button or link is hidden (the `web-only` class, flagged in `app/layout.tsx`), and the iOS app no longer opens Stripe pages. Since 2026-12-09 the store apps also hide the upgrade popup, the "Upgrade to Premium …" sentences and the Premium badges. The database's limit message still contains the words. The app hides them on screen (`PlanMessage` in `components/billing/plan.tsx`), so no migration is needed. The website is unchanged.
 

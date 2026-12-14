@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, LocateFixed, Sparkles } from "lucide-react";
 
+import { AppStorePrice, AppStoreTerms } from "@/components/billing/app-store";
 import { ManageBillingButton, PlanTable, UpgradeButton } from "@/components/billing/plan";
 import { ButtonLink, Card, InkCard, RoundButton, ScreenTitle, StatCircle, TopBar } from "@/components/ui/primitives";
 import { ASK_PER_DAY, LIMITS, PLAN_NAMES, type Billing, type PaidPlan, type Plan, type Price } from "@/lib/billing/plans";
@@ -13,7 +14,8 @@ export const metadata: Metadata = {
   description: "GolfDoc is free to start. Premium adds more swing analyses and rounds and the full strokes-gained breakdown; Pro adds drills designed for you.",
 };
 
-const FAQ: [question: string, answer: string][] = [
+/** Question, answer, and the iPhone app's answer where paying differs there (App Store, not Stripe). */
+const FAQ: [question: string, answer: string, iphone?: string][] = [
   [
     "What is strokes gained?",
     "A way of scoring every shot against how a benchmark golfer would do from the same spot. A drive that leaves you better placed than a 10 handicap would be gains strokes; a three-putt loses them. Added up by club, distance and part of the game, it shows where your strokes really go.",
@@ -29,10 +31,12 @@ const FAQ: [question: string, answer: string][] = [
   [
     "Can I cancel?",
     "Any time, from Profile → Manage billing. You keep your plan until the end of the month you paid for, then go back to Free with all your data.",
+    "Any time, in Settings → your name → Subscriptions on your iPhone. You keep your plan until the end of the month you paid for, then go back to Free with all your data.",
   ],
   [
     "How do I pay?",
     "By card, through Stripe. Premium and Pro are billed monthly in advance, plus any tax that applies. We never see your card number.",
+    "Through your Apple ID, like any App Store purchase. Premium and Pro are billed monthly in advance. We never see your payment details.",
   ],
   [
     "What is a personal drill?",
@@ -41,6 +45,7 @@ const FAQ: [question: string, answer: string][] = [
   [
     "Can I move from Premium to Pro?",
     "Yes, from Profile → Plan. The change is immediate, and Stripe shows any charge or credit for the rest of the month before you confirm.",
+    "Yes, from Profile → Plan. The change is immediate, and Apple refunds the unused part of your Premium month.",
   ],
 ];
 
@@ -77,11 +82,15 @@ function ComingSoon() {
 
 const current = "dsp flex h-14 items-center justify-center rounded-full text-[13px]";
 
-function PriceLine({ price, dark }: { price: Price | null; dark?: boolean }) {
+/** The website's Stripe price, or in the iPhone app the App Store's own price for the player's country. */
+function PriceLine({ plan, price, dark }: { plan: PaidPlan; price: Price | null; dark?: boolean }) {
+  const per = dark ? "text-[14px] text-white/70" : "text-[14px] text-fg-muted";
   return (
     <p className="flex items-baseline gap-2">
-      <span className="font-display text-[44px] leading-none">{price?.amount ?? "Monthly"}</span>
-      {price ? <span className={dark ? "text-[14px] text-white/70" : "text-[14px] text-fg-muted"}>a {price.interval}</span> : null}
+      <span className="stripe-only font-display text-[44px] leading-none">{price?.amount ?? "Monthly"}</span>
+      {price ? <span className={`stripe-only ${per}`}>a {price.interval}</span> : null}
+      <AppStorePrice plan={plan} className="font-display text-[44px] leading-none" />
+      <span className={`ios-only ${per}`}>a month</span>
     </p>
   );
 }
@@ -101,7 +110,7 @@ function PaidAction({ target, billing, dark }: { target: PaidPlan; billing: Bill
     return (
       <>
         <p className={`${current} ${dark ? "bg-white/10 text-white/80" : "bg-surface-2 text-fg-muted"}`}>Your plan</p>
-        {billing.comp ? null : <ManageBillingButton size="lg" variant={dark ? "onHeroSolid" : "secondary"} />}
+        {billing.comp ? null : <ManageBillingButton size="lg" variant={dark ? "onHeroSolid" : "secondary"} appStore={billing.appStore} />}
       </>
     );
   }
@@ -110,7 +119,7 @@ function PaidAction({ target, billing, dark }: { target: PaidPlan; billing: Bill
   return (
     <>
       <UpgradeButton size="lg" plan={target} />
-      <p className={note}>
+      <p className={`stripe-only ${note}`}>
         {billing.plan === "free"
           ? "Renews every month until you cancel. Cancel any time in Profile → Manage billing."
           : "Starts now. Stripe shows the difference for this month before you confirm."}
@@ -161,7 +170,7 @@ export default async function PricingPage() {
         <Card className="flex flex-col gap-5 p-5">
           <div className="flex flex-col gap-1.5">
             <h2 className="dsp text-[12px] tracking-[0.1em] text-accent">{PLAN_NAMES.premium}</h2>
-            <PriceLine price={prices.premium} />
+            <PriceLine plan="premium" price={prices.premium} />
             <p className="text-[13px] text-fg-muted">For players who practice and play every week. Strokes gained included.</p>
           </div>
           <Numbers plan="premium" tone="stone" />
@@ -173,7 +182,7 @@ export default async function PricingPage() {
         <InkCard className="flex flex-col gap-5 p-5">
           <div className="flex flex-col gap-1.5">
             <h2 className="dsp text-[12px] tracking-[0.1em] text-gold">{PLAN_NAMES.pro}</h2>
-            <PriceLine price={prices.pro} dark />
+            <PriceLine plan="pro" price={prices.pro} dark />
             <p className="text-[13px] text-white/70">Everything in Premium, the most of it, and a coach that designs drills for you.</p>
           </div>
           <Numbers plan="pro" tone="white" />
@@ -197,6 +206,8 @@ export default async function PricingPage() {
         </InkCard>
       </div>
 
+      {billing && billing.plan !== "pro" && !billing.comp ? <AppStoreTerms /> : null}
+
       <ComingSoon />
 
       <Card className="flex flex-col gap-3 p-5">
@@ -206,10 +217,19 @@ export default async function PricingPage() {
       <section className="flex flex-col gap-3">
         <h2 className="dsp text-[22px] leading-none">Questions</h2>
         <dl className="flex flex-col gap-4 text-[15px] leading-relaxed">
-          {FAQ.map(([question, answer]) => (
+          {FAQ.map(([question, answer, iphone]) => (
             <div key={question}>
               <dt className="font-semibold">{question}</dt>
-              <dd className="text-fg-muted">{answer}</dd>
+              <dd className="text-fg-muted">
+                {iphone ? (
+                  <>
+                    <span className="stripe-only">{answer}</span>
+                    <span className="ios-only">{iphone}</span>
+                  </>
+                ) : (
+                  answer
+                )}
+              </dd>
             </div>
           ))}
         </dl>

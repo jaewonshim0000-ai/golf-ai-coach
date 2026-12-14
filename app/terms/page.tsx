@@ -50,10 +50,18 @@ export default function TermsPage() {
         <ul>
           <li>Premium and Pro are billed monthly, in advance, at the price shown at checkout, plus any tax that applies.</li>
           <li>
-            It renews every month until you cancel. Cancel any time on our website from Profile → Manage billing (the phone apps
-            do not handle billing). You keep your plan until the
-            end of the month you paid for, and then return to Free with your data intact. Moving between Premium and Pro takes
-            effect at once; Stripe shows any charge or credit before you confirm.
+            It renews every month until you cancel. You keep your plan until the end of the month you paid for, and then return
+            to Free with your data intact.
+          </li>
+          <li>
+            <strong>Bought on our website:</strong> Stripe takes the payment. Cancel any time from Profile → Manage billing.
+            Moving between Premium and Pro takes effect at once; Stripe shows any charge or credit before you confirm.
+          </li>
+          <li>
+            <strong>Bought in the iPhone app:</strong> Apple takes the payment through your Apple ID, and Apple&apos;s Media
+            Services terms apply to it as well. It renews automatically unless you cancel at least 24 hours before the end of the
+            month, in Settings → your name → Subscriptions. Apple handles refunds for these purchases. Deleting your GolfDoc
+            account does not cancel them.
           </li>
           <li>If a renewal payment fails, your paid plan stops until the payment goes through.</li>
           <li>Refunds: {LEGAL.refunds}.</li>
@@ -94,7 +102,7 @@ export default function TermsPage() {
 
       <Section title="Ending this agreement">
         <p>
-          You can stop at any time: Profile → Delete account removes your data and cancels Premium at once, with no refund
+          You can stop at any time: Profile → Delete account removes your data and cancels a plan bought on our website at once (cancel a plan bought in the iPhone app in your iPhone&apos;s Settings), with no refund
           of the current month unless the refund terms above say otherwise. We may end the service with at least 30
           days&apos; notice, and will give you time to download your data.
         </p>

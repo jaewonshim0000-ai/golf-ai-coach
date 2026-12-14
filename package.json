@@ -18,7 +18,9 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.68.0",
+    "@capacitor/core": "8.6.3",
     "@mediapipe/tasks-vision": "^1.0.1",
+    "@revenuecat/purchases-capacitor": "^15.2.0",
     "@sentry/nextjs": "^11.17.0",
     "@supabase/ssr": "^0.7.0",
     "@supabase/supabase-js": "^2.58.0",

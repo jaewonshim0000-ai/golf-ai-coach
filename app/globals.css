@@ -456,10 +456,17 @@ body {
 }
 
 /*
-  Inside the Play Store and App Store apps (flagged in app/layout.tsx) nothing
-  may sell Premium or link to where it is sold: the stores require their own
-  payments for that. Players subscribe on the website instead.
+  Inside the store apps that can't sell (flagged data-store-app in
+  app/layout.tsx: Android, and iPhone before in-app purchase is set up)
+  nothing may sell Premium or link to where it is sold: the stores require
+  their own payments for that.
+
+  The iPhone app with in-app purchase (data-ios-app) shows the selling, but
+  never Stripe: `.stripe-only` is the website's checkout, prices and billing
+  words, `.ios-only` the App Store's.
 */
-[data-store-app] .web-only {
+[data-store-app] .web-only,
+[data-ios-app] .stripe-only,
+html:not([data-ios-app]) .ios-only {
   display: none !important;
 }

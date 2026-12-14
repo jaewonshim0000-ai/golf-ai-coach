@@ -49,10 +49,15 @@ export default function SupportPage() {
           </li>
           <li>
             <strong>Delete your account:</strong> Profile → Delete account removes your account, videos and records at once,
-            and stops any Premium or Pro billing.
+            and stops Premium or Pro bought on this website.
           </li>
-          <li className="web-only">
-            <strong>Premium and Pro billing:</strong> on this website, Profile → Manage billing changes your card or
+          <li>
+            <strong>Bought in the iPhone app:</strong> change or cancel Premium and Pro in Settings → your name →
+            Subscriptions. Deleting your account doesn&apos;t cancel them. On a new phone, Profile → Plan → Restore purchases
+            brings your plan back.
+          </li>
+          <li className="web-only stripe-only">
+            <strong>Bought on this website:</strong> Profile → Manage billing changes your card or
             cancels, and Profile → Upgrade to Pro moves you up. You keep your plan until the end of the month you paid for.
           </li>
         </ul>

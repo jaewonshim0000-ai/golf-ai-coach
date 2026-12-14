@@ -32,6 +32,29 @@ export const LIMIT_ERROR = "GC402";
  */
 export const COMP_PREFIX = "comp_";
 
+/**
+ * A plan bought in the iPhone app with Apple In-App Purchase: the row's
+ * customer is this prefix plus the player's id, and RevenueCat (not Stripe)
+ * says whether it is paid. See lib/billing/appstore.ts.
+ */
+export const APPSTORE_PREFIX = "appstore_";
+
+/** Whether a subscriptions row's customer is a real Stripe customer, not a comp or App Store row. */
+export const stripeCustomer = (id: string) => !id.startsWith(COMP_PREFIX) && !id.startsWith(APPSTORE_PREFIX);
+
+/**
+ * The App Store product for each plan, one monthly auto-renewing subscription
+ * each, in one subscription group (Pro ranked above Premium, so Apple handles
+ * moving between them). Create them in App Store Connect with exactly these ids.
+ */
+export const APP_STORE_PRODUCTS: Record<"premium" | "pro", string> = {
+  premium: "com.golfaicoach.premium.monthly",
+  pro: "com.golfaicoach.pro.monthly",
+};
+
+/** Where an iPhone player changes or cancels an App Store subscription. */
+export const APP_STORE_MANAGE_URL = "https://apps.apple.com/account/subscriptions";
+
 /** Whether a Stripe subscription status counts as paying. */
 export const paying = (status: string | null | undefined) => status === "active" || status === "trialing";
 
@@ -50,6 +73,8 @@ export type Billing = {
   cancelAtPeriodEnd: boolean;
   /** Premium given free (COMP_PREFIX): there is no Stripe billing to manage. */
   comp?: boolean;
+  /** Bought in the iPhone app (APPSTORE_PREFIX): changed and cancelled in the App Store, not Stripe. */
+  appStore?: boolean;
   used: Record<Metered, number>;
 };
 

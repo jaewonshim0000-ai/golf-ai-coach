@@ -58,8 +58,14 @@ export const viewport: Viewport = {
  * never flash. Android's TWA opens with an android-app:// referrer, the iOS
  * shell injects window.Capacitor; sessionStorage keeps the flag for the rest
  * of the app's session, which the website in a browser tab never shares.
+ *
+ * The iPhone app sells with Apple In-App Purchase once it has the purchases
+ * plugin and RevenueCat's key is set: it gets data-ios-app instead, which
+ * shows the selling and swaps Stripe for the App Store (globals.css). An
+ * older build without the plugin, or no key, keeps the no-selling flag.
  */
-const STORE_APP = `try{var s=sessionStorage;if(s.storeApp||document.referrer.indexOf("android-app://com.golfaicoach.app")===0||window.Capacitor){s.storeApp=1;document.documentElement.setAttribute("data-store-app","")}}catch(e){}`;
+const IAP = Boolean(process.env.NEXT_PUBLIC_REVENUECAT_IOS_KEY);
+const STORE_APP = `try{var s=sessionStorage,c=window.Capacitor;if(${IAP}&&c&&(c.PluginHeaders||[]).some(function(p){return p.name==="Purchases"}))s.storeApp="ios";else if(!s.storeApp&&(document.referrer.indexOf("android-app://com.golfaicoach.app")===0||c))s.storeApp=1;if(s.storeApp)document.documentElement.setAttribute(s.storeApp==="ios"?"data-ios-app":"data-store-app","")}catch(e){}`;
 
 /**
  * Tapping a number box selects the whole number, so typing replaces it and one

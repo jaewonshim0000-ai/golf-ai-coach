@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import { unstable_cache } from "next/cache";
 import { serviceClient } from "../db/supabase";
 
-import { COMP_PREFIX, formatPrice, paying, type PaidPlan, type Price, type Prices } from "./plans";
+import { formatPrice, stripeCustomer, paying, type PaidPlan, type Price, type Prices } from "./plans";
 
 /**
  * Server-only Stripe wiring. The service-role key is used for one table,
@@ -108,7 +108,7 @@ export async function syncCheckout(sessionId: string, userId: string): Promise<v
 export async function syncUser(userId: string): Promise<void> {
   const { data, error } = await admin().from("subscriptions").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
   if (error) throw new Error(`syncUser: ${error.message}`);
-  if (data && !data.stripe_customer_id.startsWith(COMP_PREFIX)) await syncCustomer(data.stripe_customer_id);
+  if (data && stripeCustomer(data.stripe_customer_id)) await syncCustomer(data.stripe_customer_id);
 }
 
 /**
@@ -140,15 +140,24 @@ export async function customerFor(user: { id: string; email: string }): Promise<
   const db = admin();
   const { data, error } = await db.from("subscriptions").select("stripe_customer_id,status").eq("user_id", user.id).maybeSingle();
   if (error) throw new Error(`customerFor: ${error.message}`);
-  if (data) return { id: data.stripe_customer_id, status: data.status };
+  // A paid comp or App Store row is returned as it is; the caller sends that player elsewhere.
+  if (data && (stripeCustomer(data.stripe_customer_id) || paying(data.status))) {
+    return { id: data.stripe_customer_id, status: data.status };
+  }
   // Stripe replays the same customer for this key for 24 h, so a double click cannot make two.
   const customer = await stripe().customers.create(
     { email: user.email || undefined, metadata: { user_id: user.id } },
     { idempotencyKey: `customer-${user.id}` },
   );
+  // A lapsed App Store or comp row gives way to the new Stripe customer.
   const { error: insertError } = await db
     .from("subscriptions")
-    .upsert({ user_id: user.id, stripe_customer_id: customer.id }, { onConflict: "user_id", ignoreDuplicates: true });
+    .upsert(
+      data
+        ? { user_id: user.id, stripe_customer_id: customer.id, stripe_subscription_id: null, status: null, current_period_end: null, cancel_at_period_end: false }
+        : { user_id: user.id, stripe_customer_id: customer.id },
+      { onConflict: "user_id", ignoreDuplicates: !data },
+    );
   if (insertError) throw new Error(`customerFor: ${insertError.message}`);
   return { id: customer.id, status: null };
 }
@@ -158,7 +167,7 @@ export async function deleteCustomer(userId: string): Promise<void> {
   if (!billingConfigured()) return;
   const { data, error } = await admin().from("subscriptions").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
   if (error) throw new Error(`deleteCustomer: ${error.message}`);
-  if (!data || data.stripe_customer_id.startsWith(COMP_PREFIX)) return;
+  if (!data || !stripeCustomer(data.stripe_customer_id)) return;
   try {
     await stripe().customers.del(data.stripe_customer_id);
   } catch (cause) {

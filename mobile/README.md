@@ -157,10 +157,11 @@ it; nothing in the app is lost. A free ID can hold 3 such apps at a time.
 
 - **Guideline 4.2, minimum functionality.** Apple rejects apps that are "just a
   website". The camera-driven swing analysis helps, but expect questions.
-- **Guideline 3.1.1, in-app purchase.** The store apps don't sell Premium: every
-  Upgrade, Manage billing and Pricing button is hidden inside them (option A in
-  `docs/launch-checklist.md`). Players subscribe on the website and Premium works in the
-  app too.
+- **Guideline 3.1.1, in-app purchase.** The iPhone app sells Premium and Pro with Apple
+  In-App Purchase through RevenueCat (`@revenuecat/purchases-capacitor`, already in
+  `package.json` and `Package.swift`). The site shows the App Store buttons once it sees the
+  plugin and `NEXT_PUBLIC_REVENUECAT_IOS_KEY` is set. Before that, and in the Android app,
+  nothing is sold. Setup: "App Store in-app purchase" in `docs/launch-checklist.md`.
 - **Email links.** Sign-up confirmation and password-reset links open in Safari, not the
   app. The player then signs in inside the app with their password. Making them open the
   app needs Universal Links (an `apple-app-site-association` file plus an Associated

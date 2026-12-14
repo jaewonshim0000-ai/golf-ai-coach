@@ -22,7 +22,7 @@ import type { PoseModel } from "../golf/pose";
 import { compactMotionModel, expandMotionModel } from "../golf/motion-storage";
 import { readSwingReference, swingReferenceSchema, type SwingReference, type SwingReferenceMetadata } from "../golf/swing-reference";
 import { DEMO_USER_ID, newId, store } from "./demo-store";
-import { ASK_PER_DAY, COMP_PREFIX, LIMIT_ERROR, monthStart, planFor, type Billing, type Metered, type Plan } from "../billing/plans";
+import { APPSTORE_PREFIX, ASK_PER_DAY, COMP_PREFIX, LIMIT_ERROR, monthStart, planFor, type Billing, type Metered, type Plan } from "../billing/plans";
 import type { PersonalDrill } from "../practice/personal-drill";
 
 /**
@@ -194,6 +194,7 @@ export async function getBilling(userId: string): Promise<Billing> {
     periodEnd: row?.current_period_end ?? null,
     cancelAtPeriodEnd: row?.cancel_at_period_end ?? false,
     comp: row?.stripe_customer_id.startsWith(COMP_PREFIX) ?? false,
+    appStore: row?.stripe_customer_id.startsWith(APPSTORE_PREFIX) ?? false,
     used: { swing: swings.count ?? 0, round: rounds.count ?? 0, drill: drills.count ?? 0 },
   };
 }

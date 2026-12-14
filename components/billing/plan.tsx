@@ -6,6 +6,7 @@ import { useFormStatus } from "react-dom";
 import { Loader2, Sparkles, X } from "lucide-react";
 
 import { manageBillingAction, upgradeAction } from "@/app/billing-actions";
+import { AppStoreBuy, AppStoreTerms, ManageAppStoreLink } from "@/components/billing/app-store";
 import { Badge, Button, type ButtonProps, Card, CardContent, CardHeader, CardTitle, Progress } from "@/components/ui/primitives";
 import { ASK_PER_DAY, FEATURES, LIMITS, NEXT_PLAN, PLAN_NAMES, PLANS, priceText, type Billing, type Metered, type PaidPlan, type Prices } from "@/lib/billing/plans";
 import { cn, formatDate } from "@/lib/utils";
@@ -22,20 +23,28 @@ function Submit({ children, variant, size = "sm" }: { children: React.ReactNode;
   );
 }
 
-/** Opens Stripe Checkout for the plan; a player who already pays confirms the switch in Stripe's billing portal. */
+/**
+ * On the website, opens Stripe Checkout for the plan; a player who already
+ * pays confirms the switch in Stripe's billing portal. In the iPhone app, buys
+ * it with Apple In-App Purchase instead.
+ */
 export function UpgradeButton({ size, plan = "premium", variant }: { size?: Size; plan?: PaidPlan; variant?: ButtonProps["variant"] }) {
   return (
-    <form action={upgradeAction} className="web-only">
-      <input type="hidden" name="plan" value={plan} />
-      <Submit size={size} variant={variant}><Sparkles className="h-3.5 w-3.5" /> Upgrade to {PLAN_NAMES[plan]}</Submit>
-    </form>
+    <>
+      <form action={upgradeAction} className="web-only stripe-only">
+        <input type="hidden" name="plan" value={plan} />
+        <Submit size={size} variant={variant}><Sparkles className="h-3.5 w-3.5" /> Upgrade to {PLAN_NAMES[plan]}</Submit>
+      </form>
+      <AppStoreBuy plan={plan} size={size} variant={variant} />
+    </>
   );
 }
 
-/** Stripe's customer portal: card, invoices, cancelling. */
-export function ManageBillingButton({ size, variant = "secondary" }: { size?: Size; variant?: ButtonProps["variant"] }) {
+/** Stripe's customer portal (card, invoices, cancelling), or Apple's subscriptions page for a plan bought in the iPhone app. */
+export function ManageBillingButton({ size, variant = "secondary", appStore }: { size?: Size; variant?: ButtonProps["variant"]; appStore?: boolean }) {
+  if (appStore) return <ManageAppStoreLink size={size} variant={variant} />;
   return (
-    <form action={manageBillingAction} className="web-only">
+    <form action={manageBillingAction} className="web-only stripe-only">
       <Submit variant={variant} size={size}>Manage billing</Submit>
     </form>
   );
@@ -79,7 +88,7 @@ export function PlanTable({ className }: { className?: string }) {
 /** What the player reached, in their words: the popup's heading and why, and the plan that has it (Premium if unsaid). */
 export type UpgradeReason = { title: string; message: string; plan?: PaidPlan };
 
-/** The Play Store and App Store apps, flagged in app/layout.tsx: they may not sell, so nothing there opens a sales popup. */
+/** The store apps that may not sell (Android, and iPhone before in-app purchase is set up), flagged in app/layout.tsx: nothing there opens a sales popup. */
 export const storeApp = () => document.documentElement.hasAttribute("data-store-app");
 
 /**
@@ -165,7 +174,8 @@ export function UpgradeProvider({ prices, children }: { prices: Prices; children
           </div>
           <div className="web-only flex flex-col gap-2.5">
             <UpgradeButton size="lg" plan={plan} />
-            <p className="text-center text-[13px] text-fg-muted">{priceText(prices[plan])} · cancel any time</p>
+            <p className="stripe-only text-center text-[13px] text-fg-muted">{priceText(prices[plan])} · cancel any time</p>
+            <AppStoreTerms />
           </div>
           <Link
             href="/pricing"
@@ -232,7 +242,7 @@ export function PlanCard({ billing, notice }: { billing: Billing; notice: string
       </CardHeader>
       <CardContent className="space-y-4">
         {notice ? <p role="status" className="rounded-lg bg-surface-2 p-3 text-sm">{notice}</p> : null}
-        {billing.status === "past_due" || billing.status === "unpaid" ? (
+        {!billing.appStore && (billing.status === "past_due" || billing.status === "unpaid") ? (
           <p role="alert" className="rounded-lg bg-bad-soft p-3 text-sm text-bad">
             Your last payment did not go through. Update your card in billing to get your plan back.
           </p>
@@ -274,8 +284,9 @@ export function PlanCard({ billing, notice }: { billing: Billing; notice: string
         <div className="flex flex-wrap gap-2">
           {next && !billing.comp ? <UpgradeButton plan={next} /> : null}
           {billing.plan === "free" ? <UpgradeButton plan="pro" variant="secondary" /> : null}
-          {billing.status && !billing.comp ? <ManageBillingButton /> : null}
+          {billing.status && !billing.comp ? <ManageBillingButton appStore={billing.appStore} /> : null}
         </div>
+        {next && !billing.comp ? <AppStoreTerms /> : null}
       </CardContent>
     </Card>
   );

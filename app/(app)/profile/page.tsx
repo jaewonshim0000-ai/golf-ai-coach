@@ -35,6 +35,7 @@ const NOTICES = new Map([
   ["unavailable", "Billing is not set up yet."],
   ["error", "Could not open Stripe. Please try again."],
   ["switched", "Your plan has changed."],
+  ["elsewhere", "Your plan isn't billed through Stripe. A plan bought in the iPhone app is changed in the App Store."],
 ]);
 
 export default async function ProfilePage({

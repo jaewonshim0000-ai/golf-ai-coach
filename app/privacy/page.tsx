@@ -53,7 +53,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Your plan:</strong> whether you are on Free or Premium, renewal dates, and how many rounds, swing
-            analyses and AI coach answers you have used. Card details are held by Stripe, not by us.
+            analyses and AI coach answers you have used. Card details are held by Stripe, and App Store payment details by Apple, not by us.
           </li>
         </ul>
         <p>
@@ -71,7 +71,12 @@ export default function PrivacyPage() {
             <strong>Vercel</strong> hosts the app and its servers.
           </li>
           <li>
-            <strong>Stripe</strong> takes Premium and Pro payments and holds your card and invoices.
+            <strong>Stripe</strong> takes Premium and Pro payments on our website and holds your card and invoices.
+          </li>
+          <li>
+            <strong>Apple</strong> takes Premium and Pro payments in the iPhone app. <strong>RevenueCat</strong> checks those
+            purchases with Apple and tells us which plan you have. It receives your account&apos;s ID number (not your name or
+            email) and your App Store purchase records.
           </li>
           <li>
             <strong>Anthropic</strong> writes coaching text. To do that it receives your golf profile, the statistics we
@@ -103,8 +108,8 @@ export default function PrivacyPage() {
       <Section title="How long we keep it">
         <p>
           We keep your data while you have an account. When you delete your account, we delete your records and videos
-          straight away and cancel any subscription. Database backups can hold a copy for up to {LEGAL.backupDays} days
-          after that. Stripe keeps payment records for as long as tax and accounting law requires.
+          straight away and cancel any subscription bought on our website (Apple subscriptions are cancelled in your iPhone&apos;s Settings). Database backups can hold a copy for up to {LEGAL.backupDays} days
+          after that. Stripe, Apple and RevenueCat keep payment records for as long as tax and accounting law requires.
         </p>
       </Section>
 

@@ -2,6 +2,7 @@
 import { dispersion, offsetFor, practiceGoal } from "@/lib/practice/goals";
 import { buildPlan } from "@/lib/practice/plan";
 import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
+import { asDrill, isPersonalDrillId } from "@/lib/practice/personal-drill";
 import { PRACTICE_TEST_IDS, practiceTest, scoreTest, testItem } from "@/lib/practice/tests";
 import { cookies } from "next/headers";
 import { serverClient } from "@/lib/db/supabase";
@@ -475,7 +476,11 @@ export async function createPracticeSessionAction(
       .filter((attempt) => attempt.drill_id === `drill_${parsed.data.goal}` && attempt.shot_offsets?.length)
       .sort((a, b) => a.completed_at.localeCompare(b.completed_at))
       .at(-1);
-    const plan = buildPlan(parsed.data.minutes, parsed.data.goal, last?.shot_offsets, priorities, parsed.data.focus, parsed.data.band);
+    // An unknown focus, or someone else's drill, leaves the plan as it would be without one.
+    const id = parsed.data.focus ?? "";
+    const personal = isPersonalDrillId(id) ? await repo.getPersonalDrill(user.id, id) : null;
+    const focus = personal ? asDrill(personal) : DRILLS_BY_ID.get(id);
+    const plan = buildPlan(parsed.data.minutes, parsed.data.goal, last?.shot_offsets, priorities, focus, parsed.data.band);
 
     const session = await repo.createPracticeSession(
       {
@@ -555,7 +560,8 @@ export async function recordAttemptAction(
     notes: formData.get("notes") || null,
   });
   if (!parsed.success) return fail(parsed.error);
-  if (!DRILLS_BY_ID.has(parsed.data.drill_id)) {
+  // A personal drill is checked against the session's own block below, and by the database.
+  if (!DRILLS_BY_ID.has(parsed.data.drill_id) && !isPersonalDrillId(parsed.data.drill_id)) {
     return { ok: false, message: "Unknown drill." };
   }
 

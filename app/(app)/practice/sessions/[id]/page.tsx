@@ -22,7 +22,9 @@ import { summarizePracticeSession } from "@/lib/ai/insights";
 import { getProvider } from "@/lib/ai/provider";
 import { cachedCoach } from "@/lib/ai/reconstruction-coach";
 import * as repo from "@/lib/db/repo";
+import { practiceTrends } from "@/lib/analytics/practice-progress";
 import { loadPlayerState } from "@/lib/player-state";
+import { asDrill } from "@/lib/practice/personal-drill";
 import { formatDate } from "@/lib/utils";
 import { labelize } from "@/types/golf";
 
@@ -38,8 +40,16 @@ export default async function PracticeSessionPage({
   const user = await repo.currentUser();
   if (!user) return null;
 
-  const [bundle, state] = await Promise.all([repo.getPracticeSession(user.id, id), loadPlayerState(user.id)]);
+  const [bundle, state, personal] = await Promise.all([
+    repo.getPracticeSession(user.id, id),
+    loadPlayerState(user.id),
+    repo.getPersonalDrills(user.id),
+  ]);
   if (!bundle) notFound();
+  // The player's own drills run and read out like library drills.
+  const mine = personal.map(asDrill);
+  const drills = [...state.drills, ...mine];
+  const trends = [...state.practiceTrends, ...practiceTrends(state.drillAttempts, mine)];
 
   return (
     <div className="space-y-5">
@@ -79,8 +89,8 @@ export default async function PracticeSessionPage({
             input={{
               session: bundle.session,
               attempts: bundle.attempts,
-              drills: state.drills,
-              trends: state.practiceTrends,
+              drills,
+              trends,
               earlierSessions: state.practiceSessions.filter((session) =>
                 session.status === "complete" && session.id !== bundle.session.id &&
                 (session.completed_at ?? "") < (bundle.session.completed_at ?? "")).length,
@@ -93,12 +103,12 @@ export default async function PracticeSessionPage({
         session={bundle.session}
         items={bundle.items}
         attempts={bundle.attempts}
-        drills={state.drills}
-        trends={state.practiceTrends}
+        drills={drills}
+        trends={trends}
         history={state.drillAttempts}
       />
 
-      <DispersionSummary attempts={bundle.attempts} history={state.drillAttempts} drills={state.drills} />
+      <DispersionSummary attempts={bundle.attempts} history={state.drillAttempts} drills={drills} />
 
       {bundle.session.reflection ? (
         <Card>

@@ -157,14 +157,18 @@ Profile settings are organized into collapsible sections with live summaries and
 
 ## Plans and billing
 
-| | Free | Premium (monthly) |
-|---|---|---|
-| Swing analyses | 3 a month | 100 a month |
-| Rounds | 4 a month | Unlimited |
-| Strokes-gained breakdowns | No | Yes |
-| AI coach answers (Ask Coach) | 5 a day | 50 a day |
+| | Free | Premium (monthly) | Pro (monthly) |
+|---|---|---|---|
+| Swing analyses | 3 a month | 40 a month | 120 a month |
+| Rounds | 4 a month | 20 a month | Unlimited |
+| Strokes-gained breakdowns | No | Yes | Yes |
+| AI coach answers (Ask Coach) | 3 a day | 20 a day | 50 a day |
+| Personal drills | No | No | 20 a month |
+| On-course GPS | No | No | Coming soon |
 
-A swing analysis is one new swing recording or upload, references included. Allowances count new rounds and recordings per calendar month (UTC) and reset on the 1st; deleting one does not give it back. Free keeps every other feature, including shot-by-shot logging and the classic numbers (fairways, greens, putts, scrambling); strokes gained on Play and on each round need Premium. Change the numbers in both `lib/billing/plans.ts` and `0012_subscriptions.sql` (Ask Coach: `0013_ask_limit.sql`); `npm test` fails if they disagree.
+A personal drill is a new drill Claude Opus 5.5 designs for one Pro player from their rounds, swings, practice, notes and request (`lib/ai/personal-drill.ts`), with server-side refusal fallbacks on. Each new drill, and each change a player asks for, uses one; the count is taken when the drill is saved, so a failed attempt costs nothing. One costs about $0.15 in API use and takes 30–60 seconds.
+
+A swing analysis is one new swing recording or upload, references included. Allowances count new rounds and recordings per calendar month (UTC) and reset on the 1st; deleting one does not give it back. Free keeps every other feature, including shot-by-shot logging and the classic numbers (fairways, greens, putts, scrambling); strokes gained on Play and on each round need Premium. Change the numbers in both `lib/billing/plans.ts` and `0015_pro_plan.sql`; `npm test` fails if they disagree.
 
 Ask Coach answers count per UTC day and only when the model writes them. Past the day's number, the answer comes from the player's data without the model, with a note saying so. If the count can't be read (for example, before 0013 is applied), the answer is rule-based too, so a missing migration never means uncapped spend. The read-outs on round and practice pages are not counted; they are cached and bounded by the rounds and practices a plan allows. Set a monthly spend limit on the Anthropic workspace as well, as a backstop.
 
@@ -175,10 +179,10 @@ The database enforces the allowances with an insert trigger, so they hold even f
 Setup, in Stripe test mode first:
 
 1. Apply `0012_subscriptions.sql`.
-2. In Stripe, create a **Premium** product with a monthly recurring price; copy its `price_…` id to `STRIPE_PRICE_ID`.
+2. In Stripe, create a **Premium** product and a **Pro** product, each with a monthly recurring price; copy their `price_…` ids to `STRIPE_PRICE_ID` and `STRIPE_PRO_PRICE_ID`. Apply `0015_pro_plan.sql` before deploying this code.
 3. Copy the secret key (Developers → API keys) to `STRIPE_SECRET_KEY`.
 4. Add a webhook endpoint at `https://golf-ai-coach-alpha.vercel.app/api/stripe/webhook` for `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`; copy its signing secret to `STRIPE_WEBHOOK_SECRET`. Locally, `stripe listen --forward-to localhost:3000/api/stripe/webhook` prints a secret to use instead.
-5. Save the customer portal settings once (Settings → Billing → Customer portal), allowing payment-method updates and cancellation.
+5. Save the customer portal settings once (Settings → Billing → Customer portal), allowing payment-method updates, cancellation, and subscription updates (switching plans) with both products listed. Moving from Premium to Pro uses the portal's confirm page.
 6. Copy the Supabase service-role key (Project Settings → API) to `SUPABASE_SERVICE_ROLE_KEY`. It is server-only: never prefix it with `NEXT_PUBLIC_`.
 7. Add the four variables to Vercel Production and redeploy. Buy Premium with test card `4242 4242 4242 4242`, confirm Profile shows Premium, then cancel from **Manage billing**. Switch to live keys and a live price when ready.
 

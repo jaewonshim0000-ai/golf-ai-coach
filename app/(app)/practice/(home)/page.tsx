@@ -5,6 +5,7 @@ import { resetDemoAction } from "@/app/actions";
 import { DemoNotice, PriorityCard, TodaysSession } from "@/components/dashboard/sections";
 import { PracticeDrillPriorities } from "@/components/practice/drill-priorities";
 import { DrillPicks } from "@/components/practice/drill-picks";
+import { PersonalDrills } from "@/components/practice/personal-drills";
 import { PracticeHistory } from "@/components/practice/practice-history";
 import {
   Badge,
@@ -30,7 +31,12 @@ export const dynamic = "force-dynamic";
 export default async function PracticePage() {
   const user = await repo.currentUser();
   if (!user) return null;
-  const state = await loadPlayerState(user.id);
+  const [state, billing, personalDrills] = await Promise.all([
+    loadPlayerState(user.id),
+    repo.getBilling(user.id),
+    // Missing until migration 0015 is applied; practice doesn't wait on it.
+    repo.getPersonalDrills(user.id).catch(() => []),
+  ]);
 
   // Benchmarks for today's drills plus anything already being tracked.
   const drillIds = new Set([
@@ -91,6 +97,8 @@ export default async function PracticePage() {
             : "Picked from your recent rounds. Record a swing and its drills join these."
         }
       />
+
+      <PersonalDrills plan={billing.plan} drills={personalDrills} />
 
       <TodaysSession session={state.session} attempts={state.drillAttempts} />
 

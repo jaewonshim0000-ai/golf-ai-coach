@@ -49,11 +49,11 @@ export default function SupportPage() {
           </li>
           <li>
             <strong>Delete your account:</strong> Profile → Delete account removes your account, videos and records at once,
-            and stops any Premium billing.
+            and stops any Premium or Pro billing.
           </li>
           <li className="web-only">
-            <strong>Premium billing:</strong> on this website, Profile → Manage billing changes your card or cancels. You
-            keep Premium until the end of the month you paid for.
+            <strong>Premium and Pro billing:</strong> on this website, Profile → Manage billing changes your card or
+            cancels, and Profile → Upgrade to Pro moves you up. You keep your plan until the end of the month you paid for.
           </li>
         </ul>
       </Section>

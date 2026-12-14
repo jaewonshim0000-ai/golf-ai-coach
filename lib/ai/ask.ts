@@ -25,6 +25,7 @@ import { rebaseRound } from "../golf/baselines";
  */
 
 export { ASK_IDLE, type AskEntry, type AskEntryKind, type AskState } from "./ask-state";
+import type { PaidPlan } from "../billing/plans";
 import { ASK_IDLE, type AskEntry, type AskEntryKind, type AskState } from "./ask-state";
 
 /** The question is user input crossing into a prompt, so it is bounded here. */
@@ -410,10 +411,10 @@ export function searchIndex(query: string, entries: AskEntry[], limit = CANDIDAT
 /**
  * A model answer costs money, so the caller can ration them: `use` takes one
  * of the player's answers for today, and `limited` gives the note shown when
- * none are left, and whether Premium would have more. Without it every answer
+ * none are left, and the plan that would have more. Without it every answer
  * may use the model.
  */
-export type AskAllowance = { use: () => Promise<boolean>; limited: () => Promise<{ note: string; upgrade: boolean }> };
+export type AskAllowance = { use: () => Promise<boolean>; limited: () => Promise<{ note: string; upgrade: PaidPlan | null }> };
 
 export async function askCoach(rawQuestion: string, state: PlayerState, allowance?: AskAllowance, simple = false): Promise<AskState> {
   const parsed = askQuestionSchema.safeParse(rawQuestion);
@@ -489,7 +490,7 @@ Reply with JSON: {"answer": string, "result_ids": string[], "follow_up": string[
     followUp: result.data.follow_up.slice(0, 3),
     source: result.source,
     ...(result.note ? { note: result.note } : {}),
-    ...(limit?.upgrade ? { upgrade: true } : {}),
+    ...(limit?.upgrade ? { upgrade: limit.upgrade } : {}),
   };
 }
 

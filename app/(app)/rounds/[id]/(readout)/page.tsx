@@ -31,6 +31,7 @@ import { buildHoleResults, scoreShots, summarizeRound } from "@/lib/golf/strokes
 import { baselineForHandicap, getBaseline, rebaseRound } from "@/lib/golf/baselines";
 import { BaselinePicker } from "@/components/stats/baseline-picker";
 import { UpgradePrompt } from "@/components/billing/plan";
+import { hasStrokesGained } from "@/lib/billing/plans";
 import { summarizeRound as narrateRound } from "@/lib/ai/insights";
 import { getProvider } from "@/lib/ai/provider";
 import { cachedCoach } from "@/lib/ai/reconstruction-coach";
@@ -60,8 +61,8 @@ export default async function RoundDetailPage({
     repo.getBilling(user.id),
   ]);
   if (!round) notFound();
-  // Strokes gained is Premium; score, fairways, greens and the read-out stay free.
-  const premium = billing.plan === "premium";
+  // Strokes gained is in every paid plan; score, fairways, greens and the read-out stay free.
+  const premium = hasStrokesGained(billing.plan);
   const simple = simpleView(user, profile);
   // Strokes gained against the level the player picks, their own by default.
   const baseline = search.baseline

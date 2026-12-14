@@ -12,7 +12,7 @@ import { CLUBS, CLUB_LABELS, type Club } from "@/types/golf";
 import { Button, Field, Select } from "@/components/ui/primitives";
 import { canRecordInApp, FilmingGuide, SwingCamera } from "@/components/swing/swing-camera";
 import { PlanMessage, storeApp, useUpgrade } from "@/components/billing/plan";
-import { limitMessage, type Plan } from "@/lib/billing/plans";
+import { limitMessage, NEXT_PLAN, type Plan } from "@/lib/billing/plans";
 
 /**
  * Camera view and slow-motion speed are detected when the swing is reviewed.
@@ -39,7 +39,8 @@ export function AddSwing({ reference = false, left = null, plan = "premium", bag
 
   /** A Free player with no analyses left is offered Premium rather than a form that cannot save; the store apps, which may not sell, say why instead. */
   const start = () => {
-    if (left === 0 && plan === "free" && !storeApp()) upgrade({ title: "No swing analyses left", message: limitMessage(plan, "swing") });
+    const next = NEXT_PLAN[plan];
+    if (left === 0 && next && !storeApp()) upgrade({ title: "No swing analyses left", message: limitMessage(plan, "swing"), plan: next });
     else setOpen(true);
   };
 

@@ -1,0 +1,106 @@
+import { z } from "zod";
+
+import { CLUBS } from "../../types/golf";
+import { DIFFICULTIES, DRILL_CATEGORIES, SKILLS } from "../../types/practice";
+import { PRACTICE_TEST_IDS } from "./tests";
+
+/**
+ * A personal drill: one the AI coach designs for a Pro player from their own
+ * rounds, swings and practice and what they asked for. It is not one of the
+ * library drills; it is stored on the player's account (personal_drills).
+ */
+
+export const DRILL_PLACES = ["range", "short_game_area", "putting_green", "bunker", "simulator", "home", "course"] as const;
+export type DrillPlace = (typeof DRILL_PLACES)[number];
+export const PLACE_LABELS: Record<DrillPlace, string> = {
+  range: "Driving range",
+  short_game_area: "Short-game area",
+  putting_green: "Putting green",
+  bunker: "Practice bunker",
+  simulator: "Simulator",
+  home: "At home",
+  course: "On the course",
+};
+
+export const DRILL_AREAS = ["driver", "woods", "irons", "wedges", "chipping", "bunker", "putting", "swing", "course_management"] as const;
+export type DrillArea = (typeof DRILL_AREAS)[number];
+export const DRILL_AREA_LABELS: Record<DrillArea, string> = {
+  driver: "Driver",
+  woods: "Woods and hybrids",
+  irons: "Irons",
+  wedges: "Wedges",
+  chipping: "Chipping and pitching",
+  bunker: "Bunker",
+  putting: "Putting",
+  swing: "The swing itself",
+  course_management: "Decisions on the course",
+};
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+/** A list the model may over-fill: extra items are dropped rather than failing the whole drill. */
+const list = <T extends z.ZodTypeAny>(item: T, min: number, max: number) =>
+  z.array(item).min(min).transform((items) => items.slice(0, max));
+/** A value from a fixed list, or null when the model wrote something else. */
+const oneOf = <T extends readonly [string, ...string[]]>(values: T) => z.enum(values).nullable().catch(null);
+
+export const personalDrillSchema = z.object({
+  name: text(70),
+  summary: text(420),
+  why_for_you: list(text(320), 1, 4),
+  skill: z.enum(SKILLS),
+  category: z.enum(DRILL_CATEGORIES),
+  where: z.enum(DRILL_PLACES),
+  difficulty: z.enum(DIFFICULTIES),
+  minutes: z.number().int().min(5).max(90),
+  equipment: list(text(80), 0, 6),
+  // Unknown clubs are dropped, not fatal.
+  clubs: z.array(z.string()).transform((items) => items.filter((club): club is (typeof CLUBS)[number] => (CLUBS as readonly string[]).includes(club)).slice(0, 4)),
+  setup: list(text(260), 1, 5),
+  steps: list(text(320), 2, 8),
+  scoring: z.object({
+    success: text(220),
+    reps: z.number().int().min(1).max(200),
+    target: z.number().int().min(1).max(200),
+  }).refine((value) => value.target <= value.reps, "target is more than reps"),
+  feel: list(text(220), 1, 3),
+  mistakes: list(z.object({ mistake: text(180), fix: text(240) }), 1, 3),
+  easier: text(260),
+  harder: text(260),
+  dose: text(180),
+  check: text(320),
+  retest_id: oneOf(PRACTICE_TEST_IDS).default(null),
+});
+export type PersonalDrillContent = z.infer<typeof personalDrillSchema>;
+
+export type PersonalDrill = {
+  id: string;
+  user_id: string;
+  /** What the player asked for, oldest first; each change adds one. */
+  requests: string[];
+  drill: PersonalDrillContent;
+  model: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** What the player asks for on "Make my own drill". Everything is optional: the coach can choose. */
+export const drillRequestSchema = z.object({
+  ask: z.string().trim().max(500).default(""),
+  area: z.enum(DRILL_AREAS).nullable().catch(null).default(null),
+  where: z.enum(DRILL_PLACES).nullable().catch(null).default(null),
+  minutes: z.coerce.number().int().min(5).max(90).nullable().catch(null).default(null),
+});
+export type DrillRequest = z.infer<typeof drillRequestSchema>;
+
+/** A change to a drill the player already has: "make it harder", "no alignment sticks". */
+export const drillChangeSchema = z.string().trim().min(2, "Say what to change.").max(400);
+
+/** The request in one line, as it is stored and shown: "Fix my slice · Irons · Driving range · 20 min". */
+export function requestLine(request: DrillRequest): string {
+  return [
+    request.ask || "Coach's choice",
+    request.area ? DRILL_AREA_LABELS[request.area] : null,
+    request.where ? PLACE_LABELS[request.where] : null,
+    request.minutes ? `${request.minutes} min` : null,
+  ].filter(Boolean).join(" · ");
+}

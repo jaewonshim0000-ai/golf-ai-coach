@@ -6,7 +6,7 @@ import { ArrowRight, Loader2, Search, Sparkles, X } from "lucide-react";
 
 import { askAction } from "@/app/actions";
 import { PlanMessage, useUpgrade } from "@/components/billing/plan";
-import { askLimitMessage, ASK_PER_DAY } from "@/lib/billing/plans";
+import { askLimitMessage, ASK_PER_DAY, PLAN_NAMES } from "@/lib/billing/plans";
 import { ASK_IDLE, type AskEntry, type AskState } from "@/lib/ai/ask-state";
 import { Badge, Eyebrow } from "@/components/ui/primitives";
 
@@ -178,10 +178,10 @@ export function AskAgent() {
                 {state.upgrade ? (
                   <button
                     type="button"
-                    onClick={() => upgrade({ title: "More AI coach answers", message: `${askLimitMessage("free")}.` })}
+                    onClick={() => upgrade({ title: "More AI coach answers", message: `${state.note ?? askLimitMessage("free")}.`, plan: state.upgrade })}
                     className="web-only mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-accent hover:underline"
                   >
-                    <Sparkles className="h-3.5 w-3.5" /> {ASK_PER_DAY.premium} a day with Premium
+                    <Sparkles className="h-3.5 w-3.5" /> {ASK_PER_DAY[state.upgrade]} a day with {PLAN_NAMES[state.upgrade]}
                   </button>
                 ) : null}
               </div>

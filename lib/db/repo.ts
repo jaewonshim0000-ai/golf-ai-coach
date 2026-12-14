@@ -23,6 +23,7 @@ import { compactMotionModel, expandMotionModel } from "../golf/motion-storage";
 import { readSwingReference, swingReferenceSchema, type SwingReference, type SwingReferenceMetadata } from "../golf/swing-reference";
 import { DEMO_USER_ID, newId, store } from "./demo-store";
 import { ASK_PER_DAY, COMP_PREFIX, LIMIT_ERROR, monthStart, planFor, type Billing, type Metered, type Plan } from "../billing/plans";
+import type { PersonalDrill } from "../practice/personal-drill";
 
 /**
  * Single data-access layer.
@@ -165,30 +166,35 @@ export async function signOut(): Promise<void> {
 export async function getBilling(userId: string): Promise<Billing> {
   const sb = await client();
   // The demo is throwaway sample data; show it with everything unlocked.
-  if (!sb) return { plan: "premium", status: "active", periodEnd: null, cancelAtPeriodEnd: false, used: { swing: 0, round: 0 } };
+  if (!sb) {
+    const drills = store().personalDrillUses.filter((at) => at >= monthStart()).length;
+    return { plan: "pro", status: "active", periodEnd: null, cancelAtPeriodEnd: false, used: { swing: 0, round: 0, drill: drills } };
+  }
   const since = monthStart();
   const count = (kind: Metered) =>
     sb.from("usage_events").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("kind", kind).gte("created_at", since);
-  const [sub, swings, rounds] = await Promise.all([
-    sb.from("subscriptions").select("stripe_customer_id,status,current_period_end,cancel_at_period_end").eq("user_id", userId).maybeSingle(),
+  const [sub, swings, rounds, drills] = await Promise.all([
+    sb.from("subscriptions").select("stripe_customer_id,status,plan,current_period_end,cancel_at_period_end").eq("user_id", userId).maybeSingle(),
     count("swing"),
     count("round"),
+    count("drill"),
   ]);
-  const failed = sub.error ?? swings.error ?? rounds.error;
+  const failed = sub.error ?? swings.error ?? rounds.error ?? drills.error;
   if (failed) throw new Error(`getBilling: ${failed.message}`);
   const row = sub.data as {
     stripe_customer_id: string;
     status: string | null;
+    plan: string | null;
     current_period_end: string | null;
     cancel_at_period_end: boolean;
   } | null;
   return {
-    plan: planFor(row?.status),
+    plan: planFor(row?.status, row?.plan),
     status: row?.status ?? null,
     periodEnd: row?.current_period_end ?? null,
     cancelAtPeriodEnd: row?.cancel_at_period_end ?? false,
     comp: row?.stripe_customer_id.startsWith(COMP_PREFIX) ?? false,
-    used: { swing: swings.count ?? 0, round: rounds.count ?? 0 },
+    used: { swing: swings.count ?? 0, round: rounds.count ?? 0, drill: drills.count ?? 0 },
   };
 }
 
@@ -354,6 +360,67 @@ export async function savePracticeDrillPriorities(userId: string, drillIds: stri
   if (!data.user || data.user.id !== userId) throw new Error("Sign in to save your practice priorities.");
   const { error } = await sb.auth.updateUser({ data: { practice_drill_priorities: priorities } });
   if (error) throw new Error(`savePracticeDrillPriorities: ${error.message}`);
+}
+
+// -------------------------------------------------------- personal drills
+
+/** The Pro player's own drills, newest change first. */
+export async function getPersonalDrills(userId: string): Promise<PersonalDrill[]> {
+  const sb = await client();
+  if (!sb) return [...store().personalDrills].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  return selectAll<PersonalDrill>(sb, "personal_drills", "*", "getPersonalDrills", (q) =>
+    q.eq("user_id", userId).order("updated_at", { ascending: false }),
+  );
+}
+
+export async function getPersonalDrill(userId: string, id: string): Promise<PersonalDrill | null> {
+  const sb = await client();
+  if (!sb) return store().personalDrills.find((drill) => drill.id === id && drill.user_id === userId) ?? null;
+  const { data, error } = await sb.from("personal_drills").select("*").eq("user_id", userId).eq("id", id).maybeSingle();
+  if (error) throw new Error(`getPersonalDrill: ${error.message}`);
+  return (data as PersonalDrill | null) ?? null;
+}
+
+/**
+ * Save a drill the coach wrote: a new one, or a new version of `id`. The
+ * database counts it against the month's personal drills and refuses it
+ * (LIMIT_ERROR, with the player's message) past the allowance or off Pro.
+ */
+export async function savePersonalDrill(
+  userId: string,
+  input: Pick<PersonalDrill, "requests" | "drill" | "model">,
+  id?: string,
+): Promise<PersonalDrill> {
+  const sb = await client();
+  const now = new Date().toISOString();
+  if (!sb) {
+    const s = store();
+    const existing = id ? s.personalDrills.find((drill) => drill.id === id && drill.user_id === userId) : undefined;
+    const row: PersonalDrill = existing
+      ? { ...existing, ...input, updated_at: now }
+      : { ...input, id: newId("pdrill"), user_id: userId, created_at: now, updated_at: now };
+    s.personalDrills = [row, ...s.personalDrills.filter((drill) => drill.id !== row.id)];
+    s.personalDrillUses.push(now);
+    return row;
+  }
+  const result = id
+    ? await sb.from("personal_drills").update({ ...input, updated_at: now }).eq("id", id).eq("user_id", userId).select().maybeSingle()
+    : await sb.from("personal_drills").insert({ ...input, id: newId("pdrill"), user_id: userId }).select().single();
+  if (result.error) {
+    throw new Error(result.error.code === LIMIT_ERROR ? result.error.message : `savePersonalDrill: ${result.error.message}`);
+  }
+  if (!result.data) throw new Error("That drill is no longer in your account.");
+  return result.data as PersonalDrill;
+}
+
+export async function deletePersonalDrill(userId: string, id: string): Promise<void> {
+  const sb = await client();
+  if (!sb) {
+    store().personalDrills = store().personalDrills.filter((drill) => !(drill.id === id && drill.user_id === userId));
+    return;
+  }
+  const { error } = await sb.from("personal_drills").delete().eq("id", id).eq("user_id", userId);
+  if (error) throw new Error(`deletePersonalDrill: ${error.message}`);
 }
 
 // --------------------------------------------------------------- courses
@@ -553,7 +620,7 @@ export async function getExportExtras(userId: string) {
       "export.swings",
       mine,
     ),
-    sb.from("subscriptions").select("status,current_period_end,cancel_at_period_end,updated_at").eq("user_id", userId).maybeSingle(),
+    sb.from("subscriptions").select("status,plan,current_period_end,cancel_at_period_end,updated_at").eq("user_id", userId).maybeSingle(),
     selectAll<Record<string, unknown>>(sb, "usage_events", "kind,created_at", "export.usage", mine),
   ]);
   if (subscription.error) throw new Error(`export.subscription: ${subscription.error.message}`);

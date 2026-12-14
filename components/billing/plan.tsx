@@ -7,7 +7,7 @@ import { Loader2, Sparkles, X } from "lucide-react";
 
 import { manageBillingAction, upgradeAction } from "@/app/billing-actions";
 import { Badge, Button, type ButtonProps, Card, CardContent, CardHeader, CardTitle, Progress } from "@/components/ui/primitives";
-import { ASK_PER_DAY, FEATURES, LIMITS, priceText, type Billing, type Metered, type Price } from "@/lib/billing/plans";
+import { ASK_PER_DAY, FEATURES, LIMITS, NEXT_PLAN, PLAN_NAMES, PLANS, priceText, type Billing, type Metered, type PaidPlan, type Prices } from "@/lib/billing/plans";
 import { cn, formatDate } from "@/lib/utils";
 
 type Size = "sm" | "lg";
@@ -22,11 +22,12 @@ function Submit({ children, variant, size = "sm" }: { children: React.ReactNode;
   );
 }
 
-/** Opens Stripe Checkout; a player who already pays lands in the billing portal instead. */
-export function UpgradeButton({ size }: { size?: Size }) {
+/** Opens Stripe Checkout for the plan; a player who already pays confirms the switch in Stripe's billing portal. */
+export function UpgradeButton({ size, plan = "premium", variant }: { size?: Size; plan?: PaidPlan; variant?: ButtonProps["variant"] }) {
   return (
     <form action={upgradeAction} className="web-only">
-      <Submit size={size}><Sparkles className="h-3.5 w-3.5" /> Upgrade to Premium</Submit>
+      <input type="hidden" name="plan" value={plan} />
+      <Submit size={size} variant={variant}><Sparkles className="h-3.5 w-3.5" /> Upgrade to {PLAN_NAMES[plan]}</Submit>
     </form>
   );
 }
@@ -40,30 +41,34 @@ export function ManageBillingButton({ size, variant = "secondary" }: { size?: Si
   );
 }
 
-/** Free and Premium side by side, row by row from FEATURES. */
+/** The three plans side by side, row by row from FEATURES. */
 export function PlanTable({ className }: { className?: string }) {
   return (
-    <table className={cn("w-full text-left text-[14px]", className)}>
+    <table className={cn("w-full text-left text-[13px] sm:text-[14px]", className)}>
       <thead>
         <tr className="dsp text-[11px] tracking-[0.1em]">
           <th scope="col" className="pb-2.5 font-normal"><span className="sr-only">Feature</span></th>
-          <th scope="col" className="w-[27%] pb-2.5 font-normal text-fg-muted">Free</th>
-          <th scope="col" className="w-[27%] pb-2.5 font-normal text-accent">Premium</th>
+          {PLANS.map((plan) => (
+            <th key={plan} scope="col" className={cn("w-[22%] pb-2.5 pr-2 font-normal", plan === "free" ? "text-fg-muted" : "text-accent")}>
+              {PLAN_NAMES[plan]}
+            </th>
+          ))}
         </tr>
       </thead>
       <tbody>
         {FEATURES.map((feature) => (
           <tr key={feature.label} className="border-t border-border">
             <th scope="row" className="py-3 pr-3 font-semibold leading-snug">{feature.label}</th>
-            <td className="py-3 pr-3 leading-snug text-fg-muted">
-              {feature.free ?? (
-                <>
-                  <span aria-hidden>—</span>
-                  <span className="sr-only">Not included</span>
-                </>
-              )}
-            </td>
-            <td className="py-3 font-semibold leading-snug">{feature.premium}</td>
+            {PLANS.map((plan) => (
+              <td key={plan} className={cn("py-3 pr-2 leading-snug", plan === "free" ? "text-fg-muted" : "font-semibold")}>
+                {feature[plan] ?? (
+                  <>
+                    <span aria-hidden className="font-normal text-fg-subtle">—</span>
+                    <span className="sr-only">Not included</span>
+                  </>
+                )}
+              </td>
+            ))}
           </tr>
         ))}
       </tbody>
@@ -71,20 +76,20 @@ export function PlanTable({ className }: { className?: string }) {
   );
 }
 
-/** What the player reached, in their words: the popup's heading and why. */
-export type UpgradeReason = { title: string; message: string };
+/** What the player reached, in their words: the popup's heading and why, and the plan that has it (Premium if unsaid). */
+export type UpgradeReason = { title: string; message: string; plan?: PaidPlan };
 
 /** The Play Store and App Store apps, flagged in app/layout.tsx: they may not sell, so nothing there opens a sales popup. */
 export const storeApp = () => document.documentElement.hasAttribute("data-store-app");
 
 /**
- * A plan message with its pitch ("Upgrade to Premium for …", "Premium has …")
+ * A plan message with its pitch ("Upgrade to Pro for …", "Premium has …")
  * wrapped in `.web-only`, so the store apps show only what happened. The
- * pitch is the database's own wording too (0012's usage trigger), which is
+ * pitch is the database's own wording too (0015's usage trigger), which is
  * why it is split here rather than rewritten.
  */
 export function PlanMessage({ text }: { text: string }) {
-  const at = text.search(/ (Upgrade to Premium|Premium has)\b/);
+  const at = text.search(/ (Upgrade to (Premium|Pro)|(Premium|Pro) has)\b/);
   if (at < 0) return text;
   return (
     <>
@@ -106,7 +111,7 @@ export const useUpgrade = () => useContext(UpgradeContext);
  * useUpgrade() when a Free player reaches something that needs Premium. A
  * native <dialog> for the focus trap and Escape, rising from the bottom.
  */
-export function UpgradeProvider({ price, children }: { price: Price | null; children: React.ReactNode }) {
+export function UpgradeProvider({ prices, children }: { prices: Prices; children: React.ReactNode }) {
   const [reason, setReason] = useState<UpgradeReason | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const open = useCallback((next: UpgradeReason) => {
@@ -119,6 +124,7 @@ export function UpgradeProvider({ price, children }: { price: Price | null; chil
     if (reason && !element.open) element.showModal();
     else if (!reason && element.open) element.close();
   }, [reason]);
+  const plan = reason?.plan ?? "premium";
 
   return (
     <UpgradeContext.Provider value={open}>
@@ -139,7 +145,7 @@ export function UpgradeProvider({ price, children }: { price: Price | null; chil
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#3a3f33] text-gold">
                 <Sparkles className="h-3.5 w-3.5" fill="currentColor" />
               </span>
-              Premium
+              {PLAN_NAMES[plan]}
             </span>
             <button
               type="button"
@@ -158,8 +164,8 @@ export function UpgradeProvider({ price, children }: { price: Price | null; chil
             <PlanTable />
           </div>
           <div className="web-only flex flex-col gap-2.5">
-            <UpgradeButton size="lg" />
-            <p className="text-center text-[13px] text-fg-muted">{priceText(price)} · cancel any time</p>
+            <UpgradeButton size="lg" plan={plan} />
+            <p className="text-center text-[13px] text-fg-muted">{priceText(prices[plan])} · cancel any time</p>
           </div>
           <Link
             href="/pricing"
@@ -181,20 +187,20 @@ export function OpenUpgrade({ title, message }: UpgradeReason) {
   return null;
 }
 
-/** Stands in for a Premium-only section; its button opens the upgrade popup. */
-export function UpgradePrompt({ title, message }: UpgradeReason) {
+/** Stands in for a section the player's plan doesn't have; its button opens the upgrade popup. */
+export function UpgradePrompt({ title, message, plan = "premium" }: UpgradeReason) {
   const upgrade = useUpgrade();
   return (
     <Card>
       <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="min-w-0 flex-1 basis-60">
           <p className="flex items-center gap-2 text-[15px] font-semibold">
-            {title} <Badge tone="accent" className="web-only">Premium</Badge>
+            {title} <Badge tone="accent" className="web-only">{PLAN_NAMES[plan]}</Badge>
           </p>
           <p className="mt-1 text-[13px] leading-relaxed text-fg-muted"><PlanMessage text={message} /></p>
         </div>
-        <Button type="button" size="sm" onClick={() => upgrade({ title, message })} className="web-only">
-          <Sparkles className="h-3.5 w-3.5" /> Unlock with Premium
+        <Button type="button" size="sm" onClick={() => upgrade({ title, message, plan })} className="web-only">
+          <Sparkles className="h-3.5 w-3.5" /> Unlock with {PLAN_NAMES[plan]}
         </Button>
       </CardContent>
     </Card>
@@ -204,26 +210,35 @@ export function UpgradePrompt({ title, message }: UpgradeReason) {
 const METERS: { kind: Metered; label: string }[] = [
   { kind: "swing", label: "Swing analyses" },
   { kind: "round", label: "Rounds" },
+  { kind: "drill", label: "Personal drills" },
 ];
 
+/** What the next plan up adds, for the plan card. */
+const PITCH: Record<PaidPlan, string> = {
+  premium: `Premium gives you ${LIMITS.premium.swing} swing analyses and ${LIMITS.premium.round} rounds a month, the full strokes-gained breakdown and ${ASK_PER_DAY.premium} AI coach answers a day.`,
+  pro: `Pro gives you ${LIMITS.pro.swing} swing analyses a month, unlimited rounds, ${ASK_PER_DAY.pro} AI coach answers a day, and drills the coach designs just for you from your own rounds, swings and practice.`,
+};
+
 export function PlanCard({ billing, notice }: { billing: Billing; notice: string | null }) {
-  const premium = billing.plan === "premium";
+  const paid = billing.plan !== "free";
+  const name = PLAN_NAMES[billing.plan];
+  const next = NEXT_PLAN[billing.plan];
   const end = billing.periodEnd ? formatDate(billing.periodEnd) : null;
   return (
     <Card id="plan" className="scroll-mt-6">
       <CardHeader className="flex-row items-center justify-between gap-3">
         <CardTitle>Plan</CardTitle>
-        <Badge tone={premium ? "accent" : "neutral"}>{premium ? "Premium" : "Free"}</Badge>
+        <Badge tone={paid ? "accent" : "neutral"}>{name}</Badge>
       </CardHeader>
       <CardContent className="space-y-4">
         {notice ? <p role="status" className="rounded-lg bg-surface-2 p-3 text-sm">{notice}</p> : null}
         {billing.status === "past_due" || billing.status === "unpaid" ? (
           <p role="alert" className="rounded-lg bg-bad-soft p-3 text-sm text-bad">
-            Your last payment did not go through. Update your card in billing to get Premium back.
+            Your last payment did not go through. Update your card in billing to get your plan back.
           </p>
         ) : null}
         <div className="space-y-3">
-          {METERS.map(({ kind, label }) => {
+          {METERS.filter(({ kind }) => LIMITS[billing.plan][kind] !== 0).map(({ kind, label }) => {
             const limit = LIMITS[billing.plan][kind];
             const used = billing.used[kind];
             return (
@@ -244,20 +259,21 @@ export function PlanCard({ billing, notice }: { billing: Billing; notice: string
           })}
           <p className="text-[11px] text-fg-subtle">Allowances reset on the 1st of each month (UTC).</p>
         </div>
-        {premium ? (
+        {paid ? (
           <>
-            {end ? <p className="text-[13px] text-fg-muted">{billing.cancelAtPeriodEnd ? `Premium ends ${end}.` : `Renews ${end}.`}</p> : null}
-            {billing.comp ? <p className="text-[13px] text-fg-muted">Premium is on us for testing; there is nothing to pay.</p> : null}
+            {end ? <p className="text-[13px] text-fg-muted">{billing.cancelAtPeriodEnd ? `${name} ends ${end}.` : `Renews ${end}.`}</p> : null}
+            {billing.comp ? <p className="text-[13px] text-fg-muted">{name} is on us for testing; there is nothing to pay.</p> : null}
           </>
-        ) : (
+        ) : null}
+        {next && !billing.comp ? (
           <p className="web-only text-[13px] leading-relaxed text-fg-muted">
-            Premium gives you {LIMITS.premium.swing} swing analyses a month, unlimited rounds, the full strokes-gained
-            breakdown and {ASK_PER_DAY.premium} AI coach answers a day.{" "}
+            {PITCH[next]}{" "}
             <Link href="/pricing" className="font-semibold text-accent underline underline-offset-2">Compare plans</Link>
           </p>
-        )}
+        ) : null}
         <div className="flex flex-wrap gap-2">
-          {premium ? null : <UpgradeButton />}
+          {next && !billing.comp ? <UpgradeButton plan={next} /> : null}
+          {billing.plan === "free" ? <UpgradeButton plan="pro" variant="secondary" /> : null}
           {billing.status && !billing.comp ? <ManageBillingButton /> : null}
         </div>
       </CardContent>

@@ -1,73 +1,93 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import { Loader2, Play } from "lucide-react";
 
 import { createPracticeSessionAction } from "@/app/actions";
 import { IDLE } from "@/lib/action-state";
 import { GOAL_SHORT, type GoalId } from "@/lib/practice/goals";
-import { PLAN_LENGTHS, type PlanLength } from "@/lib/practice/plan";
-import { PRACTICE_BLOCK_LABELS, type PracticeBlock } from "@/types/practice";
+import { PLAN_LENGTHS, buildPlan, type PlanLength } from "@/lib/practice/plan";
+import { DRILLS_BY_ID } from "@/lib/seed/drills";
+import { PRACTICE_BLOCK_LABELS, type Drill } from "@/types/practice";
 import { cn } from "@/lib/utils";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Field, Input } from "@/components/ui/primitives";
 import { Disclosure } from "@/components/ui/disclosure";
 import { useLocalDay } from "@/components/ui/local-date";
 
-export type PlanPreview = {
-  title: string;
-  blocks: { block: PracticeBlock; duration: number; name: string; objective: string; prioritized?: boolean; focus?: boolean }[];
-};
+const list = new Intl.ListFormat("en", { type: "conjunction" });
 
-/** Goal and length in, the whole plan shown before it starts. */
+/** Goal, length and the player's own drills in, the whole plan shown before it starts. */
 export function SessionBuilder({
   goals,
   recommended,
   initialGoal,
   initialMinutes,
-  previews,
+  lastOffsets,
   bands,
   yardages = {},
-  priorityNames,
+  priorities,
   focus = null,
+  mine = [],
+  initialMine = [],
 }: {
   goals: GoalId[];
   recommended: GoalId;
   initialGoal: GoalId;
   /** Where the length starts: the player's usual session, from their profile. */
   initialMinutes: PlanLength;
-  /** Keyed `${minutes}:${goal}`, built on the server. */
-  previews: Record<string, PlanPreview>;
+  /** Each goal's last test, which sets today's band. The server builds the same plan from it. */
+  lastOffsets: Partial<Record<GoalId, number[] | null>>;
   /** Today's band per goal, earned from the last test. */
   bands: Partial<Record<GoalId, string>>;
   /** The yardage band each goal's plan works at, when the rounds show one. */
   yardages?: Partial<Record<GoalId, string>>;
-  priorityNames: string[];
-  /** The drill the player came here for; the plan keeps it whenever the goal fits. */
-  focus?: { id: string; name: string } | null;
+  /** The player's saved practice priorities, most needed first. */
+  priorities: Drill[];
+  /** The library drill the player came here for; the plan keeps it whenever the goal fits. */
+  focus?: Drill | null;
+  /** A Pro player's own drills, newest first; empty for everyone else. */
+  mine?: Drill[];
+  /** The own drill the player came here for, ticked to start with. */
+  initialMine?: string[];
 }) {
   const [state, formAction, pending] = useActionState(createPracticeSessionAction, IDLE);
   const [goal, setGoal] = useState<GoalId>(initialGoal);
   const [minutes, setMinutes] = useState<PlanLength>(initialMinutes);
-  const preview = previews[`${minutes}:${goal}`];
+  const [chosen, setChosen] = useState<string[]>(initialMine);
   const today = useLocalDay();
+  // In the same order as the form sends them, so the saved plan matches this one.
+  const wanted = useMemo(() => [...(focus ? [focus] : []), ...mine.filter((drill) => chosen.includes(drill.id))], [focus, mine, chosen]);
+  const plan = useMemo(
+    () => buildPlan(minutes, goal, lastOffsets[goal], priorities.map((drill) => drill.id), wanted, yardages[goal]),
+    [minutes, goal, lastOffsets, priorities, wanted, yardages],
+  );
+  const name = (id: string) => (wanted.find((drill) => drill.id === id) ?? DRILLS_BY_ID.get(id))?.name ?? id;
+  const inPlan = wanted.filter((drill) => plan.items.some((item) => item.drill_id === drill.id));
+  const noRoom = wanted.filter((drill) => drill !== focus && !inPlan.includes(drill));
+  const priorityNames = priorities.map((drill) => drill.name);
 
   return (
     <form action={formAction} className="space-y-4">
       <input type="hidden" name="scheduled_for" value={today} />
       {focus ? <input type="hidden" name="focus" value={focus.id} /> : null}
+      {mine.filter((drill) => chosen.includes(drill.id)).map((drill) => <input key={drill.id} type="hidden" name="focus" value={drill.id} />)}
       {yardages[goal] ? <input type="hidden" name="band" value={yardages[goal]} /> : null}
       <Card>
         <CardHeader>
           <CardTitle>What are you working on?</CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
-          {focus ? (
+          {wanted.length > 0 ? (
             <p className="rounded-xl bg-info-soft px-3.5 py-3 text-[13px] leading-relaxed">
-              {preview?.blocks.some((block) => block.focus) ? (
-                <><strong>{focus.name}</strong> is in this plan.</>
-              ) : (
-                <><strong>{focus.name}</strong> doesn&apos;t train this goal. Pick its goal again to keep it in the plan.</>
-              )}
+              {inPlan.length > 0 ? (
+                <><strong>{list.format(inPlan.map((drill) => drill.name))}</strong> {inPlan.length === 1 ? "is" : "are"} in this plan. </>
+              ) : null}
+              {focus && !inPlan.includes(focus) ? (
+                <><strong>{focus.name}</strong> doesn&apos;t train this goal. Pick its goal again to keep it in the plan. </>
+              ) : null}
+              {noRoom.length > 0 ? (
+                <>No room for <strong>{list.format(noRoom.map((drill) => drill.name))}</strong> in a {minutes}-minute plan.{minutes < 60 ? " A longer plan has more blocks." : ""}</>
+              ) : null}
             </p>
           ) : null}
           {priorityNames.length > 0 ? (
@@ -121,16 +141,36 @@ export function SessionBuilder({
               ))}
             </div>
           </fieldset>
+          {mine.length > 0 ? (
+            <fieldset>
+              <legend className="dsp mb-2 text-[10px] tracking-[0.15em] text-fg-subtle">Your drills</legend>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {mine.map((drill) => (
+                  <label key={drill.id}>
+                    <input
+                      type="checkbox"
+                      checked={chosen.includes(drill.id)}
+                      onChange={() => setChosen((now) => now.includes(drill.id) ? now.filter((id) => id !== drill.id) : [...now, drill.id])}
+                      className="peer sr-only"
+                    />
+                    <span className="flex h-full cursor-pointer flex-col rounded-xl border border-border-strong bg-surface-2 px-3 py-2.5 text-[13px] font-medium transition-colors peer-checked:border-accent peer-checked:bg-accent-soft peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+                      {drill.name}
+                      <span className="mt-0.5 text-[10.5px] font-normal text-fg-subtle">{drill.recommended_duration} min · {drill.recommended_reps} reps</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
           <Field label="Location (optional)">
             <Input name="location" maxLength={90} placeholder="Range or practice green" />
           </Field>
         </CardContent>
       </Card>
 
-      {preview ? (
-        <Disclosure title={preview.title.replace(/^./, (c) => c.toUpperCase())} count={preview.blocks.length} description="The blocks this plan will run, in order." defaultOpen>
+      <Disclosure title={plan.title.replace(/^./, (c) => c.toUpperCase())} count={plan.items.length} description="The blocks this plan will run, in order." defaultOpen>
             <ol className="space-y-2.5">
-              {preview.blocks.map((block, index) => (
+              {plan.items.map((block, index) => (
                 <li key={index} className="flex gap-3">
                   <span
                     className={cn(
@@ -147,15 +187,15 @@ export function SessionBuilder({
                       <span className="tabular font-normal text-fg-subtle"> · {block.duration} min</span>
                     </span>
                     <span className="block text-[12px] text-fg-muted">
-                      {block.name} — {block.objective}
+                      {name(block.drill_id)} — {block.objective}
                     </span>
-                    {block.focus ? <Badge tone="info" className="mt-1">Your drill</Badge> : block.prioritized ? <Badge tone="accent" className="mt-1">Your priority</Badge> : null}
+                    {wanted.some((drill) => drill.id === block.drill_id) ? <Badge tone="info" className="mt-1">Your drill</Badge> :
+                      priorities.some((drill) => drill.id === block.drill_id) ? <Badge tone="accent" className="mt-1">Your priority</Badge> : null}
                   </span>
                 </li>
               ))}
             </ol>
-        </Disclosure>
-      ) : null}
+      </Disclosure>
 
       {state.message ? (
         <p role="alert" className="text-sm text-bad">

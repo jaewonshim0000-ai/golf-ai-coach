@@ -179,11 +179,22 @@ test("live schema: atomic practice, persistent results, and cross-user isolation
     // A personal drill can be a practice block and logged like a library drill, but only by its owner.
     const own = { ...session, id: "own_test", status: "in_progress" };
     const ownBlock = { ...item, id: "own_item", session_id: "own_test", drill_id: "pd_1", block: "technical" };
+    const drillUses = async () => (await db.query<{ count: number }>("select count(*)::int as count from usage_events where kind = 'drill'")).rows[0]!.count;
+    const usedBefore = await drillUses();
     await assert.rejects(db.query("select create_practice($1, $2)", [own, [{ ...ownBlock, drill_id: "pdrill_missing" }]]), /not in the library or your drills/);
     await db.query("select create_practice($1, $2)", [own, [ownBlock]]);
     await db.query(`insert into drill_attempts(id,user_id,session_id,practice_item_id,drill_id,attempts,successes,score)
+      values ('own_result', $1, 'own_test', 'own_item', 'pd_1', 12, 8, 0.667)
+      on conflict(session_id,drill_id) do update set successes=excluded.successes, score=excluded.score`, [user]);
+    // Practicing a drill never uses one of the month's 20; only making or changing one does.
+    assert.equal(await drillUses(), usedBefore);
+    // Planning one is Pro's; a result for a block already planned is still saved after a lapse.
+    await db.exec(`reset role; update subscriptions set plan = 'premium'; set role authenticated;`);
+    await assert.rejects(db.query("select create_practice($1, $2)", [{ ...own, id: "own_lapsed" }, [{ ...ownBlock, id: "own_lapsed_item", session_id: "own_lapsed" }]]), limited("premium", "drill"));
+    await db.query(`insert into drill_attempts(id,user_id,session_id,practice_item_id,drill_id,attempts,successes,score)
       values ('own_result', $1, 'own_test', 'own_item', 'pd_1', 12, 9, 0.75)
       on conflict(session_id,drill_id) do update set successes=excluded.successes, score=excluded.score`, [user]);
+    await db.exec(`reset role; update subscriptions set plan = 'pro'; set role authenticated;`);
     await db.exec(`set request.jwt.claim.sub = '${other}'`);
     const theirs = { ...session, id: "their_test", user_id: other };
     await assert.rejects(db.query("select create_practice($1, $2)", [theirs, [{ ...ownBlock, session_id: "their_test" }]]));

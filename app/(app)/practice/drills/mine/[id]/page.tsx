@@ -123,12 +123,17 @@ export default async function PersonalDrillPage({ params, searchParams }: {
         </dl>
       </Card>
 
-      <div className="flex flex-wrap gap-2">
-        <ButtonLink href={`/practice/start?goal=${saved.id}`}>
-          <Play className="h-3.5 w-3.5" aria-hidden /> Add to a session
-        </ButtonLink>
-        {retest ? <ButtonLink href={drillHref(retest.id)} variant="secondary">Measure it: {retest.name}</ButtonLink> : null}
-      </div>
+      {isPro(billing.plan) || retest ? (
+        <div className="flex flex-wrap gap-2">
+          {/* Putting a drill in a session is Pro's, and doesn't use one of the month's personal drills. */}
+          {isPro(billing.plan) ? (
+            <ButtonLink href={`/practice/start?goal=${saved.id}`}>
+              <Play className="h-3.5 w-3.5" aria-hidden /> Add to a session
+            </ButtonLink>
+          ) : null}
+          {retest ? <ButtonLink href={drillHref(retest.id)} variant="secondary">Measure it: {retest.name}</ButtonLink> : null}
+        </div>
+      ) : null}
 
       <Card className="space-y-3 p-5">
         <h2 className="text-[15px] font-semibold">Change this drill</h2>

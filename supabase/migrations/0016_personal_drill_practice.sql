@@ -12,6 +12,10 @@ begin;
   personal drill of the session's owner. It is a trigger, not a policy, so it
   also holds for the service role, which skips RLS.
 
+  Personal drills are Pro's: planning one needs Pro. A result for a block
+  already planned does not, so a lapse mid-session loses nothing. Neither
+  uses one of the month's personal drills; only making or changing one does.
+
   Deleting a personal drill keeps the blocks and results logged with it.
 */
 alter table public.practice_items drop constraint if exists practice_items_drill_id_fkey;
@@ -23,14 +27,21 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  owner uuid;
 begin
-  if exists (select 1 from drills where id = new.drill_id) or exists (
-    select 1 from personal_drills d join practice_sessions s on s.user_id = d.user_id
-    where d.id = new.drill_id and s.id = new.session_id
-  ) then
+  if exists (select 1 from drills where id = new.drill_id) then
     return new;
   end if;
-  raise exception 'That drill is not in the library or your drills.';
+  select s.user_id into owner from personal_drills d join practice_sessions s on s.user_id = d.user_id
+    where d.id = new.drill_id and s.id = new.session_id;
+  if owner is null then
+    raise exception 'That drill is not in the library or your drills.';
+  end if;
+  if tg_table_name = 'practice_items' and current_plan(owner) <> 'pro' then
+    raise exception using errcode = 'GC402', message = 'Personal drills come with Pro.';
+  end if;
+  return new;
 end;
 $$;
 revoke all on function public.check_practice_drill() from public;

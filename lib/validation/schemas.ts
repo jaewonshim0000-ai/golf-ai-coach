@@ -136,8 +136,8 @@ export const practiceSessionSchema = z.object({
   location: z.string().trim().max(90).optional(),
   energy_level: z.coerce.number().int().min(1).max(5).optional(),
   scheduled_for: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  /** A library or personal drill id the plan must include; unknown ids are ignored by the plan. */
-  focus: z.string().trim().max(80).optional(),
+  /** Library or personal drill ids the plan should include, in order; unknown ids are ignored by the plan. */
+  focus: z.array(z.string().trim().max(80)).max(40).default([]),
   /** A yardage band such as "150-175"; the plan prefers tests at that distance. */
   band: z.string().regex(/^\d{1,3}-\d{1,3}$/).optional(),
 });

@@ -153,22 +153,19 @@ Everything Claude can do without your accounts is done. What's left needs you to
 - **Supabase:** Free projects pause after a week without traffic and have no daily backups. Upgrade to **Pro**, about $25 a month, which keeps daily backups for 7 days.
 - Check both prices on vercel.com/pricing and supabase.com/pricing.
 
-### 3. Choose the domain before the apps go to the stores
+### 3. Domain: golfdoc.golf (bought 2026-12-14)
 
-You can stay on `golf-ai-coach-alpha.vercel.app`, but a custom domain is needed for branded email (step 4). The store apps have the domain built in, so changing it later means shipping app updates.
+The code, the phone-app shells and the docs now use `https://golfdoc.golf`. What is left is yours, in this order:
 
-If you buy a domain:
-
-1. Add it in **Vercel → Project → Settings → Domains**.
-2. Tell Claude the domain. These need updating in code:
-   - `mobile/android/twa-manifest.json`
-   - `public/.well-known/assetlinks.json`
-   - `mobile/ios/capacitor.config.json`
-   - `mobile/ios/www/index.html` (the offline page's Try again address)
-3. In **Supabase → Authentication → URL Configuration**:
-   - Set the Site URL to `https://<domain>`.
-   - Add `https://<domain>/auth/callback**` to the redirect URLs.
-4. In Stripe, point the webhook at `https://<domain>/api/stripe/webhook` (step 6).
+1. **Vercel → Project → Settings → Domains:** add `golfdoc.golf` and set it as the **primary** domain. Add `www.golfdoc.golf` too, redirecting to `golfdoc.golf`. Keep the old `golf-ai-coach-alpha.vercel.app` listed, redirecting to the new domain.
+2. **DNS, at the company where you bought the domain:** add the records Vercel shows. Usually an `A` record for `@` pointing to `76.76.21.21` and a `CNAME` for `www` pointing to `cname.vercel-dns.com`. Use the exact values Vercel shows for your project. It can take minutes to a few hours.
+3. In **Supabase → Authentication → URL Configuration:**
+   - Set the Site URL to `https://golfdoc.golf`.
+   - Add `https://golfdoc.golf/auth/callback**` to the redirect URLs. Keep the old one until nobody uses it.
+4. **Stripe → Developers → Webhooks:** point the endpoint at `https://golfdoc.golf/api/stripe/webhook`.
+5. **RevenueCat → Integrations → Webhooks:** change the URL to `https://golfdoc.golf/api/revenuecat/webhook`.
+6. In **App Store Connect**, use `https://golfdoc.golf/support`, `/privacy` and `/terms` for the Support, Privacy and Terms URLs.
+7. **Android only:** `mobile/android` now points at the new domain, so rebuild the `.aab` before uploading it to Google Play. `assetlinks.json` is served by the site itself, so it works on the new domain as is.
 
 ### 4. Make sign-up emails reach everyone
 

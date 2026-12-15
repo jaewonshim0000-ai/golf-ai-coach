@@ -1,6 +1,6 @@
 {
   "packageId": "com.golfaicoach.app",
-  "host": "golf-ai-coach-alpha.vercel.app",
+  "host": "golfdoc.golf",
   "name": "GolfDoc",
   "launcherName": "GolfDoc",
   "display": "standalone",
@@ -13,8 +13,8 @@
   "backgroundColor": "#ECE9E0",
   "enableNotifications": false,
   "startUrl": "/practice",
-  "iconUrl": "https://golf-ai-coach-alpha.vercel.app/icon-512.png",
-  "maskableIconUrl": "https://golf-ai-coach-alpha.vercel.app/icon-maskable-512.png",
+  "iconUrl": "https://golfdoc.golf/icon-512.png",
+  "maskableIconUrl": "https://golfdoc.golf/icon-maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "./android.keystore",
@@ -24,7 +24,7 @@
   "appVersionCode": 1,
   "shortcuts": [],
   "generatorApp": "unknown",
-  "webManifestUrl": "https://golf-ai-coach-alpha.vercel.app/manifest.webmanifest",
+  "webManifestUrl": "https://golfdoc.golf/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {},
   "alphaDependencies": {
@@ -33,7 +33,7 @@
   "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
-  "fullScopeUrl": "https://golf-ai-coach-alpha.vercel.app/",
+  "fullScopeUrl": "https://golfdoc.golf/",
   "minSdkVersion": 24,
   "orientation": "default",
   "fingerprints": [

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import { DRILLS_BY_ID } from "../seed/drills";
 import { PRACTICE_GOALS, earnedTolerance, goalForWeakness, missPattern } from "./goals";
+import { asDrill } from "./personal-drill";
 import { PLAN_LENGTHS, buildPlan, planLengthFor } from "./plan";
 import { PRACTICE_DRILL_IDS } from "./drill-priorities";
 import { practiceTest } from "./tests";
@@ -49,15 +50,50 @@ describe("practice plans", () => {
 
   it("always includes the swing drill the player came for, and only in its own goal", () => {
     for (const minutes of PLAN_LENGTHS) {
-      const plan = buildPlan(minutes, "iron_accuracy", null, [], "drill_half_swing_contact");
+      const plan = buildPlan(minutes, "iron_accuracy", null, [], [DRILLS_BY_ID.get("drill_half_swing_contact")!]);
       const item = plan.items.find((entry) => entry.drill_id === "drill_half_swing_contact");
       assert.ok(item, `${minutes} min`);
       assert.equal(item.block, minutes === 15 ? "warm_up" : "technical");
       assert.equal(plan.items.reduce((sum, entry) => sum + entry.duration, 0), minutes);
       assert.ok(plan.items.some((entry) => entry.block === "skill" && entry.drill_id === "drill_iron_accuracy"));
     }
-    const putting = buildPlan(30, "putting_conversion", null, [], "drill_half_swing_contact");
+    const putting = buildPlan(30, "putting_conversion", null, [], [DRILLS_BY_ID.get("drill_half_swing_contact")!]);
     assert.ok(!putting.items.some((entry) => entry.drill_id === "drill_half_swing_contact"));
+  });
+
+  it("puts a personal drill in every goal's plan, scored on its own pass mark", () => {
+    // A tempo drill trains none of the five goals, and a library full-swing drill would get no work block.
+    const mine = asDrill({ id: "pdrill_tempo", drill: {
+      name: "Metronome Sevens", summary: "Seven-iron swings to a beat.", why_for_you: ["Your tempo drifts late in rounds."],
+      skill: "tempo", category: "full_swing", where: "range", difficulty: "intermediate", minutes: 20,
+      equipment: [], clubs: ["7_iron"], setup: ["Set a metronome to 60 beats a minute."],
+      steps: ["Swing back on one beat and through on the next.", "Count the swings that stay on the beat."],
+      scoring: { success: "A swing that stays on the beat.", reps: 20, target: 14 },
+      feel: ["Smooth"], mistakes: [{ mistake: "Rushing.", fix: "Wait for the beat." }],
+      easier: "Slow the beat.", harder: "Speed it up.", dose: "Twice a week.", check: "Steadier contact.", retest_id: null,
+    } });
+    assert.equal(mine.success_threshold, 0.7);
+    assert.deepEqual(mine.instructions.slice(0, 2), ["Set a metronome to 60 beats a minute.", "Swing back on one beat and through on the next."]);
+    for (const minutes of PLAN_LENGTHS) {
+      for (const { id } of PRACTICE_GOALS) {
+        const plan = buildPlan(minutes, id, null, [], [mine]);
+        const item = plan.items.find((entry) => entry.drill_id === mine.id);
+        assert.ok(item, `${id} ${minutes}`);
+        assert.equal(item.block, minutes === 15 ? "warm_up" : "technical");
+        assert.equal(plan.items.reduce((sum, entry) => sum + entry.duration, 0), minutes);
+      }
+    }
+    const technical = buildPlan(60, "iron_accuracy", null, [], [mine]).items.find((entry) => entry.drill_id === mine.id)!;
+    assert.equal(technical.objective, "A swing that stays on the beat: 11 of 15.");
+
+    // Several of them fill the free work blocks in order; the rest wait for a longer plan.
+    const second = { ...mine, id: "pdrill_second", name: "Second" };
+    const pressure = { ...mine, id: "pdrill_pressure", name: "Pressure", category: "pressure_practice" as const };
+    const blocks = (minutes: 15 | 30 | 60) =>
+      buildPlan(minutes, "wedge_accuracy", null, [], [mine, second, pressure]).items.flatMap((item) => item.drill_id.startsWith("pdrill_") ? [`${item.block}:${item.drill_id}`] : []);
+    assert.deepEqual(blocks(15), ["warm_up:pdrill_tempo"]);
+    assert.deepEqual(blocks(30), ["technical:pdrill_tempo", "pressure:pdrill_pressure"]);
+    assert.deepEqual(blocks(60), ["technical:pdrill_tempo", "variable:pdrill_second", "pressure:pdrill_pressure"]);
   });
 
   it("works at the yardage the rounds lose strokes from", () => {

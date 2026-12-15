@@ -21,7 +21,7 @@ test("live schema: atomic practice, persistent results, and cross-user isolation
       create table storage.objects(id text primary key, bucket_id text, name text);
       create function storage.foldername(text) returns text[] language sql as $$ select string_to_array($1, '/') $$;
     `);
-    for (const path of ["supabase/migrations/0001_init.sql", "supabase/migrations/0002_live_practice.sql", "supabase/migrations/0003_swing_vision.sql", "supabase/migrations/0004_swing_clips.sql", "supabase/migrations/0005_delete_account.sql", "supabase/migrations/0006_pose_source.sql", "supabase/migrations/0007_scorecards.sql", "supabase/migrations/0008_swing_model.sql", "supabase/migrations/0009_plans_plots_scorecards.sql", "supabase/migrations/0010_round_type.sql", "supabase/migrations/0011_practice_tests.sql", "supabase/migrations/0012_subscriptions.sql", "supabase/migrations/0013_ask_limit.sql", "supabase/migrations/0014_feedback.sql", "supabase/migrations/0015_pro_plan.sql", "supabase/seed/seed.sql"]) {
+    for (const path of ["supabase/migrations/0001_init.sql", "supabase/migrations/0002_live_practice.sql", "supabase/migrations/0003_swing_vision.sql", "supabase/migrations/0004_swing_clips.sql", "supabase/migrations/0005_delete_account.sql", "supabase/migrations/0006_pose_source.sql", "supabase/migrations/0007_scorecards.sql", "supabase/migrations/0008_swing_model.sql", "supabase/migrations/0009_plans_plots_scorecards.sql", "supabase/migrations/0010_round_type.sql", "supabase/migrations/0011_practice_tests.sql", "supabase/migrations/0012_subscriptions.sql", "supabase/migrations/0013_ask_limit.sql", "supabase/migrations/0014_feedback.sql", "supabase/migrations/0015_pro_plan.sql", "supabase/migrations/0016_personal_drill_practice.sql", "supabase/seed/seed.sql"]) {
       const sql = (await readFile(path, "utf8")).replace('create extension if not exists "pgcrypto";', "");
       await db.exec(sql);
     }
@@ -176,6 +176,41 @@ test("live schema: atomic practice, persistent results, and cross-user isolation
     await db.exec(`update personal_drills set drill = '{"name":"hijacked"}'`);
     await db.exec(`set request.jwt.claim.sub = '${user}'`);
     assert.equal((await db.query<{ name: string }>("select drill->>'name' as name from personal_drills")).rows[0]!.name, `v${LIMITS.pro.drill - 1}`);
+    // A personal drill can be a practice block and logged like a library drill, but only by its owner.
+    const own = { ...session, id: "own_test", status: "in_progress" };
+    const ownBlock = { ...item, id: "own_item", session_id: "own_test", drill_id: "pd_1", block: "technical" };
+    const drillUses = async () => (await db.query<{ count: number }>("select count(*)::int as count from usage_events where kind = 'drill'")).rows[0]!.count;
+    const usedBefore = await drillUses();
+    await assert.rejects(db.query("select create_practice($1, $2)", [own, [{ ...ownBlock, drill_id: "pdrill_missing" }]]), /not in the library or your drills/);
+    await db.query("select create_practice($1, $2)", [own, [ownBlock]]);
+    await db.query(`insert into drill_attempts(id,user_id,session_id,practice_item_id,drill_id,attempts,successes,score)
+      values ('own_result', $1, 'own_test', 'own_item', 'pd_1', 12, 8, 0.667)
+      on conflict(session_id,drill_id) do update set successes=excluded.successes, score=excluded.score`, [user]);
+    // Practicing a drill never uses one of the month's 20; only making or changing one does.
+    assert.equal(await drillUses(), usedBefore);
+    // Planning one is Pro's; a result for a block already planned is still saved after a lapse.
+    await db.exec(`reset role; update subscriptions set plan = 'premium'; set role authenticated;`);
+    await assert.rejects(db.query("select create_practice($1, $2)", [{ ...own, id: "own_lapsed" }, [{ ...ownBlock, id: "own_lapsed_item", session_id: "own_lapsed" }]]), limited("premium", "drill"));
+    await db.query(`insert into drill_attempts(id,user_id,session_id,practice_item_id,drill_id,attempts,successes,score)
+      values ('own_result', $1, 'own_test', 'own_item', 'pd_1', 12, 9, 0.75)
+      on conflict(session_id,drill_id) do update set successes=excluded.successes, score=excluded.score`, [user]);
+    await db.exec(`reset role; update subscriptions set plan = 'pro'; set role authenticated;`);
+    await db.exec(`set request.jwt.claim.sub = '${other}'`);
+    const theirs = { ...session, id: "their_test", user_id: other };
+    await assert.rejects(db.query("select create_practice($1, $2)", [theirs, [{ ...ownBlock, session_id: "their_test" }]]));
+    await db.query("select create_practice($1, $2)", [theirs, [{ ...item, id: "their_item", session_id: "their_test" }]]);
+    await assert.rejects(db.exec("update practice_items set drill_id = 'pd_1' where id = 'their_item'"));
+    // The trigger holds for the service role too, which skips RLS.
+    await db.exec(`reset role`);
+    await assert.rejects(db.exec(`insert into practice_items(id,session_id,drill_id,block,order_index,duration,target_reps,target_value,objective)
+      values ('their_copy','their_test','pd_1','technical',1,10,10,0.7,'')`));
+    await assert.rejects(db.exec(`insert into drill_attempts(id,user_id,session_id,practice_item_id,drill_id,attempts,successes,score)
+      values ('their_result','${other}','their_test','their_item','pd_1',10,7,0.7)`));
+    await db.exec(`set role authenticated; set request.jwt.claim.sub = '${user}'`);
+    // Deleting the drill keeps what was logged with it.
+    await db.exec("delete from personal_drills where id = 'pd_1'");
+    assert.equal((await db.query<{ successes: number }>("select successes from drill_attempts where id = 'own_result'")).rows[0]!.successes, 9);
+    assert.equal((await db.query("select * from practice_items where id = 'own_item'")).rows.length, 1);
     // A lapsed subscription falls back to Free; last month's use no longer counts.
     await db.exec(`reset role; update subscriptions set status = 'canceled', plan = 'premium'; update usage_events set created_at = now() - interval '40 days'; set role authenticated;`);
     await swing("swing_next_month");

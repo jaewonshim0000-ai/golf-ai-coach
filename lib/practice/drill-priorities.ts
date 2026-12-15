@@ -5,6 +5,7 @@ import { buildSegments } from "../analytics/aggregate";
 import { identifyWeaknesses } from "../analytics/weaknesses";
 import { baselineForHandicap, rebaseSegment } from "../golf/baselines";
 import { goalForWeakness, practiceGoal, type GoalId } from "./goals";
+import { isPersonalDrillId } from "./personal-drill";
 import { PRACTICE_TEST_IDS, practiceTest, testInBand } from "./tests";
 
 /** The 30 supplied range, chipping and putting tests, in reference order. */
@@ -51,7 +52,8 @@ export function blocksForDrill(drill: Drill): PracticeBlock[] {
   const test = practiceTest(drill.id);
   // Only a test with a consequence for a miss is a pressure test.
   if (test) return test.kind === "spiral" || test.kind === "up_down" ? ["pressure"] : ["technical", "variable"];
-  if (practiceGoal(drill.id) || drill.category === "full_swing") return [];
+  // A personal drill is always scored, so even a full-swing one is a work block.
+  if (practiceGoal(drill.id) || (drill.category === "full_swing" && !isPersonalDrillId(drill.id))) return [];
   if (drill.category === "pressure_practice" || drill.category === "course_simulation") return ["pressure"];
   if (drill.category === "random_practice") return ["variable"];
   return ["technical", "variable"];

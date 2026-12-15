@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Play } from "lucide-react";
 
 import { deleteDrillAction } from "@/app/personal-drill-actions";
 import { PlanMessage, UpgradePrompt } from "@/components/billing/plan";
@@ -123,9 +123,15 @@ export default async function PersonalDrillPage({ params, searchParams }: {
         </dl>
       </Card>
 
-      {retest ? (
+      {isPro(billing.plan) || retest ? (
         <div className="flex flex-wrap gap-2">
-          <ButtonLink href={drillHref(retest.id)} variant="secondary">Measure it: {retest.name}</ButtonLink>
+          {/* Putting a drill in a session is Pro's, and doesn't use one of the month's personal drills. */}
+          {isPro(billing.plan) ? (
+            <ButtonLink href={`/practice/start?goal=${saved.id}`}>
+              <Play className="h-3.5 w-3.5" aria-hidden /> Add to a session
+            </ButtonLink>
+          ) : null}
+          {retest ? <ButtonLink href={drillHref(retest.id)} variant="secondary">Measure it: {retest.name}</ButtonLink> : null}
         </div>
       ) : null}
 

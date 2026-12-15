@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import { ArrowLeft } from "lucide-react";
 
-import { SessionBuilder, type PlanPreview } from "@/components/practice/session-builder";
+import { SessionBuilder } from "@/components/practice/session-builder";
 import { ButtonLink, PageHero } from "@/components/ui/primitives";
+import { isPro } from "@/lib/billing/plans";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
 import { PRACTICE_GOALS, earnedTolerance, goalForWeakness, practiceGoal, type GoalId } from "@/lib/practice/goals";
-import { PLAN_LENGTHS, buildPlan, goalBand, planLengthFor } from "@/lib/practice/plan";
+import { goalBand, planLengthFor } from "@/lib/practice/plan";
 import { yardBand } from "@/lib/practice/tests";
 import { DRILLS_BY_ID } from "@/lib/seed/drills";
 import { goalsForDrill, rankPracticeDrills } from "@/lib/practice/drill-priorities";
+import { asDrill } from "@/lib/practice/personal-drill";
 
 export const metadata: Metadata = { title: "Start practice" };
 export const dynamic = "force-dynamic";
@@ -21,7 +23,14 @@ export default async function StartPracticePage({
 }) {
   const user = await repo.currentUser();
   if (!user) return null;
-  const [state, search] = await Promise.all([loadPlayerState(user.id), searchParams]);
+  const search = await searchParams;
+  const [state, billing, personal] = await Promise.all([loadPlayerState(user.id), repo.getBilling(user.id), repo.getPersonalDrills(user.id)]);
+  // Personal drills are Pro's: they can go in a plan while the player is on Pro.
+  const mine = isPro(billing.plan) ? personal.map(asDrill) : [];
+  // A drill link (from a swing, a round or a drill page) puts that drill in the plan; a link from the player's own drill ticks it.
+  const focus = search.goal && DRILLS_BY_ID.has(search.goal) && !practiceGoal(search.goal) ? DRILLS_BY_ID.get(search.goal)! : null;
+  const linked = mine.find((drill) => drill.id === search.goal);
+  const came = focus ?? linked;
 
   // The last test per goal sets today's band.
   const lastOffsets = (goal: GoalId) =>
@@ -38,13 +47,10 @@ export default async function StartPracticePage({
   // Links arrive with a goal, a drill id or a weakness id.
   const asked =
     PRACTICE_GOALS.find((goal) => goal.id === search.goal || `drill_${goal.id}` === search.goal)?.id ??
-    (DRILLS_BY_ID.has(search.goal ?? "") ? goalsForDrill(DRILLS_BY_ID.get(search.goal!)!)[0] : undefined) ??
+    (came ? goalsForDrill(came)[0] : undefined) ??
     (state.weaknesses.some((weakness) => weakness.id === search.goal)
       ? goalForWeakness(state.weaknesses.find((weakness) => weakness.id === search.goal)!)
       : undefined);
-
-  // A drill link (from a swing, a round or a drill page) puts that drill in the plan.
-  const focus = search.goal && DRILLS_BY_ID.has(search.goal) && !practiceGoal(search.goal) ? DRILLS_BY_ID.get(search.goal)! : null;
 
   // A "Practice this" link names a weakness: its yardage sets the plan's distance.
   const askedWeakness = state.weaknesses.find((weakness) => weakness.id === search.goal);
@@ -54,26 +60,13 @@ export default async function StartPracticePage({
       : goalBand(state.weaknesses, goal);
   const yardages = Object.fromEntries(PRACTICE_GOALS.map((goal) => [goal.id, bandFor(goal.id)])) as Partial<Record<GoalId, string>>;
 
-  const previews: Record<string, PlanPreview> = {};
+  const lasts: Partial<Record<GoalId, number[] | null>> = {};
   const bands: Partial<Record<GoalId, string>> = {};
   for (const goal of PRACTICE_GOALS) {
     const last = lastOffsets(goal.id);
+    lasts[goal.id] = last ?? null;
     const band = earnedTolerance(goal, last);
     if (band !== null) bands[goal.id] = `${band} ${goal.unit === "feet" ? "ft" : "yd"} band${last ? " earned" : ""}`;
-    for (const minutes of PLAN_LENGTHS) {
-      const plan = buildPlan(minutes, goal.id, last, priorities.map(({ drill }) => drill.id), focus?.id, yardages[goal.id]);
-      previews[`${minutes}:${goal.id}`] = {
-        title: plan.title,
-        blocks: plan.items.map((item) => ({
-          block: item.block,
-          duration: item.duration,
-          name: DRILLS_BY_ID.get(item.drill_id)?.name ?? item.drill_id,
-          objective: item.objective,
-          prioritized: state.practiceDrillPriorities.includes(item.drill_id),
-          focus: item.drill_id === focus?.id,
-        })),
-      };
-    }
   }
 
   return (
@@ -95,11 +88,13 @@ export default async function StartPracticePage({
         recommended={recommended}
         initialGoal={asked ?? preferredGoal ?? recommended}
         initialMinutes={planLengthFor(state.profile?.typical_practice_duration)}
-        previews={previews}
+        lastOffsets={lasts}
         bands={bands}
         yardages={yardages}
-        priorityNames={priorities.map(({ drill }) => drill.name)}
-        focus={focus ? { id: focus.id, name: focus.name } : null}
+        priorities={priorities.map(({ drill }) => drill)}
+        focus={focus}
+        mine={mine}
+        initialMine={linked ? [linked.id] : []}
       />
     </div>
   );

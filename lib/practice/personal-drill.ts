@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { CLUBS } from "../../types/golf";
-import { DIFFICULTIES, DRILL_CATEGORIES, SKILLS } from "../../types/practice";
+import { DIFFICULTIES, DRILL_CATEGORIES, SKILLS, type Drill } from "../../types/practice";
 import { PRACTICE_TEST_IDS } from "./tests";
 
 /**
@@ -82,6 +82,38 @@ export type PersonalDrill = {
   created_at: string;
   updated_at: string;
 };
+
+/** Personal drill ids start "pdrill_" (repo.savePersonalDrill); library ids never do. */
+export const isPersonalDrillId = (id: string) => id.startsWith("pdrill_");
+
+/**
+ * A personal drill in the library's shape, so a practice plan and the session
+ * screen run it like any library drill: its setup and steps are the
+ * instructions, and its pass mark (target of reps) is the success threshold.
+ */
+export function asDrill({ id, drill }: Pick<PersonalDrill, "id" | "drill">): Drill {
+  return {
+    id,
+    name: drill.name,
+    category: drill.category,
+    sub_category: null,
+    description: drill.summary,
+    instructions: [...drill.setup, ...drill.steps],
+    skill_trained: drill.skill,
+    difficulty: drill.difficulty,
+    recommended_duration: drill.minutes,
+    recommended_reps: drill.scoring.reps,
+    equipment_required: drill.equipment,
+    clubs: drill.clubs,
+    metric_to_track: drill.scoring.success.replace(/[.!\s]+$/, ""),
+    metric_unit: "%",
+    scoring_method: "ratio",
+    // Down, not to nearest, so "target of reps" never rounds up to one more ball.
+    success_threshold: Math.floor((drill.scoring.target / drill.scoring.reps) * 1000) / 1000,
+    progression_level: drill.harder,
+    regression_level: drill.easier,
+  };
+}
 
 /** What the player asks for on "Make my own drill". Everything is optional: the coach can choose. */
 export const drillRequestSchema = z.object({

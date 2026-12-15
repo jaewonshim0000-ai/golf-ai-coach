@@ -1,7 +1,8 @@
-import type { PracticeBlock, PracticeItem } from "../../types/practice";
+import type { Drill, PracticeBlock, PracticeItem } from "../../types/practice";
 import { DRILLS, DRILLS_BY_ID } from "../seed/drills";
 import { GOAL_SHORT, PRACTICE_GOALS, earnedTolerance, goalForWeakness, type GoalId } from "./goals";
 import { blocksForDrill, goalsForDrill } from "./drill-priorities";
+import { isPersonalDrillId } from "./personal-drill";
 import { practiceTest, testObjective, testsForBand, yardBand } from "./tests";
 
 /**
@@ -90,24 +91,28 @@ export function buildPlan(
   goalId: GoalId,
   lastOffsets?: number[] | null,
   priorityDrillIds: string[] = [],
-  /** The drill the player came for (from a swing or a drill page): always in the plan when it trains this goal. */
-  focusDrillId?: string,
+  /**
+   * Drills the player came for (from a swing or a drill page, or their own
+   * drills), first to last: each takes the first free block it is made for
+   * when it trains this goal. A personal drill was made for this player, so it
+   * trains any goal. Drills past the plan's free blocks are left out.
+   */
+  focus: Drill[] = [],
   /** The yardage band the player loses strokes from, such as "150-175": its tests come first. */
   band?: string,
 ): Plan {
   const goal = PRACTICE_GOALS.find((candidate) => candidate.id === goalId)!;
-  const focus = focusDrillId ? DRILLS_BY_ID.get(focusDrillId) : undefined;
-  const focusMatches = focus && focus.id !== `drill_${goal.id}` && goalsForDrill(focus).includes(goalId);
-  const focusFits = focusMatches &&
-    LAYOUT[minutes].some(([block]) => block !== "warm_up" && block !== "skill" && blocksForDrill(focus).includes(block));
+  const wanted = focus.filter((drill) => drill.id !== `drill_${goal.id}` && (isPersonalDrillId(drill.id) || goalsForDrill(drill).includes(goalId)));
+  const fits = (drill: Drill) =>
+    LAYOUT[minutes].some(([block]) => block !== "warm_up" && block !== "skill" && blocksForDrill(drill).includes(block));
   const bandTests = goal.unit === "yards" && goal.id !== "driver_accuracy" ? testsForBand(band) : [];
   const yards = bandTests.length > 0 && band ? band.replace("-", "–") : null;
-  const priorities = [...(focusFits ? [focus.id] : []), ...bandTests, ...priorityDrillIds].flatMap((id) => {
+  const priorities = [...wanted.filter(fits), ...[...bandTests, ...priorityDrillIds].flatMap((id) => {
     const drill = DRILLS_BY_ID.get(id);
     return drill && goalsForDrill(drill).includes(goalId) ? [drill] : [];
-  });
+  })];
   // A short plan has no work block for a technique drill, so it opens the session instead.
-  const warmUp = focusMatches && !focusFits && !practiceTest(focus.id) ? focus : DRILLS_BY_ID.get(LIBRARY[goal.id].warm_up!)!;
+  const warmUp = wanted.find((drill) => !fits(drill) && !practiceTest(drill.id)) ?? DRILLS_BY_ID.get(LIBRARY[goal.id].warm_up!)!;
   // Reserve the warm-up and test, then use each preferred exercise only once.
   const used = new Set([warmUp.id, `drill_${goal.id}`]);
   const items = LAYOUT[minutes].map(([block, duration], order_index) => {

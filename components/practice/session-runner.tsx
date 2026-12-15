@@ -142,7 +142,8 @@ export function SessionRunner({
 
   const tracker = (block: PracticeItem, readOnly: boolean) => {
     const drill = drills.find((candidate) => candidate.id === block.drill_id);
-    if (!drill) return null;
+    // A personal drill deleted after it was put in the plan.
+    if (!drill) return <p key={block.id} className="text-[13px] text-fg-muted">This drill was deleted, so there is nothing to log here.</p>;
     const test = practiceTest(drill.id);
     if (test) return <TestTracker key={block.id} test={test} item={block}
       attempt={attempts.find((attempt) => attempt.practice_item_id === block.id) ?? null}

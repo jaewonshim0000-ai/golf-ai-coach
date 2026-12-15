@@ -164,6 +164,7 @@ If you buy a domain:
    - `mobile/android/twa-manifest.json`
    - `public/.well-known/assetlinks.json`
    - `mobile/ios/capacitor.config.json`
+   - `mobile/ios/www/index.html` (the offline page's Try again address)
 3. In **Supabase → Authentication → URL Configuration**:
    - Set the Site URL to `https://<domain>`.
    - Add `https://<domain>/auth/callback**` to the redirect URLs.

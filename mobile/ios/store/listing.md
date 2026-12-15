@@ -25,7 +25,7 @@ golf,swing,analyzer,handicap,strokes gained,scorecard,practice,drills,coach,trac
 **Privacy Policy URL:** `https://<domain>/privacy`
 **Copyright:** 2026 [Company legal name]
 
-**Screenshots, iPhone 6.9-inch (1320 Ã— 2868):** `1-practice.png`, `2-round.png`, `3-strokes-gained.png`, `4-handicap.png` in this folder. As on Play, a swing screenshot from your own phone would be the strongest first image; Claude frames it with `mobile/store-art/`. The app is iPhone-only, so no iPad screenshots are needed.
+**Screenshots, iPhone (1206 × 2622):** `1-practice.png`, `2-rounds.png`, `3-strokes-gained.png`, `4-numbers.png` in this folder. App Store Connect's slot for iPhones with a 15.9 cm display ("Dynamic Island supported iPhone, Medium display") takes 1206 × 2622, and Apple scales them for other sizes. They come from the demo player, Alex Mercer, who is made up. Regenerate them with `mobile/store-art/shoot.mjs` (headless Chrome on port 9333 and `npm run dev` with `ENABLE_DEMO_MODE=true`): shoot the screens at `402 874 3`, then frame them with `frame.html` at `1080 2348 1.1166667`. A swing screenshot from your own phone would be the strongest first image. The app is iPhone-only, so no iPad screenshots are needed.
 
 ## App Privacy
 

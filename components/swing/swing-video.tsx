@@ -251,6 +251,7 @@ export function SwingVideo({
         className="absolute inset-0 h-full w-full object-contain"
         onLoadedMetadata={(event) => {
           const element = event.currentTarget;
+          setError(null);
           if (Number.isFinite(element.duration)) setDuration(element.duration);
           setAspect(element.videoWidth / element.videoHeight || 3 / 4);
           // Park on the first frame of the clip so a card shows the swing, not black.

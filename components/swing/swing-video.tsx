@@ -245,11 +245,13 @@ export function SwingVideo({
             event.currentTarget.load();
             return;
           }
-          setError("This browser could not play the video. Try an MP4 export of your clip.");
+          // The code (1 stopped, 2 network, 3 decode, 4 unsupported) says which way it failed.
+          setError(`This browser could not play the video. Try an MP4 export of your clip. (error ${event.currentTarget.error?.code ?? "?"}${event.currentTarget.error?.message ? `: ${event.currentTarget.error.message}` : ""})`);
         }}
         className="absolute inset-0 h-full w-full object-contain"
         onLoadedMetadata={(event) => {
           const element = event.currentTarget;
+          setError(null);
           if (Number.isFinite(element.duration)) setDuration(element.duration);
           setAspect(element.videoWidth / element.videoHeight || 3 / 4);
           // Park on the first frame of the clip so a card shows the swing, not black.

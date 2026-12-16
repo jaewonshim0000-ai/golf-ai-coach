@@ -58,3 +58,5 @@ Data is collected and linked to the player's identity. None of it is used for tr
 - **3.1.1 / 3.1.2 payments:** the iPhone app sells by In-App Purchase only; no Stripe button, price or link shows there. 3.1.2 needs the renewal terms, a terms of use link and a privacy link next to the offer (the app shows them under every Upgrade button), and a Terms of Use (EULA) link in the App Store description or the EULA field: add `https://<domain>/terms` to the end of the description.
 - **5.1.2(i) third-party AI:** handled by the consent sheet; mention it in the review notes (above).
 - **2.1 completeness:** the Help, privacy and terms pages must not show `[bracketed]` placeholders when you submit. Fill in `lib/legal.ts` first.
+
+**Header image (optional, 5244 x 2950):** `header.png`. Regenerate from `mobile/store-art/header.html`: render at scale 3 with a 1748 x 984 window, then crop to 5244 x 2950.

@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             how the hero artwork reaches the edges without every page having to
             manage its own layout. Change these and change PageHero with them.
           */}
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-44 pt-5 md:px-8 md:pb-24 md:pt-8">
+          <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-44 pt-[calc(1.25rem+env(safe-area-inset-top))] md:px-8 md:pb-24 md:pt-8">
             {children}
           </main>
           <AskAgent />

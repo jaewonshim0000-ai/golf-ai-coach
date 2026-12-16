@@ -10,7 +10,7 @@ on: workflow_dispatch
 
 jobs:
   upload:
-    runs-on: macos-latest
+    runs-on: macos-26-intel # Intel Macs have more free capacity than the arm64 pool (macos-latest)
     defaults:
       run:
         working-directory: mobile/ios

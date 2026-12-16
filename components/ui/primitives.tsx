@@ -454,7 +454,7 @@ export function PageHero({
           the source order, so the hero stays `relative` and every card is
           `relative` too - see Card/MiniCard/InkCard.
         */
-        "relative -mx-4 -mt-5 -mb-11 flex flex-col justify-between overflow-hidden rounded-b-[32px] md:-mx-8 md:-mt-8",
+        "relative -mx-4 -mt-[calc(1.25rem+env(safe-area-inset-top))] -mb-11 flex flex-col justify-between overflow-hidden rounded-b-[32px] md:-mx-8 md:-mt-8",
         HERO_HEIGHT[size],
         HERO_ART[art],
         className,
@@ -466,7 +466,7 @@ export function PageHero({
       ) : null}
       <div className="hero-scrim pointer-events-none absolute inset-0" />
 
-      <div className="relative z-10 flex items-start justify-between gap-3 p-5 pb-8">
+      <div className="relative z-10 flex items-start justify-between gap-3 p-5 pb-8 pt-[calc(1.25rem+env(safe-area-inset-top))]">
         <div>{topLeft}</div>
         <div>{topRight}</div>
       </div>
@@ -630,14 +630,14 @@ export function ArtHero({
   return (
     <div
       className={cn(
-        "relative -mx-4 -mt-5 flex flex-col overflow-hidden text-white md:-mx-8 md:-mt-8",
+        "relative -mx-4 -mt-[calc(1.25rem+env(safe-area-inset-top))] flex flex-col overflow-hidden text-white md:-mx-8 md:-mt-8",
         { sm: "min-h-[240px]", md: "min-h-[270px]", lg: "min-h-[300px]" }[height],
         HERO_ART[art],
         className,
       )}
     >
       <div className="hero-scrim pointer-events-none absolute inset-0" />
-      <div className="relative z-10 flex items-center justify-between gap-3 px-5 pt-5 md:px-8">
+      <div className="relative z-10 flex items-center justify-between gap-3 px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] md:px-8">
         <div className="flex items-center">{topLeft}</div>
         <div className="flex items-center gap-2">{topRight}</div>
       </div>

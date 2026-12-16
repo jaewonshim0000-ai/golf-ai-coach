@@ -159,9 +159,9 @@ export function HoleEntry({ round, holes, initialShots, bag }: { round: Round; h
 
   return (
     <div>
-      <div className="hero-art relative -mx-4 -mt-5 flex min-h-[190px] flex-col justify-between overflow-hidden md:-mx-8 md:-mt-8">
+      <div className="hero-art relative -mx-4 -mt-[calc(1.25rem+env(safe-area-inset-top))] flex min-h-[190px] flex-col justify-between overflow-hidden md:-mx-8 md:-mt-8">
         <div className="hero-scrim pointer-events-none absolute inset-0" />
-        <div className="relative z-10 flex items-start justify-between gap-3 p-5 pb-6">
+        <div className="relative z-10 flex items-start justify-between gap-3 p-5 pb-6 pt-[calc(1.25rem+env(safe-area-inset-top))]">
           <Button type="button" variant="onHero" size="sm" onClick={() => router.push(`/rounds/${round.id}`)}>
             Back
           </Button>

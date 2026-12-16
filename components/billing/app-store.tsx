@@ -27,6 +27,8 @@ function useIosApp(): boolean {
 
 type Store = { purchases: PurchasesPlugin; packages: Partial<Record<PaidPlan, PurchasesPackage>> };
 let store: { userId: string; ready: Promise<Store> } | null = null;
+/** Why a plan can't be bought, shown under its button so a failed store setup can be told from a missing product. */
+let problem: string | null = null;
 
 /** RevenueCat, set up for the signed-in player once per app session, with each plan's App Store package. */
 async function appStore(): Promise<Store> {
@@ -39,7 +41,9 @@ async function appStore(): Promise<Store> {
       // Purchases are kept under the Supabase user id, which the server reads back from RevenueCat.
       if ((await Purchases.isConfigured()).isConfigured) await Purchases.logIn({ appUserID: userId });
       else await Purchases.configure({ apiKey: process.env.NEXT_PUBLIC_REVENUECAT_IOS_KEY!, appUserID: userId });
-      const all = (await Purchases.getOfferings()).current?.availablePackages ?? [];
+      const offerings = await Purchases.getOfferings();
+      const all = offerings.current?.availablePackages ?? [];
+      problem = offerings.current ? `The store offers: ${all.map((p) => p.product.identifier).join(", ") || "nothing"}.` : "The store has no current offering.";
       const find = (plan: PaidPlan) => all.find((p) => p.product.identifier === APP_STORE_PRODUCTS[plan]);
       return { purchases: Purchases, packages: { premium: find("premium"), pro: find("pro") } };
     })();
@@ -61,6 +65,7 @@ function usePackage(plan: PaidPlan, ios: boolean): PurchasesPackage | null | und
       .then((s) => live && setPkg(s.packages[plan] ?? null))
       .catch((error) => {
         console.error("app store", error);
+        problem = error instanceof Error ? error.message : String(error);
         if (live) setPkg(null);
       });
     return () => {
@@ -120,6 +125,7 @@ export function AppStoreBuy({ plan, size = "sm", variant }: { plan: PaidPlan; si
         {pkg ? ` · ${pkg.product.priceString} a month` : null}
       </Button>
       {message ? <p role="alert" className="text-[12px] text-bad">{message}</p> : null}
+      {pkg === null && problem ? <p className="text-[11px] text-fg-muted">{problem}</p> : null}
     </div>
   );
 }

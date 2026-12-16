@@ -46,14 +46,14 @@ jobs:
             <key>teamID</key><string>$APPLE_TEAM_ID</string>
           </dict></plist>
           EOF
+      # Archived unsigned: Xcode's automatic signing would want a development profile, which needs a
+      # registered test device. The export below signs it for the App Store with the API key instead.
       - name: Archive
         run: >
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release
           -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/App.xcarchive" archive
-          -allowProvisioningUpdates
-          -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
-          -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
           CURRENT_PROJECT_VERSION=${{ github.run_number }}
       - name: Upload to App Store Connect
         run: >

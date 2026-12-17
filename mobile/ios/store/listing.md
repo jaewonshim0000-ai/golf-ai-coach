@@ -25,7 +25,7 @@ golf,swing,analyzer,handicap,strokes gained,scorecard,practice,drills,coach,trac
 **Privacy Policy URL:** `https://<domain>/privacy`
 **Copyright:** 2026 [Company legal name]
 
-**Screenshots, iPhone 6.9-inch (1320 Ã— 2868):** `1-practice.png`, `2-round.png`, `3-strokes-gained.png`, `4-handicap.png` in this folder. As on Play, a swing screenshot from your own phone would be the strongest first image; Claude frames it with `mobile/store-art/`. The app is iPhone-only, so no iPad screenshots are needed.
+**Screenshots, iPhone (1206 × 2622):** `1-practice.png`, `2-rounds.png`, `3-strokes-gained.png`, `4-numbers.png` in this folder. App Store Connect's slot for iPhones with a 15.9 cm display ("Dynamic Island supported iPhone, Medium display") takes 1206 × 2622, and Apple scales them for other sizes. They come from the demo player, Alex Mercer, who is made up. Regenerate them with `mobile/store-art/shoot.mjs` (headless Chrome on port 9333 and `npm run dev` with `ENABLE_DEMO_MODE=true`): shoot the screens at `402 874 3`, then frame them with `frame.html` at `1080 2348 1.1166667`. A swing screenshot from your own phone would be the strongest first image. The app is iPhone-only, so no iPad screenshots are needed.
 
 ## App Privacy
 
@@ -58,3 +58,5 @@ Data is collected and linked to the player's identity. None of it is used for tr
 - **3.1.1 / 3.1.2 payments:** the iPhone app sells by In-App Purchase only; no Stripe button, price or link shows there. 3.1.2 needs the renewal terms, a terms of use link and a privacy link next to the offer (the app shows them under every Upgrade button), and a Terms of Use (EULA) link in the App Store description or the EULA field: add `https://<domain>/terms` to the end of the description.
 - **5.1.2(i) third-party AI:** handled by the consent sheet; mention it in the review notes (above).
 - **2.1 completeness:** the Help, privacy and terms pages must not show `[bracketed]` placeholders when you submit. Fill in `lib/legal.ts` first.
+
+**Header image (optional, 5244 x 2950):** `header.png`. Regenerate from `mobile/store-art/header.html`: render at scale 3 with a 1748 x 984 window, then crop to 5244 x 2950.

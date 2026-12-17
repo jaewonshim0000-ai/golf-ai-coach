@@ -1,6 +1,6 @@
 {
   "packageId": "com.golfaicoach.app",
-  "host": "golfdoc.golf",
+  "host": "www.golfdoc.golf",
   "name": "GolfDoc",
   "launcherName": "GolfDoc",
   "display": "standalone",
@@ -12,9 +12,9 @@
   "navigationDividerColorDark": "#12140F",
   "backgroundColor": "#ECE9E0",
   "enableNotifications": false,
-  "startUrl": "/practice",
-  "iconUrl": "https://golfdoc.golf/icon-512.png",
-  "maskableIconUrl": "https://golfdoc.golf/icon-maskable-512.png",
+  "startUrl": "/home",
+  "iconUrl": "https://www.golfdoc.golf/icon-512.png",
+  "maskableIconUrl": "https://www.golfdoc.golf/icon-maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "./android.keystore",
@@ -24,7 +24,7 @@
   "appVersionCode": 1,
   "shortcuts": [],
   "generatorApp": "unknown",
-  "webManifestUrl": "https://golfdoc.golf/manifest.webmanifest",
+  "webManifestUrl": "https://www.golfdoc.golf/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {},
   "alphaDependencies": {
@@ -33,7 +33,7 @@
   "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
-  "fullScopeUrl": "https://golfdoc.golf/",
+  "fullScopeUrl": "https://www.golfdoc.golf/",
   "minSdkVersion": 24,
   "orientation": "default",
   "fingerprints": [

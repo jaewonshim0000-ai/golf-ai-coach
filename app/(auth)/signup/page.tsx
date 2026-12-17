@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ plan?: string }> }) {
   if (mode() === "setup") redirect("/setup");
-  if (mode() === "demo") redirect("/practice");
+  if (mode() === "demo") redirect("/home");
   const wanted = (await searchParams).plan;
   const plan = wanted === "pro" ? "Pro" : wanted === "premium" ? "Premium" : null;
 

@@ -155,16 +155,16 @@ Everything Claude can do without your accounts is done. What's left needs you to
 
 ### 3. Domain: golfdoc.golf (bought 2026-12-14)
 
-The code, the phone-app shells and the docs now use `https://golfdoc.golf`. What is left is yours, in this order:
+The code, the phone-app shells and the docs now use `https://www.golfdoc.golf`. What is left is yours, in this order:
 
-1. **Vercel → Project → Settings → Domains:** add `golfdoc.golf` and set it as the **primary** domain. Add `www.golfdoc.golf` too, redirecting to `golfdoc.golf`. Keep the old `golf-ai-coach-alpha.vercel.app` listed, redirecting to the new domain.
+1. **Vercel → Project → Settings → Domains:** done. `www.golfdoc.golf` is the primary domain and `golfdoc.golf` redirects to it (checked 2026-12-16). Keep it that way round: the phone apps, Android's app verification and the webhooks below all use `www`, and Stripe does not follow redirects. Keep the old `golf-ai-coach-alpha.vercel.app` listed, redirecting to the new domain.
 2. **DNS, at the company where you bought the domain:** add the records Vercel shows. Usually an `A` record for `@` pointing to `76.76.21.21` and a `CNAME` for `www` pointing to `cname.vercel-dns.com`. Use the exact values Vercel shows for your project. It can take minutes to a few hours.
 3. In **Supabase → Authentication → URL Configuration:**
-   - Set the Site URL to `https://golfdoc.golf`.
-   - Add `https://golfdoc.golf/auth/callback**` to the redirect URLs. Keep the old one until nobody uses it.
-4. **Stripe → Developers → Webhooks:** point the endpoint at `https://golfdoc.golf/api/stripe/webhook`.
-5. **RevenueCat → Integrations → Webhooks:** change the URL to `https://golfdoc.golf/api/revenuecat/webhook`.
-6. In **App Store Connect**, use `https://golfdoc.golf/support`, `/privacy` and `/terms` for the Support, Privacy and Terms URLs.
+   - Set the Site URL to `https://www.golfdoc.golf`.
+   - Add `https://www.golfdoc.golf/auth/callback**` to the redirect URLs. Keep the old one until nobody uses it.
+4. **Stripe → Developers → Webhooks:** point the endpoint at `https://www.golfdoc.golf/api/stripe/webhook`.
+5. **RevenueCat → Integrations → Webhooks:** change the URL to `https://www.golfdoc.golf/api/revenuecat/webhook`.
+6. In **App Store Connect**, use `https://www.golfdoc.golf/support`, `/privacy` and `/terms` for the Support, Privacy and Terms URLs.
 7. **Android only:** `mobile/android` now points at the new domain, so rebuild the `.aab` before uploading it to Google Play. `assetlinks.json` is served by the site itself, so it works on the new domain as is.
 
 ### 4. Make sign-up emails reach everyone

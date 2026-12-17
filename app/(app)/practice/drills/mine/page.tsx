@@ -27,7 +27,10 @@ export default async function PersonalDrillsPage() {
           </ButtonLink>
         }
       />
-      <PersonalDrills plan={billing.plan} drills={drills} limit={drills.length} />
+      {/* A heading, not a card, comes first: clear the hero's overlap. */}
+      <div className="pt-11">
+        <PersonalDrills plan={billing.plan} drills={drills} limit={drills.length} />
+      </div>
     </div>
   );
 }

@@ -650,6 +650,10 @@ export async function createPracticeSession(
     return row;
   }
   const { data, error } = await sb.rpc("create_practice", { session_row: row, item_rows: itemRows });
+  // A database without 0016 still holds blocks to library drills only.
+  if (error?.code === "23503" && error.message.includes("drill_id")) {
+    throw new Error("Your own drills can't go in a practice yet while the app is being updated. Untick them under Your drills to start the plan without them.");
+  }
   if (error) throw new Error(`createPracticeSession: ${error.message}`);
   return data as PracticeSession;
 }

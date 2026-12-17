@@ -4,7 +4,7 @@
   "webDir": "www",
   "backgroundColor": "#ece9e0",
   "server": {
-    "url": "https://golfdoc.golf/practice",
+    "url": "https://www.golfdoc.golf/home",
     "errorPath": "index.html",
     "allowNavigation": ["golfdoc.golf", "*.golfdoc.golf"]
   }

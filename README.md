@@ -15,7 +15,7 @@ Without a database connection, the app shows a setup screen. For disposable samp
 
 Before inviting players or submitting the phone apps, work through [docs/launch-checklist.md](docs/launch-checklist.md).
 
-Public app: [golf-ai-coach-alpha.vercel.app](https://golf-ai-coach-alpha.vercel.app). The existing Vercel project is connected to this GitHub repository; pushes to `main` create a production deployment. Players use that HTTPS address and their own accounts. The local development server is not needed for the public app.
+Public app: [golfdoc.golf](https://www.golfdoc.golf). The existing Vercel project is connected to this GitHub repository; pushes to `main` create a production deployment. Players use that HTTPS address and their own accounts. The local development server is not needed for the public app.
 
 1. Create or use a Supabase project.
 2. In its SQL editor, run these files in order:
@@ -34,7 +34,7 @@ Public app: [golf-ai-coach-alpha.vercel.app](https://golf-ai-coach-alpha.vercel.
    - `supabase/migrations/0013_ask_limit.sql` (new and existing projects; apply once, before deploying the Ask Coach cap).
    - `supabase/seed/seed.sql` (reference drills and swing bands only; safe to re-run).
 3. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` from the project's connection settings. Use the public anon key for these; the service-role key only ever goes in the server-only `SUPABASE_SERVICE_ROLE_KEY` (see [Plans and billing](#plans-and-billing)). Keep `ENABLE_DEMO_MODE=false`.
-4. In Supabase Authentication URL Configuration, set the Site URL to `https://golf-ai-coach-alpha.vercel.app` and allow `https://golf-ai-coach-alpha.vercel.app/auth/callback`. Also allow the callback at the local port you use, such as `http://localhost:3001/auth/callback`. Email/password sign-in must be enabled. See [redirect URL configuration](https://supabase.com/docs/guides/auth/redirect-urls).
+4. In Supabase Authentication URL Configuration, set the Site URL to `https://www.golfdoc.golf` and allow `https://www.golfdoc.golf/auth/callback`. Also allow the callback at the local port you use, such as `http://localhost:3001/auth/callback`. Email/password sign-in must be enabled. See [redirect URL configuration](https://supabase.com/docs/guides/auth/redirect-urls).
 5. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) in Supabase before inviting other players. Its default mail service only delivers to project team members, so it does not support general signup confirmations and password recovery. Confirm that both email flows link back to the public app.
 6. Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `ENABLE_DEMO_MODE=false` to the Vercel Production environment. Optional coaching uses `ANTHROPIC_API_KEY` and `AI_MODEL`. Rebuild after environment changes; public variables must be present at build time. Never put server secrets in `NEXT_PUBLIC_` variables.
 7. Create your account, confirm your email if required, and complete the profile. New accounts start empty. Do **not** run `supabase/seed/demo-player.sql` for real users.
@@ -181,7 +181,7 @@ Setup, in Stripe test mode first:
 1. Apply `0012_subscriptions.sql`.
 2. In Stripe, create a **Premium** product and a **Pro** product, each with a monthly recurring price; copy their `price_…` ids to `STRIPE_PRICE_ID` and `STRIPE_PRO_PRICE_ID`. Apply `0015_pro_plan.sql` before deploying this code.
 3. Copy the secret key (Developers → API keys) to `STRIPE_SECRET_KEY`.
-4. Add a webhook endpoint at `https://golf-ai-coach-alpha.vercel.app/api/stripe/webhook` for `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`; copy its signing secret to `STRIPE_WEBHOOK_SECRET`. Locally, `stripe listen --forward-to localhost:3000/api/stripe/webhook` prints a secret to use instead.
+4. Add a webhook endpoint at `https://www.golfdoc.golf/api/stripe/webhook` for `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`; copy its signing secret to `STRIPE_WEBHOOK_SECRET`. Locally, `stripe listen --forward-to localhost:3000/api/stripe/webhook` prints a secret to use instead.
 5. Save the customer portal settings once (Settings → Billing → Customer portal), allowing payment-method updates, cancellation, and subscription updates (switching plans) with both products listed. Moving from Premium to Pro uses the portal's confirm page.
 6. Copy the Supabase service-role key (Project Settings → API) to `SUPABASE_SERVICE_ROLE_KEY`. It is server-only: never prefix it with `NEXT_PUBLIC_`.
 7. Add the four variables to Vercel Production and redeploy. Buy Premium with test card `4242 4242 4242 4242`, confirm Profile shows Premium, then cancel from **Manage billing**. Switch to live keys and a live price when ready.

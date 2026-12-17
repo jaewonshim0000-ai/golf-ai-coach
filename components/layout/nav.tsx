@@ -18,6 +18,8 @@ const ITEMS = [
   { href: "/swing", label: "Swing", short: "Swing", icon: Video },
   { href: "/profile", label: "Profile", short: "You", icon: User },
 ] as const;
+// On the phone bar Home sits in the middle, under the thumb.
+const BAR_ITEMS = [ITEMS[1], ITEMS[2], ITEMS[0], ITEMS[3], ITEMS[4]];
 
 function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -93,7 +95,7 @@ export function MobileNav() {
         aria-label="Primary"
         className="fixed inset-x-5 bottom-[calc(1.375rem+env(safe-area-inset-bottom))] z-40 flex h-16 items-center justify-between rounded-full bg-ink px-2 shadow-[var(--shadow-raised)] md:hidden"
       >
-        {ITEMS.map(({ href, short, label, icon: Icon }) => {
+        {BAR_ITEMS.map(({ href, short, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return active ? (
             /* Keyed by state so the pill replays its opening on every tab change. */

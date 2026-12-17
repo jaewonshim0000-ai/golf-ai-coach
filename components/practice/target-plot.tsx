@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Keyboard, Undo2, X } from "lucide-react";
+import { Camera, Keyboard, Undo2, X } from "lucide-react";
 
 import { missPattern, offsetFor, type PracticeGoal } from "@/lib/practice/goals";
 import { cn } from "@/lib/utils";
 import { Button, Input } from "@/components/ui/primitives";
+import { AimCamera } from "./aim-camera";
 
 type Point = [number, number];
 
@@ -38,6 +39,7 @@ export function TargetPlot({
   landing?: boolean;
 }) {
   const [typing, setTyping] = useState(false);
+  const [camera, setCamera] = useState(false);
   // What is in each typed box while it is being edited, so a box can be
   // emptied or start with a minus sign before it holds a number again.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -161,18 +163,25 @@ export function TargetPlot({
         <p className="tabular text-[12.5px] font-medium" aria-live="polite">
           {full ? "All balls plotted" : `Tap where ball ${points.length + 1} of ${balls} ${landing ? "first landed" : "finished"}`}
         </p>
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           <Button type="button" size="sm" variant="secondary" onClick={() => onChange(points.slice(0, -1))} disabled={disabled || points.length === 0}>
             <Undo2 className="h-3.5 w-3.5" /> Undo
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => onChange([])} disabled={disabled || points.length === 0}>
             <X className="h-3.5 w-3.5" /> Clear
           </Button>
+          {!measurement ? (
+            <Button type="button" size="sm" variant="secondary" onClick={() => setCamera(true)} disabled={disabled || full}>
+              <Camera className="h-3.5 w-3.5" /> Camera
+            </Button>
+          ) : null}
           <Button type="button" size="sm" variant="ghost" aria-pressed={typing} onClick={() => setTyping((on) => !on)}>
             <Keyboard className="h-3.5 w-3.5" /> Type
           </Button>
         </div>
       </div>
+
+      {camera ? <AimCamera goal={goal} tolerance={tolerance} points={points} balls={balls} onChange={onChange} onClose={() => setCamera(false)} /> : null}
 
       {typing ? (
         <>

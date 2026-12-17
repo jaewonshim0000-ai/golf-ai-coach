@@ -48,10 +48,6 @@ export default function SupportPage() {
             <strong>Your data:</strong> Profile → Download my data gives you your profile, rounds, practice and swing records as a file. Video files are not part of it; to get a copy of those, write to us.
           </li>
           <li>
-            <strong>Delete your account:</strong> Profile → Delete account removes your account, videos and records at once,
-            and stops Premium or Pro bought on this website.
-          </li>
-          <li>
             <strong>Bought in the iPhone app:</strong> change or cancel Premium and Pro in Settings → your name →
             Subscriptions. Deleting your account doesn&apos;t cancel them. On a new phone, Profile → Plan → Restore purchases
             brings your plan back.
@@ -61,6 +57,26 @@ export default function SupportPage() {
             cancels, and Profile → Upgrade to Pro moves you up. You keep your plan until the end of the month you paid for.
           </li>
         </ul>
+      </Section>
+
+      {/* Google Play's account-deletion link points here: it must work without the app installed. */}
+      <Section title="Delete your account" id="delete-account">
+        <p>You can delete your GolfDoc account in the app or on this website, without the app installed:</p>
+        <ul>
+          <li>
+            <Link href="/login">Sign in</Link>, open <Link href="/profile">Profile</Link>, tap <strong>Delete account</strong>{" "}
+            and type &ldquo;delete&rdquo; to confirm.
+          </li>
+          <li>
+            Can&apos;t sign in? Write to <a href={`mailto:${LEGAL.contact}`}>{LEGAL.contact}</a> from the address you signed
+            up with, and we will delete it for you.
+          </li>
+        </ul>
+        <p>
+          Deleting removes your account, profile, swing videos, rounds, practice and questions to the coach straight away,
+          and stops Premium or Pro bought on this website. A plan bought in the iPhone app is cancelled in Settings → your name → Subscriptions. Database backups can hold a copy for up to {LEGAL.backupDays} days. Stripe keeps
+          payment records for as long as tax law requires. See the <Link href="/privacy">Privacy policy</Link>.
+        </p>
       </Section>
     </LegalPage>
   );

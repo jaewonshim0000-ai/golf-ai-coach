@@ -48,9 +48,12 @@ The screenshots use the app's demo player, Alex Mercer, who is made up. **A swin
 
 - **Privacy policy:** `https://<domain>/privacy`. The draft banner must be gone first (launch checklist step 5).
 - **Ads:** none.
-- **App access:** everything is behind sign-in. Give the reviewer a working test account with some rounds and a swing in it.
+- **App access:** everything is behind sign-in. Choose "All or some functionality is restricted" and give the reviewer the email and password of a working **Free** account with some rounds and a swing in it, and AI coaching allowed (Profile → AI coaching).
 - **Target audience:** 16 and over. Matches the terms.
 - **Content rating:** answer "no" to every questionnaire item; it's a sports utility with no user-to-user chat.
+- **Health apps:** Play asks every app, even apps with no health features. The app uses no Health Connect data and makes no medical claims. Its only possible match is sports coaching under "Activity and fitness". Tick that if the form lists coaching; otherwise tick that the app has no health features.
+- **Government apps, Financial features, News app:** no to each.
+- **AI-generated content:** Play requires a way to report an offensive AI answer without leaving the app. Profile → Send feedback, with "Ask Coach and AI feedback" chosen, is that way. It arrives with PR #62, so merge #62 before sending the app to review.
 - **Data safety:**
 
 | Data | Collected | Why | Shared |
@@ -61,4 +64,4 @@ The screenshots use the app's demo player, Alex Mercer, who is made up. **A swin
 | Purchase history | Yes, website purchases only | Account | No |
 | Crash logs (once Sentry is on) | Yes | Diagnostics | No |
 
-  Data is encrypted in transit. Players can ask for deletion, and can delete their account themselves under **Profile → Delete account**. Account deletion URL: `https://<domain>/profile`.
+  Data is encrypted in transit. Players can ask for deletion, and can delete their account themselves under **Profile → Delete account**. Account deletion URL: `https://<domain>/support#delete-account`. That section of the Help page works without the app, as Play requires.

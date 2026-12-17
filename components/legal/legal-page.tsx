@@ -38,9 +38,9 @@ export function LegalPage({ title, legal = true, children }: { title: string; le
   );
 }
 
-export function Section({ title, children }: { title: string; children: React.ReactNode }) {
+export function Section({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2.5">
+    <section id={id} className="flex scroll-mt-4 flex-col gap-2.5">
       <h2 className="dsp text-[22px] leading-none">{title}</h2>
       {children}
     </section>

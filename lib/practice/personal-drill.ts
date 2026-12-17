@@ -36,6 +36,17 @@ export const DRILL_AREA_LABELS: Record<DrillArea, string> = {
   course_management: "Decisions on the course",
 };
 
+/** What the player picks on "Make my own drill"; the coach pitches the whole drill to it. */
+export const DIFFICULTY_LABELS: Record<(typeof DIFFICULTIES)[number], { name: string; hint: string }> = {
+  beginner: { name: "Easy", hint: "Simple setup, a target you'll pass most times" },
+  intermediate: { name: "Medium", hint: "Pass about half the time" },
+  advanced: { name: "Hard", hint: "A real test, with pressure" },
+};
+
+/** The things a drill's map can show, top down. */
+export const LAYOUT_MARKS = ["target", "hole", "gate", "stick", "tee", "ball", "towel", "coin"] as const;
+export type LayoutMark = (typeof LAYOUT_MARKS)[number];
+
 const text = (max: number) => z.string().trim().min(1).max(max);
 /** A list the model may over-fill: extra items are dropped rather than failing the whole drill. */
 const list = <T extends z.ZodTypeAny>(item: T, min: number, max: number) =>
@@ -69,6 +80,21 @@ export const personalDrillSchema = z.object({
   dose: text(180),
   check: text(320),
   retest_id: oneOf(PRACTICE_TEST_IDS).default(null),
+  /**
+   * A top-down map of the setup the drill page draws: the golfer stands at
+   * distance 0, side 0; side is left (negative) or right of the target line.
+   * Null when nothing is laid out, and for drills made before it existed. A
+   * broken map is dropped, never the drill.
+   */
+  layout: z.object({
+    unit: z.enum(["yards", "feet"]),
+    marks: list(z.object({
+      kind: z.enum(LAYOUT_MARKS).catch("target"),
+      label: text(32),
+      distance: z.number().min(0).max(300),
+      side: z.number().min(-60).max(60).catch(0),
+    }), 1, 8),
+  }).nullable().catch(null).default(null),
 });
 export type PersonalDrillContent = z.infer<typeof personalDrillSchema>;
 
@@ -121,6 +147,7 @@ export const drillRequestSchema = z.object({
   area: z.enum(DRILL_AREAS).nullable().catch(null).default(null),
   where: z.enum(DRILL_PLACES).nullable().catch(null).default(null),
   minutes: z.coerce.number().int().min(5).max(90).nullable().catch(null).default(null),
+  difficulty: z.enum(DIFFICULTIES).nullable().catch(null).default(null),
 });
 export type DrillRequest = z.infer<typeof drillRequestSchema>;
 
@@ -134,5 +161,18 @@ export function requestLine(request: DrillRequest): string {
     request.area ? DRILL_AREA_LABELS[request.area] : null,
     request.where ? PLACE_LABELS[request.where] : null,
     request.minutes ? `${request.minutes} min` : null,
+    request.difficulty ? DIFFICULTY_LABELS[request.difficulty].name : null,
   ].filter(Boolean).join(" · ");
+}
+
+/**
+ * Where a run of the drill stands, rep by rep (true = a success). Passed as
+ * soon as the target is reached; out of reach as soon as the reps left
+ * can't get there.
+ */
+export function repStatus(results: boolean[], reps: number, target: number) {
+  const made = results.filter(Boolean).length;
+  const left = Math.max(0, reps - results.length);
+  const status = made >= target ? "passed" : made + left < target ? "missed" : "going";
+  return { made, left, needed: Math.max(0, target - made), status } as const;
 }

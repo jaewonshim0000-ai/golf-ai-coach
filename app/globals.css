@@ -267,6 +267,19 @@ body {
   background-image: url("/hero/dusk.svg");
 }
 
+/*
+  An art hero pulls the content after it up over its rounded bottom edge
+  (PageHero's negative margin). A positioned element paints above a static
+  one, so everything after the hero is made relative, and the hero is
+  isolated so its own raised layers stay inside it. In the base layer, so a
+  sibling's own `fixed` or `absolute` still wins.
+*/
+@layer base {
+  :where(.page-hero) ~ :where(*) {
+    position: relative;
+  }
+}
+
 .hero-scrim {
   background-image: linear-gradient(
     to bottom,

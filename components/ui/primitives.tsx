@@ -452,9 +452,9 @@ export function PageHero({
           The content after a hero is pulled up 24px to ride over its rounded
           bottom edge. A positioned element paints above a static one whatever
           the source order, so the hero stays `relative` and every card is
-          `relative` too - see Card/MiniCard/InkCard.
+          `relative` too - see `.page-hero` in globals.css.
         */
-        "relative -mx-4 -mt-[calc(1.25rem+env(safe-area-inset-top))] -mb-11 flex flex-col justify-between overflow-hidden rounded-b-[32px] md:-mx-8 md:-mt-8",
+        "page-hero relative isolate -mx-4 -mt-[calc(1.25rem+env(safe-area-inset-top))] -mb-11 flex flex-col justify-between overflow-hidden rounded-b-[32px] md:-mx-8 md:-mt-8",
         HERO_HEIGHT[size],
         HERO_ART[art],
         className,

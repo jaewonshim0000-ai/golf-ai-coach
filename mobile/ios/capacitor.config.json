@@ -4,7 +4,7 @@
   "webDir": "www",
   "backgroundColor": "#ece9e0",
   "server": {
-    "url": "https://golf-ai-coach-alpha.vercel.app/practice",
+    "url": "https://golf-ai-coach-alpha.vercel.app/home",
     "errorPath": "index.html",
     "allowNavigation": ["golf-ai-coach-alpha.vercel.app"]
   }

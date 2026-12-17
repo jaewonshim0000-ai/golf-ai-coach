@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  */
 export default function ResetConfirmPage() {
   if (mode() === "setup") redirect("/setup");
-  if (mode() === "demo") redirect("/practice");
+  if (mode() === "demo") redirect("/home");
 
   return (
     <Card>

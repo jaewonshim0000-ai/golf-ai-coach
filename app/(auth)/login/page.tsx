@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (mode() === "setup") redirect("/setup");
-  if (mode() === "demo") redirect("/practice");
+  if (mode() === "demo") redirect("/home");
   const search = await searchParams;
   const initialError = search.error === "auth"
     ? "That sign-in link is invalid or has expired. Please try again."

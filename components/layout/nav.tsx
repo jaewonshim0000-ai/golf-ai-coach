@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Flag, Target, User, Video } from "lucide-react";
+import { Flag, House, Target, User, Video } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 /*
-  Three destinations plus you: practice, play, swing. Practice is the landing
-  screen because it is the one that says what to do next; stats live inside
-  play, since they are a reading of the rounds rather than a place.
+  Home, then three destinations plus you: practice, play, swing. Home is the
+  landing screen: it says what to do next and leads to the others. Stats live
+  inside play, since they are a reading of the rounds rather than a place.
 */
 const ITEMS = [
+  { href: "/home", label: "Home", short: "Home", icon: House },
   { href: "/practice", label: "Practice", short: "Practice", icon: Target },
   { href: "/rounds", label: "Play", short: "Play", icon: Flag },
   { href: "/swing", label: "Swing", short: "Swing", icon: Video },
@@ -27,7 +28,7 @@ export function Sidebar({ mode }: { mode: "demo" | "supabase" | "setup" }) {
 
   return (
     <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col bg-ink text-ink-fg md:flex">
-      <Link href="/practice" className="flex items-center gap-2.5 px-5 py-6">
+      <Link href="/home" className="flex items-center gap-2.5 px-5 py-6">
         <span className="flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-white bg-accent text-white">
           <Flag className="h-4 w-4" strokeWidth={2.5} />
         </span>
@@ -100,7 +101,7 @@ export function MobileNav() {
               key={`${href}:on`}
               href={href}
               aria-current="page"
-              className="nav-pill press font-display flex h-12 items-center gap-2 rounded-full bg-accent px-[18px] text-[15px] uppercase tracking-[0.05em] text-accent-fg"
+              className="nav-pill press font-display flex h-12 items-center gap-2 rounded-full bg-accent px-4 text-[15px] uppercase tracking-[0.05em] text-accent-fg"
             >
               <Icon className="h-5 w-5" strokeWidth={2} />
               {short}
@@ -110,7 +111,7 @@ export function MobileNav() {
               key={href}
               href={href}
               aria-label={label}
-              className="press flex h-12 w-[52px] items-center justify-center rounded-full text-[#c9ccbf] transition-colors hover:text-white"
+              className="press flex h-12 w-11 items-center justify-center rounded-full text-[#c9ccbf] transition-colors hover:text-white"
             >
               <Icon className="h-[22px] w-[22px]" strokeWidth={1.9} />
             </Link>

@@ -7,9 +7,9 @@ import { serverClient } from "@/lib/db/supabase";
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
-  const requestedNext = url.searchParams.get("next") ?? "/practice";
+  const requestedNext = url.searchParams.get("next") ?? "/home";
   const destination = new URL(requestedNext, url.origin);
-  const next = destination.origin === url.origin ? destination.pathname + destination.search : "/practice";
+  const next = destination.origin === url.origin ? destination.pathname + destination.search : "/home";
 
   if (code) {
     const supabase = serverClient(await cookies());

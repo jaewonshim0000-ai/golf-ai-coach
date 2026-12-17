@@ -6,7 +6,8 @@ import { Loader2, Sparkles } from "lucide-react";
 
 import { changeDrillAction, makeDrillAction, type DrillFormState } from "@/app/personal-drill-actions";
 import { Button, Field, Select, Textarea, chip } from "@/components/ui/primitives";
-import { DRILL_AREAS, DRILL_AREA_LABELS, DRILL_PLACES, PLACE_LABELS } from "@/lib/practice/personal-drill";
+import { DIFFICULTY_LABELS, DRILL_AREAS, DRILL_AREA_LABELS, DRILL_PLACES, PLACE_LABELS } from "@/lib/practice/personal-drill";
+import { DIFFICULTIES, type Difficulty } from "@/types/practice";
 
 const IDLE: DrillFormState = { error: null };
 
@@ -50,8 +51,32 @@ function Problem({ state }: { state: DrillFormState }) {
   return state.error ? <p role="alert" className="rounded-lg bg-bad-soft p-3 text-sm text-bad">{state.error}</p> : null;
 }
 
-/** "Make my own drill": what they want, and optionally where, how long and which part of the game. */
-export function MakeDrillForm({ suggestions, left }: { suggestions: string[]; left: number | null }) {
+/** How hard the drill should be, as big taps rather than a menu: the choice people most need to see. */
+function DifficultyChoice({ initial }: { initial: Difficulty | null }) {
+  const options: { value: Difficulty | ""; name: string; hint: string }[] = [
+    { value: "", name: "Coach's choice", hint: "Pitched from your results" },
+    ...DIFFICULTIES.map((value) => ({ value, ...DIFFICULTY_LABELS[value] })),
+  ];
+  return (
+    <fieldset>
+      <legend className="mb-2 text-[13px] font-semibold">How hard?</legend>
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        {options.map(({ value, name, hint }) => (
+          <label key={value || "coach"}>
+            <input type="radio" name="difficulty" value={value} defaultChecked={(initial ?? "") === value} className="peer sr-only" />
+            <span className="flex h-full cursor-pointer flex-col rounded-xl border border-border-strong bg-surface-2 px-3 py-2.5 text-[13px] font-semibold transition-colors peer-checked:border-accent peer-checked:bg-accent-soft peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+              {name}
+              <span className="mt-0.5 text-[11px] font-normal leading-snug text-fg-subtle">{hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** "Make my own drill": what they want, and optionally how hard, where, how long and which part of the game. */
+export function MakeDrillForm({ suggestions, left, difficulty = null }: { suggestions: string[]; left: number | null; difficulty?: Difficulty | null }) {
   const [state, action] = useActionState(makeDrillAction, IDLE);
   const ask = useRef<HTMLTextAreaElement>(null);
   return (
@@ -60,6 +85,7 @@ export function MakeDrillForm({ suggestions, left }: { suggestions: string[]; le
         <Textarea ref={ask} name="ask" maxLength={500} rows={3} placeholder="My chips from tight lies keep coming out thin" />
       </Field>
       {suggestions.length ? <Suggestions items={suggestions} into={ask} /> : null}
+      <DifficultyChoice initial={difficulty} />
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Part of the game">
           <Select name="area" defaultValue="">

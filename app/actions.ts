@@ -155,7 +155,7 @@ export async function completeOnboardingAction(
   const result = await saveProfileAction(prev, formData);
   if (!result.ok) return result;
   // Someone who picked Premium before signing up goes back to finish upgrading.
-  redirect((await repo.currentUser())?.wantsPremium ? "/pricing" : "/practice");
+  redirect((await repo.currentUser())?.wantsPremium ? "/pricing" : "/home");
 }
 
 // ------------------------------------------------------------------- rounds
@@ -1054,5 +1054,5 @@ export async function resetDemoAction(): Promise<void> {
   if (repo.mode() !== "demo") return;
   resetDemoStore();
   revalidatePath("/", "layout");
-  redirect("/practice");
+  redirect("/home");
 }

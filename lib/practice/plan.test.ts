@@ -70,7 +70,7 @@ describe("practice plans", () => {
       steps: ["Swing back on one beat and through on the next.", "Count the swings that stay on the beat."],
       scoring: { success: "A swing that stays on the beat.", reps: 20, target: 14 },
       feel: ["Smooth"], mistakes: [{ mistake: "Rushing.", fix: "Wait for the beat." }],
-      easier: "Slow the beat.", harder: "Speed it up.", dose: "Twice a week.", check: "Steadier contact.", retest_id: null,
+      easier: "Slow the beat.", harder: "Speed it up.", dose: "Twice a week.", check: "Steadier contact.", retest_id: null, layout: null,
     } });
     assert.equal(mine.success_threshold, 0.7);
     assert.deepEqual(mine.instructions.slice(0, 2), ["Set a metronome to 60 beats a minute.", "Swing back on one beat and through on the next."]);

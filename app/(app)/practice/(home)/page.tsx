@@ -62,8 +62,8 @@ export default async function PracticePage() {
     <div className="space-y-5">
       <PageHero
         art="plain"
-        title={name ? <>Hello<br />{name}!</> : "Practice"}
-        description={handicap !== null && handicap !== undefined ? `${simple ? "Handicap" : "HCP"} ${handicap.toFixed(1)}` : undefined}
+        title="Practice"
+        description={simple ? "What to practice, and how you're doing." : "Plans, drills and the numbers you're working to beat."}
         topRight={
           <Link
             href="/profile"
@@ -75,8 +75,8 @@ export default async function PracticePage() {
         }
         pills={
           <>
-            <HeroPill tone="solid">{state.volume.sessions_completed} sessions</HeroPill>
-            <HeroPill>{state.finishedRounds.length} rounds</HeroPill>
+            {handicap !== null && handicap !== undefined ? <HeroPill tone="solid">{simple ? "Handicap" : "HCP"} {handicap.toFixed(1)}</HeroPill> : null}
+            <HeroPill>{state.volume.sessions_completed} sessions</HeroPill>
           </>
         }
       />

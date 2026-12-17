@@ -1,15 +1,16 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft, Play } from "lucide-react";
+import { ArrowLeft, Play, Sparkles } from "lucide-react";
 
 import { deleteDrillAction } from "@/app/personal-drill-actions";
 import { PlanMessage, UpgradePrompt } from "@/components/billing/plan";
+import { DrillMap, DrillRunner } from "@/components/practice/drill-runner";
 import { ChangeDrillForm } from "@/components/practice/personal-drill-forms";
 import { PRO_DRILLS_PITCH } from "@/components/practice/personal-drills";
 import { Badge, Button, ButtonLink, Card, InkCard, PageHero } from "@/components/ui/primitives";
 import { isPro, limitMessage, remaining } from "@/lib/billing/plans";
 import * as repo from "@/lib/db/repo";
-import { PLACE_LABELS } from "@/lib/practice/personal-drill";
+import { DIFFICULTY_LABELS, PLACE_LABELS } from "@/lib/practice/personal-drill";
 import { drillHref } from "@/lib/practice/recommend";
 import { practiceTest } from "@/lib/practice/tests";
 import { CLUB_LABELS, labelize } from "@/types/golf";
@@ -20,17 +21,6 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const list = new Intl.ListFormat("en", { type: "conjunction" });
-
-function Steps({ id, title, items }: { id: string; title: string; items: string[] }) {
-  return (
-    <section aria-labelledby={id} className="space-y-2">
-      <h2 id={id} className="text-[15px] font-semibold">{title}</h2>
-      <ol className="list-decimal space-y-1.5 pl-5 text-[14px] leading-relaxed">
-        {items.map((line, index) => <li key={index}>{line}</li>)}
-      </ol>
-    </section>
-  );
-}
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -86,28 +76,21 @@ export default async function PersonalDrillPage({ params, searchParams }: {
 
       <Card className="space-y-5 p-5">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="accent">{labelize(drill.difficulty)}</Badge>
+          <Badge tone="accent">{DIFFICULTY_LABELS[drill.difficulty].name}</Badge>
           <Badge>{PLACE_LABELS[drill.where]}</Badge>
           <Badge>{drill.minutes} min</Badge>
         </div>
         <p className="text-[14px] leading-relaxed">{drill.summary}</p>
-        <Steps id="setup" title="Set up" items={drill.setup} />
-        <Steps id="how" title="How to run it" items={drill.steps} />
-
+        {drill.layout ? <DrillMap layout={drill.layout} /> : null}
         <dl className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
-          <Fact label="Count">{drill.scoring.success.replace(/[.!\s]+$/, "")}. Pass with {drill.scoring.target} of {drill.scoring.reps}.</Fact>
-          {kit.length ? <Fact label="You need">{list.format(kit)}</Fact> : null}
           <Fact label="How often">{drill.dose}</Fact>
           <Fact label="Is it working?">{drill.check}</Fact>
         </dl>
+      </Card>
 
-        <section aria-labelledby="feel" className="space-y-2 border-t border-border pt-4">
-          <h2 id="feel" className="text-[15px] font-semibold">Focus on</h2>
-          <ul className="list-disc space-y-1 pl-5 text-[14px] leading-relaxed">
-            {drill.feel.map((line, index) => <li key={index}>{line}</li>)}
-          </ul>
-        </section>
+      <DrillRunner id={saved.id} drill={drill} kit={kit} />
 
+      <Card className="space-y-4 p-5">
         <section aria-labelledby="mistakes" className="space-y-2">
           <h2 id="mistakes" className="text-[15px] font-semibold">If it goes wrong</h2>
           <ul className="space-y-2 text-[14px] leading-relaxed">
@@ -132,6 +115,11 @@ export default async function PersonalDrillPage({ params, searchParams }: {
             </ButtonLink>
           ) : null}
           {retest ? <ButtonLink href={drillHref(retest.id)} variant="secondary">Measure it: {retest.name}</ButtonLink> : null}
+          {isPro(billing.plan) && left !== 0 ? (
+            <ButtonLink href="/practice/drills/mine/new" variant="secondary">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden /> Make another drill
+            </ButtonLink>
+          ) : null}
         </div>
       ) : null}
 

@@ -151,7 +151,7 @@ export default async function HomePage() {
 
       <Card className="grid grid-cols-3 gap-3 p-4">
         <Stat label={simple ? "Practice, 2 weeks" : "Practice · 14d"} value={state.volume.last_14_days} sub="sessions" />
-        <Stat label="Rounds" value={state.finishedRounds.length} sub="logged" />
+        <Stat label="Rounds" value={state.rounds.filter((round) => round.status === "complete").length} sub="logged" />
         <Stat label="Swings" value={state.swingSessions.length} sub="filmed" />
       </Card>
 

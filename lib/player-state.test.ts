@@ -4,7 +4,7 @@ import { describe, it, beforeEach } from "node:test";
 process.env.ENABLE_DEMO_MODE = "true";
 
 import { resetDemoStore, store } from "./db/demo-store";
-import { DEMO_USER_ID } from "./db/repo";
+import { DEMO_USER_ID, updateRound } from "./db/repo";
 import { loadPlayerState } from "./player-state";
 import { buildSegments } from "./analytics/aggregate";
 import { baselineForHandicap, rebaseSegment } from "./golf/baselines";
@@ -94,5 +94,27 @@ describe("the demo player", () => {
       assert.ok(segment.sg_per_round < 0, `${weakness.title} is a weakness here but a gain on Play`);
       assert.equal(weakness.strokes_lost_per_round, -segment.sg_per_round, weakness.title);
     }
+  });
+});
+
+describe("a round left out of the analysis", () => {
+  beforeEach(() => resetDemoStore());
+
+  it("stays listed with its shots but feeds no number", async () => {
+    const before = await loadPlayerState(DEMO_USER_ID);
+    const storm = before.finishedRounds.find((round) => (before.shotsByRound.get(round.id) ?? []).length > 0)!;
+    await updateRound(DEMO_USER_ID, storm.id, { excluded_from_analysis: true });
+
+    const after = await loadPlayerState(DEMO_USER_ID);
+    const stormShots = after.shotsByRound.get(storm.id)?.length ?? 0;
+    assert.equal(after.rounds.length, before.rounds.length, "it stays on the list");
+    assert.ok(stormShots > 0, "its own card still needs its shots");
+    assert.ok(!after.finishedRounds.some((round) => round.id === storm.id));
+    assert.ok(!after.shots.some((shot) => shot.round_id === storm.id));
+    assert.equal(after.summary.rounds, before.summary.rounds - 1);
+    assert.equal(after.summary.shots, before.summary.shots - stormShots);
+
+    await updateRound(DEMO_USER_ID, storm.id, { excluded_from_analysis: false });
+    assert.deepEqual((await loadPlayerState(DEMO_USER_ID)).summary, before.summary);
   });
 });

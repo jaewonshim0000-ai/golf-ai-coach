@@ -6,6 +6,7 @@ import { ArrowLeft, ChevronDown, Pencil } from "lucide-react";
 
 import { ReadoutSkeleton, SourceBadge } from "@/components/dashboard/sections";
 import { DeleteRoundButton } from "@/components/rounds/delete-round";
+import { RoundAnalysisToggle } from "@/components/rounds/round-analysis-toggle";
 import { DrillPicks } from "@/components/practice/drill-picks";
 import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
 import { roundPicks } from "@/lib/practice/recommend";
@@ -101,6 +102,7 @@ export default async function RoundDetailPage({
             {round.conditions.length ? (
               <HeroPill>{round.conditions.map(labelize).join(", ")}</HeroPill>
             ) : null}
+            {round.excluded_from_analysis ? <HeroPill>{simple ? "Not counted" : "Left out of analysis"}</HeroPill> : null}
           </>
         }
         topLeft={
@@ -116,7 +118,11 @@ export default async function RoundDetailPage({
         }
       />
 
-      <div className="flex justify-end">
+      {/* The hero overlaps whatever comes first; these buttons have to clear it to be read. */}
+      <div className="flex flex-wrap items-center justify-end gap-2 pt-12">
+        {round.status === "complete" ? (
+          <RoundAnalysisToggle roundId={round.id} excluded={Boolean(round.excluded_from_analysis)} simple={simple} />
+        ) : null}
         <DeleteRoundButton roundId={round.id} />
       </div>
 

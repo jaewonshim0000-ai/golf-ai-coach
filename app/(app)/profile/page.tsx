@@ -115,7 +115,7 @@ export default async function ProfilePage({
       <InkCard className="grid grid-cols-2 gap-px overflow-hidden bg-white/10 p-0 sm:grid-cols-4">
         {[
           { label: "Handicap", value: profile?.handicap_index?.toFixed(1) ?? "—", sub: "index" },
-          { label: "Rounds", value: state.finishedRounds.length, sub: "logged" },
+          { label: "Rounds", value: state.rounds.filter((round) => round.status === "complete").length, sub: "logged" },
           { label: "Practice", value: state.volume.sessions_completed, sub: `${state.volume.total_minutes} min` },
           { label: "Swings", value: state.swingSessions.length, sub: "filmed" },
         ].map((stat) => (

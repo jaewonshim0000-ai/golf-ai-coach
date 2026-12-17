@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/primit
 export const dynamic = "force-dynamic";
 
 export default function SetupPage() {
-  if (mode() !== "setup") redirect("/practice");
+  if (mode() !== "setup") redirect("/home");
   return <main className="mx-auto flex min-h-svh max-w-lg items-center p-5">
     <Card>
       <CardHeader><CardTitle>GolfDoc is getting ready</CardTitle></CardHeader>

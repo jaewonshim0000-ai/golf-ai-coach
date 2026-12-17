@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** The home screen is now Practice: priorities first, then the session. */
+/** The old dashboard address: the home screen is /home now. */
 export default function DashboardRedirect() {
-  redirect("/practice");
+  redirect("/home");
 }

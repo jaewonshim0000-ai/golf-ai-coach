@@ -25,6 +25,7 @@ import { rebaseRound } from "../golf/baselines";
  */
 
 export { ASK_IDLE, type AskEntry, type AskEntryKind, type AskState } from "./ask-state";
+import type { PaidPlan } from "../billing/plans";
 import { ASK_IDLE, type AskEntry, type AskEntryKind, type AskState } from "./ask-state";
 
 /** The question is user input crossing into a prompt, so it is bounded here. */
@@ -410,12 +411,12 @@ export function searchIndex(query: string, entries: AskEntry[], limit = CANDIDAT
 /**
  * A model answer costs money, so the caller can ration them: `use` takes one
  * of the player's answers for today, and `limited` gives the note shown when
- * none are left, and whether Premium would have more. Without it every answer
+ * none are left, and the plan that would have more. Without it every answer
  * may use the model.
  */
-export type AskAllowance = { use: () => Promise<boolean>; limited: () => Promise<{ note: string; upgrade: boolean }> };
+export type AskAllowance = { use: () => Promise<boolean>; limited: () => Promise<{ note: string; upgrade: PaidPlan | null }> };
 
-export async function askCoach(rawQuestion: string, state: PlayerState, allowance?: AskAllowance): Promise<AskState> {
+export async function askCoach(rawQuestion: string, state: PlayerState, allowance?: AskAllowance, simple = false): Promise<AskState> {
   const parsed = askQuestionSchema.safeParse(rawQuestion);
   if (!parsed.success) {
     return { ...ASK_IDLE, message: "Ask a question of at least two characters." };
@@ -433,7 +434,7 @@ export async function askCoach(rawQuestion: string, state: PlayerState, allowanc
       answer:
         "Nothing in your data matches that. Try a club, a distance, a category like putting, or the name of a screen.",
       results: SCREENS.slice(0, 3),
-      followUp: ["Where am I losing the most shots?", "What should I practise today?"],
+      followUp: ["Where am I losing the most shots?", "What should I practice today?"],
     };
   }
 
@@ -458,9 +459,10 @@ export async function askCoach(rawQuestion: string, state: PlayerState, allowanc
 You are answering a question by choosing from a list of things already found in this player's data. Extra rules:
 - Choose only from the ids listed. Never invent an id, a screen or a statistic.
 - Quote a number only if it appears in the entry you are pointing at or in the player's profile.
-- Use the player's profile (experience, typical score, common miss, goals, where they practise, clubs carried) to make the answer fit them.
+- Use the player's profile (experience, typical score, common miss, goals, where they practice, clubs carried) to make the answer fit them.
 - Answer in one or two short sentences. The app renders the entries themselves underneath you, so do not list them again.
-- If nothing listed really answers the question, say so plainly and point at the closest entry.`,
+- If nothing listed really answers the question, say so plainly and point at the closest entry.${simple ? `
+- This player is new to golf. Use everyday words and short sentences. Never use abbreviations like SG, GIR, FIR or U&D; say "shots gained or lost", "greens hit", "fairways hit". Explain any golf term you have to use.` : ""}`,
     prompt: `Question: ${question}
 ${state.context ? `
 Player profile: ${JSON.stringify({ ...state.context.playerProfile, ...state.context.availability })}
@@ -488,7 +490,7 @@ Reply with JSON: {"answer": string, "result_ids": string[], "follow_up": string[
     followUp: result.data.follow_up.slice(0, 3),
     source: result.source,
     ...(result.note ? { note: result.note } : {}),
-    ...(limit?.upgrade ? { upgrade: true } : {}),
+    ...(limit?.upgrade ? { upgrade: limit.upgrade } : {}),
   };
 }
 

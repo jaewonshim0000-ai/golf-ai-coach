@@ -1,3 +1,4 @@
+import type { PaidPlan } from "../billing/plans";
 import type { AISource } from "./provider";
 
 /*
@@ -38,7 +39,10 @@ export type AskState = {
   source: AISource;
   note?: string;
   /** The answer was rule-based because a Free player used the day's model answers; Premium has more. */
-  upgrade?: boolean;
+  /** The plan with more model answers, when the player is out of today's. */
+  upgrade?: PaidPlan;
+  /** AI answers left today, after this one; absent when unknown or unlimited. */
+  left?: number;
   message?: string;
 };
 

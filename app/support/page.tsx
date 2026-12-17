@@ -6,7 +6,7 @@ import { LEGAL } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Help",
-  description: "How to reach Golf AI Coach, and answers to common questions about your account, swings and data.",
+  description: "How to reach GolfDoc, and answers to common questions about your account, swings and data.",
 };
 
 /** The App Store's Support URL: a way to reach a person, then the answers players ask for most. */
@@ -15,8 +15,9 @@ export default function SupportPage() {
     <LegalPage title="Help" legal={false}>
       <Section title="Contact us">
         <p>
-          Write to <a href={`mailto:${LEGAL.contact}`}>{LEGAL.contact}</a>. Tell us which screen you were on, what you
-          tapped and what happened; a screenshot helps.
+          In the app, go to Profile → <Link href="/feedback">Send feedback</Link>: it reaches us directly. Or write to{" "}
+          <a href={`mailto:${LEGAL.contact}`}>{LEGAL.contact}</a>. Tell us which screen you were on, what you tapped and what
+          happened; a screenshot helps.
         </p>
       </Section>
 
@@ -37,7 +38,7 @@ export default function SupportPage() {
       <Section title="Your account">
         <ul>
           <li>
-            <strong>Forgot your password?</strong> Use <Link href="/reset">Reset password</Link> on the sign-in screen.
+            <strong>Forgot your password?</strong> Tap <Link href="/reset">Forgot your password?</Link> on the sign-in screen and we&apos;ll email you a link to set a new one.
           </li>
           <li>
             <strong>AI coaching:</strong> turn it on or off in Profile → AI coaching. Off, the app writes your coaching from
@@ -46,16 +47,21 @@ export default function SupportPage() {
           <li>
             <strong>Your data:</strong> Profile → Download my data gives you your profile, rounds, practice and swing records as a file. Video files are not part of it; to get a copy of those, write to us.
           </li>
-          <li className="web-only">
-            <strong>Premium billing:</strong> on this website, Profile → Manage billing changes your card or cancels. You
-            keep Premium until the end of the month you paid for.
+          <li>
+            <strong>Bought in the iPhone app:</strong> change or cancel Premium and Pro in Settings → your name →
+            Subscriptions. Deleting your account doesn&apos;t cancel them. On a new phone, Profile → Plan → Restore purchases
+            brings your plan back.
+          </li>
+          <li className="web-only stripe-only">
+            <strong>Bought on this website:</strong> Profile → Manage billing changes your card or
+            cancels, and Profile → Upgrade to Pro moves you up. You keep your plan until the end of the month you paid for.
           </li>
         </ul>
       </Section>
 
       {/* Google Play's account-deletion link points here: it must work without the app installed. */}
       <Section title="Delete your account" id="delete-account">
-        <p>You can delete your Golf AI Coach account in the app or on this website, without the app installed:</p>
+        <p>You can delete your GolfDoc account in the app or on this website, without the app installed:</p>
         <ul>
           <li>
             <Link href="/login">Sign in</Link>, open <Link href="/profile">Profile</Link>, tap <strong>Delete account</strong>{" "}
@@ -68,7 +74,7 @@ export default function SupportPage() {
         </ul>
         <p>
           Deleting removes your account, profile, swing videos, rounds, practice and questions to the coach straight away,
-          and stops any Premium billing. Database backups can hold a copy for up to {LEGAL.backupDays} days. Stripe keeps
+          and stops Premium or Pro bought on this website. A plan bought in the iPhone app is cancelled in Settings → your name → Subscriptions. Database backups can hold a copy for up to {LEGAL.backupDays} days. Stripe keeps
           payment records for as long as tax law requires. See the <Link href="/privacy">Privacy policy</Link>.
         </p>
       </Section>

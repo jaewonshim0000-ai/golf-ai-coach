@@ -31,7 +31,11 @@ export type PlayerState = {
   profile: PlayerProfile | null;
   drills: Drill[];
   practiceDrillPriorities: string[];
+  /** Every round, in-progress ones included, for the lists. */
   rounds: Round[];
+  /** Rounds that are finished: the only ones counted or analysed. */
+  finishedRounds: Round[];
+  /** Shots from finished rounds. */
   shots: ScoredShot[];
   shotsByRound: Map<string, ScoredShot[]>;
   /** The level every strokes-gained figure below is measured against: the one nearest the player's handicap. */
@@ -85,10 +89,15 @@ export async function loadPlayerState(userId: string): Promise<PlayerState> {
   // Keep them in storage, but use only the player's or coach's recorded findings.
   const swingFindings = storedSwingFindings.filter((finding) => finding.source === "manual");
   const drills = repo.getDrills();
-  const shots = scoreShots(rawShots);
+  // A round still being played is not evidence yet: its shots and its count
+  // join the stats, priorities and coaching once it is finished.
+  const finished = rounds.filter((round) => round.status === "complete");
+  const finishedIds = new Set(finished.map((round) => round.id));
+  const allShots = scoreShots(rawShots);
+  const shots = allShots.filter((shot) => finishedIds.has(shot.round_id));
 
   const shotsByRound = new Map<string, ScoredShot[]>();
-  for (const shot of shots) {
+  for (const shot of allShots) {
     const list = shotsByRound.get(shot.round_id) ?? [];
     list.push(shot);
     shotsByRound.set(shot.round_id, list);
@@ -105,11 +114,11 @@ export async function loadPlayerState(userId: string): Promise<PlayerState> {
         profile,
         practiceTrends: trends,
         swingFindings,
-        totalRounds: rounds.length,
+        totalRounds: finished.length,
       })
     : [];
 
-  const scoring = scoringTrend(rounds);
+  const scoring = scoringTrend(finished);
 
   // A skill counts as met only if every tracked drill for it is meeting its
   // standard, so one strong drill cannot promote the block on its own.
@@ -125,7 +134,7 @@ export async function loadPlayerState(userId: string): Promise<PlayerState> {
     profile !== null
       ? buildCoachingContext({
           profile,
-          rounds,
+          rounds: finished,
           shots,
           baseline,
           weaknesses,
@@ -145,6 +154,7 @@ export async function loadPlayerState(userId: string): Promise<PlayerState> {
     drills,
     practiceDrillPriorities,
     rounds,
+    finishedRounds: finished,
     shots,
     shotsByRound,
     baseline,
@@ -161,7 +171,7 @@ export async function loadPlayerState(userId: string): Promise<PlayerState> {
     swingMeasurements,
     handicapHistory,
     session,
-    sgTrend: sgTrend(rounds, shotsByRound),
+    sgTrend: sgTrend(finished, shotsByRound),
     scoringTrend: scoring,
     context,
     hasData: shots.length > 0 || drillAttempts.length > 0,

@@ -2,6 +2,7 @@
 import { dispersion, offsetFor, practiceGoal } from "@/lib/practice/goals";
 import { buildPlan } from "@/lib/practice/plan";
 import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
+import { asDrill, isPersonalDrillId } from "@/lib/practice/personal-drill";
 import { PRACTICE_TEST_IDS, practiceTest, scoreTest, testItem } from "@/lib/practice/tests";
 import { cookies } from "next/headers";
 import { serverClient } from "@/lib/db/supabase";
@@ -16,7 +17,8 @@ import type { Goal, PracticeFacility } from "@/types/player";
 import type { Club } from "@/types/golf";
 import type { HoleStat } from "@/types/rounds";
 import { ASK_IDLE, askCoach, type AskState } from "@/lib/ai/ask";
-import { askLimitMessage } from "@/lib/billing/plans";
+import { askLimitMessage, isPro, NEXT_PLAN } from "@/lib/billing/plans";
+import { feedbackSchema } from "@/lib/feedback";
 import { METRICS_BY_ID } from "@/lib/golf/swing-metrics";
 import { reviewFaceOn } from "@/lib/golf/face-on-review";
 import { buildVideoModel } from "@/lib/golf/video-review";
@@ -31,9 +33,11 @@ import {
 import type { MotionView } from "@/lib/golf/motion-analysis";
 import type { GolfPoseProResult } from "@/lib/golfposepro/result";
 import { holeShots, type HoleRow } from "@/lib/golf/hole-entry";
+import { canFinishScorecard } from "@/lib/analytics/classic";
 import { DRILLS_BY_ID } from "@/lib/seed/drills";
 import { loadPlayerState } from "@/lib/player-state";
 import * as repo from "@/lib/db/repo";
+import { simpleView } from "@/lib/simple-view";
 import { resetDemoStore } from "@/lib/db/demo-store";
 import { deleteCustomer } from "@/lib/billing/stripe";
 import type { ActionState } from "@/lib/action-state";
@@ -151,7 +155,7 @@ export async function completeOnboardingAction(
   const result = await saveProfileAction(prev, formData);
   if (!result.ok) return result;
   // Someone who picked Premium before signing up goes back to finish upgrading.
-  redirect((await repo.currentUser())?.wantsPremium ? "/pricing" : "/practice");
+  redirect((await repo.currentUser())?.wantsPremium ? "/pricing" : "/home");
 }
 
 // ------------------------------------------------------------------- rounds
@@ -159,7 +163,6 @@ export async function completeOnboardingAction(
 // A course first typed into a round gets a standard card; each hole's par is
 // picked as it is played and kept with the shots.
 const DEFAULT_PARS = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 4, 3, 4, 5];
-const DEFAULT_YARDS = [400, 370, 165, 510, 425, 390, 150, 530, 415, 395, 185, 440, 505, 360, 420, 165, 385, 525];
 
 export async function createRoundAction(
   _prev: ActionState,
@@ -184,7 +187,8 @@ export async function createRoundAction(
         name,
         city: null,
         par: DEFAULT_PARS.reduce((a, b) => a + b, 0),
-        holes: DEFAULT_PARS.map((par, index) => ({ hole_number: index + 1, par, yards: DEFAULT_YARDS[index]! })),
+        // Lengths stay unknown (0) until the player enters them; none is invented.
+        holes: DEFAULT_PARS.map((par, index) => ({ hole_number: index + 1, par, yards: 0 })),
       }));
 
     const round = await repo.createRound({
@@ -208,8 +212,7 @@ export async function createRoundAction(
   }
 
   revalidatePath("/rounds");
-  // Shot by shot by default; the quick card when the player chose it.
-  redirect(`/rounds/${roundId}/${formData.get("log") === "card" ? "score" : "play"}`);
+  redirect(`/rounds/${roundId}/play`);
 }
 
 /** Save one hole of a shot-tracked round, entered as where each shot started. */
@@ -263,6 +266,7 @@ export async function saveHoleAction(input: {
   putts: number | null;
   fairway: "hit" | "left" | "right" | null;
   penalties: number;
+  sand?: boolean;
 }): Promise<HoleState> {
   const user = await requireUser();
   const parsed = holeSchema.safeParse(input);
@@ -297,6 +301,7 @@ export async function saveHoleAction(input: {
       putts: parsed.data.putts,
       fairway: hole.par >= 4 ? parsed.data.fairway : null,
       penalties: parsed.data.penalties,
+      ...(parsed.data.sand ? { sand: true } : {}),
     };
     const played = stats.filter((stat): stat is HoleStat => stat !== null);
     await repo.updateRound(user.id, round.id, {
@@ -370,9 +375,10 @@ export async function finishScorecardAction(
     const [round, courses] = await Promise.all([repo.getRound(user.id, roundId), repo.getCourses(user.id)]);
     if (!round) return { ok: false, message: "Round not found." };
     const course = courses.find((item) => item.id === round.course_id);
-    const missing = (course?.holes ?? []).filter((_, index) => !round.hole_stats?.[index]);
-    if (!course || missing.length > 0) {
-      return { ok: false, message: `Score hole ${missing[0]?.hole_number ?? 1} before finishing.` };
+    const scored = (course?.holes ?? []).map((_, index) => Boolean(round.hole_stats?.[index]));
+    if (!course || !canFinishScorecard(scored)) {
+      const first = scored.indexOf(false) + 1;
+      return { ok: false, message: `Score hole ${first || 1} before finishing.` };
     }
     await repo.updateRound(user.id, round.id, { status: "complete" });
   } catch (error) {
@@ -454,6 +460,8 @@ export async function createPracticeSessionAction(
     location: formData.get("location") || undefined,
     energy_level: formData.get("energy_level") || undefined,
     scheduled_for: formData.get("scheduled_for"),
+    focus: formData.getAll("focus"),
+    band: formData.get("band") || undefined,
   });
   if (!parsed.success) return fail(parsed.error);
 
@@ -468,7 +476,14 @@ export async function createPracticeSessionAction(
       .filter((attempt) => attempt.drill_id === `drill_${parsed.data.goal}` && attempt.shot_offsets?.length)
       .sort((a, b) => a.completed_at.localeCompare(b.completed_at))
       .at(-1);
-    const plan = buildPlan(parsed.data.minutes, parsed.data.goal, last?.shot_offsets, priorities);
+    // Unknown ids, someone else's drills, and personal drills off Pro are left out.
+    const ids = parsed.data.focus;
+    const mine = ids.some(isPersonalDrillId) && isPro((await repo.getBilling(user.id)).plan) ? await repo.getPersonalDrills(user.id) : [];
+    const focus = ids.flatMap((id) => {
+      const drill = DRILLS_BY_ID.get(id) ?? mine.find((saved) => saved.id === id);
+      return !drill ? [] : "drill" in drill ? [asDrill(drill)] : [drill];
+    });
+    const plan = buildPlan(parsed.data.minutes, parsed.data.goal, last?.shot_offsets, priorities, focus, parsed.data.band);
 
     const session = await repo.createPracticeSession(
       {
@@ -548,7 +563,8 @@ export async function recordAttemptAction(
     notes: formData.get("notes") || null,
   });
   if (!parsed.success) return fail(parsed.error);
-  if (!DRILLS_BY_ID.has(parsed.data.drill_id)) {
+  // A personal drill is checked against the session's own block below, and by the database.
+  if (!DRILLS_BY_ID.has(parsed.data.drill_id) && !isPersonalDrillId(parsed.data.drill_id)) {
     return { ok: false, message: "Unknown drill." };
   }
 
@@ -846,13 +862,20 @@ export async function askAction(_prev: AskState, formData: FormData): Promise<As
   const user = await requireUser();
   const question = String(formData.get("question") ?? "");
   try {
-    return await askCoach(question, await loadPlayerState(user.id), {
+    const state = await loadPlayerState(user.id);
+    const answer = await askCoach(question, state, {
       use: repo.claimAiAnswer,
       limited: async () => {
         const { plan } = await repo.getBilling(user.id);
-        return { note: askLimitMessage(plan), upgrade: plan === "free" };
+        return { note: askLimitMessage(plan), upgrade: NEXT_PLAN[plan] };
       },
-    });
+    }, simpleView(user, state.profile));
+    // After a model answer, say how many are left today.
+    if (answer.ok && answer.source === "ai") {
+      const left = await repo.aiAnswersLeft(user.id, (await repo.getBilling(user.id)).plan).catch(() => null);
+      if (left !== null) answer.left = left;
+    }
+    return answer;
   } catch (error) {
     return {
       ...ASK_IDLE,
@@ -956,10 +979,44 @@ async function storeMotion(
 
 // -------------------------------------------------------------------- misc
 
+/** A player's message to the owner: what is broken or could be better. */
+export async function sendFeedbackAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = feedbackSchema.safeParse({
+    area: formData.get("area"),
+    kind: formData.get("kind"),
+    message: formData.get("message"),
+    platform: formData.get("platform"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form." };
+  try {
+    await repo.addFeedback(user.id, parsed.data);
+  } catch (error) {
+    return asError(error);
+  }
+  revalidatePath("/feedback");
+  return { ok: true, message: "Thanks. It's in our inbox, and we read every message." };
+}
+
+/** The owner closes a message, or opens it again. Nobody else gets past the check. */
+export async function setFeedbackStatusAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const id = Number(formData.get("id"));
+  if (!repo.ownsInbox(user) || !Number.isSafeInteger(id)) return;
+  await repo.setFeedbackStatus(id, formData.get("status") === "done" ? "done" : "new");
+  revalidatePath("/inbox");
+}
+
 /** The player's yes or no to AI coaching, from the one-time sheet or Profile. */
 export async function setAiConsentAction(formData: FormData): Promise<void> {
   await requireUser();
   await repo.setAiConsent(formData.get("allow") === "yes");
+  revalidatePath("/", "layout");
+}
+
+export async function setSimpleViewAction(formData: FormData): Promise<void> {
+  await requireUser();
+  await repo.setSimpleView(formData.get("on") === "yes");
   revalidatePath("/", "layout");
 }
 
@@ -997,5 +1054,5 @@ export async function resetDemoAction(): Promise<void> {
   if (repo.mode() !== "demo") return;
   resetDemoStore();
   revalidatePath("/", "layout");
-  redirect("/practice");
+  redirect("/home");
 }

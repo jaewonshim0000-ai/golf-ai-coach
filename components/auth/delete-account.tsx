@@ -25,6 +25,10 @@ export function DeleteAccountButton() {
       <p className="text-[12px] leading-[1.6] text-fg-muted">
         This deletes your rounds, shots, practices, swing videos and profile, and cannot be undone.
       </p>
+      <p className="ios-only text-[12px] leading-[1.6] text-fg-muted">
+        Deleting your account doesn&apos;t cancel a plan bought in this app: Apple bills it. Cancel it first in Settings →
+        your name → Subscriptions.
+      </p>
       <Field label="Type delete to confirm">
         <Input name="confirm" autoComplete="off" required />
       </Field>

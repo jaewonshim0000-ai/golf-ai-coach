@@ -127,6 +127,8 @@ export type RoundSummaryStats = {
   sg_holes: number;
   sg_total: number;
   sg_by_category: Record<SGCategory, number>;
+  /** Shots behind each category's figure; a category with none owes no baseline gap. */
+  sg_shots_by_category?: Record<SGCategory, number>;
   fairways_hit: number;
   fairway_opportunities: number;
   greens_in_regulation: number;

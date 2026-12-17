@@ -1,4 +1,4 @@
-# Golf AI Coach on phones
+# GolfDoc on phones
 
 Both apps open the live site, https://golf-ai-coach-alpha.vercel.app. A web
 deploy updates the apps too, with no app-store release needed.
@@ -16,7 +16,7 @@ deploy updates the apps too, with no app-store release needed.
 1. Copy `golf-ai-coach-1.0.0.apk` to the phone. It was built on 2026-11-26 into
    `C:\Users\New Owner\Desktop\Golf AI Coach Android\`.
 2. Open it on the phone and allow "Install unknown apps" for the app you opened it with.
-3. Launch **Golf Coach**. The app opens without a browser bar once
+3. Launch **GolfDoc**. The app opens without a browser bar once
    `https://golf-ai-coach-alpha.vercel.app/.well-known/assetlinks.json` is live (it ships
    in this repo under `public/.well-known/`). If you see a thin URL bar, that file or the
    fingerprint in it doesn't match the key that signed the APK.
@@ -83,7 +83,7 @@ In Safari on the iPhone, open the site, then tap **Share → Add to Home Screen*
 site already ships what iOS needs:
 
 - a 180×180 opaque `apple-touch-icon`
-- `apple-mobile-web-app-capable` and the title "Golf Coach"
+- `apple-mobile-web-app-capable` and the title "GolfDoc"
 - a `black-translucent` status bar with `viewport-fit=cover`
 - a manifest with `display: standalone`
 
@@ -157,10 +157,11 @@ it; nothing in the app is lost. A free ID can hold 3 such apps at a time.
 
 - **Guideline 4.2, minimum functionality.** Apple rejects apps that are "just a
   website". The camera-driven swing analysis helps, but expect questions.
-- **Guideline 3.1.1, in-app purchase.** The store apps don't sell Premium: every
-  Upgrade, Manage billing and Pricing button is hidden inside them (option A in
-  `docs/launch-checklist.md`). Players subscribe on the website and Premium works in the
-  app too.
+- **Guideline 3.1.1, in-app purchase.** The iPhone app sells Premium and Pro with Apple
+  In-App Purchase through RevenueCat (`@revenuecat/purchases-capacitor`, already in
+  `package.json` and `Package.swift`). The site shows the App Store buttons once it sees the
+  plugin and `NEXT_PUBLIC_REVENUECAT_IOS_KEY` is set. Before that, and in the Android app,
+  nothing is sold. Setup: "App Store in-app purchase" in `docs/launch-checklist.md`.
 - **Email links.** Sign-up confirmation and password-reset links open in Safari, not the
   app. The player then signs in inside the app with their password. Making them open the
   app needs Universal Links (an `apple-app-site-association` file plus an Associated

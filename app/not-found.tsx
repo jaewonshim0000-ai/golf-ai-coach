@@ -10,7 +10,7 @@ export default function NotFound() {
         account.
       </p>
       <Link
-        href="/practice"
+        href="/home"
         className="dsp mt-3 inline-flex h-12 items-center rounded-full bg-accent px-6 text-[12px] text-accent-fg"
       >
         Back to the dashboard

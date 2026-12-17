@@ -31,6 +31,8 @@
 .landing .hud-left { top: var(--pad); left: var(--pad); }
 .landing .hud-left .mono { margin-top: 12px; }
 .landing .hud-left .mono + .mono { margin-top: 14px; }
+/* Legal links sit over grass and the flag: a light chip keeps them readable. */
+.landing .hud-left .legal { display: inline-block; padding: 3px 8px; background: rgba(242, 240, 232, .82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .landing .logo { display: inline-flex; align-items: flex-start; font: 400 clamp(32px, 6.4vw, 62px)/0.8 var(--display); letter-spacing: .01em; color: var(--ink); text-decoration: none; text-transform: uppercase; }
 .landing .logo .flag { width: .3em; height: .8em; margin: 0 .1em 0 .12em; border-left: .07em solid currentColor; position: relative; }
 .landing .logo .flag::after { content: ""; position: absolute; left: 0; top: 0; border-left: .26em solid var(--gold); border-top: .14em solid transparent; border-bottom: .14em solid transparent; }
@@ -105,10 +107,10 @@
 @keyframes landing-blink { 50% { opacity: .35; } }
 .landing.deep .hint { opacity: 0; pointer-events: none; }
 .landing .intro { transition: opacity .4s; }
-/* the slides take over from the intro text */
+/* the slides take over from the intro text, and the coach read steps aside so it never sits on a slide */
 .landing.deep .intro { opacity: 0; }
+.landing.deep .coach { opacity: 0; pointer-events: none; animation: none; }
 @media (max-width: 900px) { /* tablet: slides sit at the bottom; the 3D view moves up above them */
-  .landing.deep .coach { opacity: 0; pointer-events: none; animation: none; }
   .landing section { align-items: flex-end; padding-bottom: 84px; }
   .landing .toast { bottom: auto; top: 22%; }
 }

@@ -15,13 +15,15 @@ import type {
 } from "../../types/practice";
 import { DRILLS } from "../seed/drills";
 import { cleanDrillPriorities } from "../practice/drill-priorities";
-import { serverClient, supabaseConfigured } from "./supabase";
+import { serverClient, serviceClient, supabaseConfigured } from "./supabase";
+import { isOwner, type Feedback } from "../feedback";
 import { privateVideoPath } from "../video-upload";
 import type { PoseModel } from "../golf/pose";
 import { compactMotionModel, expandMotionModel } from "../golf/motion-storage";
 import { readSwingReference, swingReferenceSchema, type SwingReference, type SwingReferenceMetadata } from "../golf/swing-reference";
 import { DEMO_USER_ID, newId, store } from "./demo-store";
-import { COMP_PREFIX, LIMIT_ERROR, monthStart, planFor, type Billing, type Metered } from "../billing/plans";
+import { APPSTORE_PREFIX, ASK_PER_DAY, COMP_PREFIX, LIMIT_ERROR, monthStart, planFor, type Billing, type Metered, type Plan } from "../billing/plans";
+import type { PersonalDrill } from "../practice/personal-drill";
 
 /**
  * Single data-access layer.
@@ -108,6 +110,8 @@ export type SessionUser = {
   wantsPremium: boolean;
   /** Their answer to sending their data to the AI model (lib/ai/provider.ts aiAllowed); null until asked. */
   aiConsent: boolean | null;
+  /** Their own choice of the simple view (lib/simple-view.ts); null follows their experience level. */
+  simpleView: boolean | null;
 };
 
 export async function currentUser(): Promise<SessionUser | null> {
@@ -115,7 +119,7 @@ export async function currentUser(): Promise<SessionUser | null> {
   const sb = await client();
   if (!sb) {
     const demo = store().user;
-    return { id: demo.id, email: demo.email, name: demo.name, wantsPremium: false, aiConsent: store().aiConsent ?? null };
+    return { id: demo.id, email: demo.email, name: demo.name, wantsPremium: false, aiConsent: store().aiConsent ?? null, simpleView: store().simpleView ?? null };
   }
   const { data } = await sb.auth.getUser();
   if (!data.user) return null;
@@ -125,6 +129,7 @@ export async function currentUser(): Promise<SessionUser | null> {
     name: (data.user.user_metadata?.name as string | undefined) ?? null,
     wantsPremium: data.user.user_metadata?.wants_premium === true,
     aiConsent: typeof data.user.user_metadata?.ai_consent === "boolean" ? data.user.user_metadata.ai_consent : null,
+    simpleView: typeof data.user.user_metadata?.simple_view === "boolean" ? data.user.user_metadata.simple_view : null,
   };
 }
 
@@ -139,6 +144,17 @@ export async function setAiConsent(allow: boolean): Promise<void> {
   if (error) throw new Error(`setAiConsent: ${error.message}`);
 }
 
+/** Saved on the account like the AI answer, so it needs no table column. */
+export async function setSimpleView(on: boolean): Promise<void> {
+  const sb = await client();
+  if (!sb) {
+    store().simpleView = on;
+    return;
+  }
+  const { error } = await sb.auth.updateUser({ data: { simple_view: on } });
+  if (error) throw new Error(`setSimpleView: ${error.message}`);
+}
+
 export async function signOut(): Promise<void> {
   const sb = await client();
   await sb?.auth.signOut();
@@ -150,47 +166,105 @@ export async function signOut(): Promise<void> {
 export async function getBilling(userId: string): Promise<Billing> {
   const sb = await client();
   // The demo is throwaway sample data; show it with everything unlocked.
-  if (!sb) return { plan: "premium", status: "active", periodEnd: null, cancelAtPeriodEnd: false, used: { swing: 0, round: 0 } };
+  if (!sb) {
+    const drills = store().personalDrillUses.filter((at) => at >= monthStart()).length;
+    return { plan: "pro", status: "active", periodEnd: null, cancelAtPeriodEnd: false, used: { swing: 0, round: 0, drill: drills } };
+  }
   const since = monthStart();
   const count = (kind: Metered) =>
     sb.from("usage_events").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("kind", kind).gte("created_at", since);
-  const [sub, swings, rounds] = await Promise.all([
-    sb.from("subscriptions").select("stripe_customer_id,status,current_period_end,cancel_at_period_end").eq("user_id", userId).maybeSingle(),
+  const [sub, swings, rounds, drills] = await Promise.all([
+    sb.from("subscriptions").select("stripe_customer_id,status,plan,current_period_end,cancel_at_period_end").eq("user_id", userId).maybeSingle(),
     count("swing"),
     count("round"),
+    count("drill"),
   ]);
-  const failed = sub.error ?? swings.error ?? rounds.error;
+  const failed = sub.error ?? swings.error ?? rounds.error ?? drills.error;
   if (failed) throw new Error(`getBilling: ${failed.message}`);
   const row = sub.data as {
     stripe_customer_id: string;
     status: string | null;
+    plan: string | null;
     current_period_end: string | null;
     cancel_at_period_end: boolean;
   } | null;
   return {
-    plan: planFor(row?.status),
+    plan: planFor(row?.status, row?.plan),
     status: row?.status ?? null,
     periodEnd: row?.current_period_end ?? null,
     cancelAtPeriodEnd: row?.cancel_at_period_end ?? false,
     comp: row?.stripe_customer_id.startsWith(COMP_PREFIX) ?? false,
-    used: { swing: swings.count ?? 0, round: rounds.count ?? 0 },
+    appStore: row?.stripe_customer_id.startsWith(APPSTORE_PREFIX) ?? false,
+    used: { swing: swings.count ?? 0, round: rounds.count ?? 0, drill: drills.count ?? 0 },
   };
 }
 
-/** Ask Coach model answers the player has had today (UTC), for the plan card's meter. */
-export async function getAskedToday(userId: string): Promise<number> {
+/** Ask Coach model answers left today (UTC day, as claim_ai_answer counts them); null in demo mode or on error. */
+export async function aiAnswersLeft(userId: string, plan: Plan): Promise<number | null> {
   const sb = await client();
-  if (!sb) return 0;
-  const today = new Date().toISOString().slice(0, 10);
-  const { count, error } = await sb
-    .from("usage_events")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .eq("kind", "ask")
-    .gte("created_at", `${today}T00:00:00.000Z`);
-  // A meter is not worth failing the page over.
-  if (error) console.error(`getAskedToday: ${error.message}`);
-  return count ?? 0;
+  if (!sb) return null;
+  const since = new Date();
+  since.setUTCHours(0, 0, 0, 0);
+  const { count, error } = await sb.from("usage_events").select("id", { count: "exact", head: true })
+    .eq("user_id", userId).eq("kind", "ask").gte("created_at", since.toISOString());
+  return error ? null : Math.max(0, ASK_PER_DAY[plan] - (count ?? 0));
+}
+
+// -------------------------------------------------------------- feedback
+
+/** Whether this player may open the owner's inbox: an ADMIN_EMAILS address, or anyone in local demo mode. */
+export function ownsInbox(user: SessionUser): boolean {
+  return mode() === "demo" || isOwner(user.email);
+}
+
+/** Send the owner a message; the database adds who sent it, the time and status "new". */
+export async function addFeedback(userId: string, input: Pick<Feedback, "area" | "kind" | "message" | "platform">): Promise<void> {
+  const sb = await client();
+  if (!sb) {
+    store().feedback.unshift({ ...input, id: store().feedback.length + 1, status: "new", created_at: new Date().toISOString(), email: store().user.email, name: store().user.name });
+    return;
+  }
+  const { error } = await sb.from("feedback").insert({ ...input, user_id: userId });
+  if (error) throw new Error(error.code === "GC429" ? error.message : `addFeedback: ${error.message}`);
+}
+
+/** What this player has sent, newest first. */
+export async function getMyFeedback(userId: string): Promise<Feedback[]> {
+  const sb = await client();
+  if (!sb) return store().feedback;
+  const { data, error } = await sb.from("feedback").select("id,area,kind,message,platform,status,created_at")
+    .eq("user_id", userId).order("created_at", { ascending: false }).limit(50);
+  if (error) throw new Error(`getMyFeedback: ${error.message}`);
+  return data as Feedback[];
+}
+
+/**
+ * Every player's feedback, newest first, with who sent it: the owner's inbox.
+ * Reads past row-level security with the service-role key, so callers check
+ * isOwner() first. Throws when the key is missing.
+ */
+export async function getInbox(): Promise<Feedback[]> {
+  if (mode() === "demo") return store().feedback;
+  const admin = serviceClient();
+  if (!admin) throw new Error("Set SUPABASE_SERVICE_ROLE_KEY to read the inbox.");
+  const { data, error } = await admin.from("feedback").select("id,area,kind,message,platform,status,created_at,users(email,name)")
+    .order("created_at", { ascending: false }).limit(300);
+  if (error) throw new Error(`getInbox: ${error.message}`);
+  return (data as unknown as (Feedback & { users: { email: string; name: string | null } | null })[])
+    .map(({ users, ...item }) => ({ ...item, email: users?.email ?? null, name: users?.name ?? null }));
+}
+
+/** The owner marks a message done, or opens it again. Callers check isOwner() first. */
+export async function setFeedbackStatus(id: number, status: Feedback["status"]): Promise<void> {
+  if (mode() === "demo") {
+    const item = store().feedback.find((entry) => entry.id === id);
+    if (item) item.status = status;
+    return;
+  }
+  const admin = serviceClient();
+  if (!admin) throw new Error("Set SUPABASE_SERVICE_ROLE_KEY to use the inbox.");
+  const { error } = await admin.from("feedback").update({ status }).eq("id", id);
+  if (error) throw new Error(`setFeedbackStatus: ${error.message}`);
 }
 
 /**
@@ -287,6 +361,67 @@ export async function savePracticeDrillPriorities(userId: string, drillIds: stri
   if (!data.user || data.user.id !== userId) throw new Error("Sign in to save your practice priorities.");
   const { error } = await sb.auth.updateUser({ data: { practice_drill_priorities: priorities } });
   if (error) throw new Error(`savePracticeDrillPriorities: ${error.message}`);
+}
+
+// -------------------------------------------------------- personal drills
+
+/** The Pro player's own drills, newest change first. */
+export async function getPersonalDrills(userId: string): Promise<PersonalDrill[]> {
+  const sb = await client();
+  if (!sb) return [...store().personalDrills].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  return selectAll<PersonalDrill>(sb, "personal_drills", "*", "getPersonalDrills", (q) =>
+    q.eq("user_id", userId).order("updated_at", { ascending: false }),
+  );
+}
+
+export async function getPersonalDrill(userId: string, id: string): Promise<PersonalDrill | null> {
+  const sb = await client();
+  if (!sb) return store().personalDrills.find((drill) => drill.id === id && drill.user_id === userId) ?? null;
+  const { data, error } = await sb.from("personal_drills").select("*").eq("user_id", userId).eq("id", id).maybeSingle();
+  if (error) throw new Error(`getPersonalDrill: ${error.message}`);
+  return (data as PersonalDrill | null) ?? null;
+}
+
+/**
+ * Save a drill the coach wrote: a new one, or a new version of `id`. The
+ * database counts it against the month's personal drills and refuses it
+ * (LIMIT_ERROR, with the player's message) past the allowance or off Pro.
+ */
+export async function savePersonalDrill(
+  userId: string,
+  input: Pick<PersonalDrill, "requests" | "drill" | "model">,
+  id?: string,
+): Promise<PersonalDrill> {
+  const sb = await client();
+  const now = new Date().toISOString();
+  if (!sb) {
+    const s = store();
+    const existing = id ? s.personalDrills.find((drill) => drill.id === id && drill.user_id === userId) : undefined;
+    const row: PersonalDrill = existing
+      ? { ...existing, ...input, updated_at: now }
+      : { ...input, id: newId("pdrill"), user_id: userId, created_at: now, updated_at: now };
+    s.personalDrills = [row, ...s.personalDrills.filter((drill) => drill.id !== row.id)];
+    s.personalDrillUses.push(now);
+    return row;
+  }
+  const result = id
+    ? await sb.from("personal_drills").update({ ...input, updated_at: now }).eq("id", id).eq("user_id", userId).select().maybeSingle()
+    : await sb.from("personal_drills").insert({ ...input, id: newId("pdrill"), user_id: userId }).select().single();
+  if (result.error) {
+    throw new Error(result.error.code === LIMIT_ERROR ? result.error.message : `savePersonalDrill: ${result.error.message}`);
+  }
+  if (!result.data) throw new Error("That drill is no longer in your account.");
+  return result.data as PersonalDrill;
+}
+
+export async function deletePersonalDrill(userId: string, id: string): Promise<void> {
+  const sb = await client();
+  if (!sb) {
+    store().personalDrills = store().personalDrills.filter((drill) => !(drill.id === id && drill.user_id === userId));
+    return;
+  }
+  const { error } = await sb.from("personal_drills").delete().eq("id", id).eq("user_id", userId);
+  if (error) throw new Error(`deletePersonalDrill: ${error.message}`);
 }
 
 // --------------------------------------------------------------- courses
@@ -486,7 +621,7 @@ export async function getExportExtras(userId: string) {
       "export.swings",
       mine,
     ),
-    sb.from("subscriptions").select("status,current_period_end,cancel_at_period_end,updated_at").eq("user_id", userId).maybeSingle(),
+    sb.from("subscriptions").select("status,plan,current_period_end,cancel_at_period_end,updated_at").eq("user_id", userId).maybeSingle(),
     selectAll<Record<string, unknown>>(sb, "usage_events", "kind,created_at", "export.usage", mine),
   ]);
   if (subscription.error) throw new Error(`export.subscription: ${subscription.error.message}`);
@@ -515,6 +650,10 @@ export async function createPracticeSession(
     return row;
   }
   const { data, error } = await sb.rpc("create_practice", { session_row: row, item_rows: itemRows });
+  // A database without 0016 still holds blocks to library drills only.
+  if (error?.code === "23503" && error.message.includes("drill_id")) {
+    throw new Error("Your own drills can't go in a practice yet while the app is being updated. Untick them under Your drills to start the plan without them.");
+  }
   if (error) throw new Error(`createPracticeSession: ${error.message}`);
   return data as PracticeSession;
 }

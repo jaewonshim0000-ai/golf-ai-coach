@@ -144,11 +144,11 @@ export function SwingVideo({
       const span: [number, number] = end > start ? [start, end] : [0, element.duration];
       const { analysed } = await captureGolfPosePro(element, span[0], span[1],
         (done, total) => {
-          setProgress(`GolfPosePro is reading frame ${done} of ${total}`);
+          setProgress(`Reading your swing: frame ${done} of ${total}`);
           setStep({ stage: "reading", done, total });
         }, run.signal);
       run.signal.throwIfAborted();
-      if (!analysed || analysed.track.length < 8) throw new Error("GolfPosePro could not find a swing in this video. Keep your whole body and hands in view from setup through the finish.");
+      if (!analysed || analysed.track.length < 8) throw new Error("Couldn't find a swing in this video. Keep your whole body and hands in view from setup through the finish.");
       setProgress("Saving your video review");
       setStep({ stage: "saving" });
       const packed = packFrames(analysed.track);
@@ -245,11 +245,13 @@ export function SwingVideo({
             event.currentTarget.load();
             return;
           }
-          setError("This browser could not play the video. Try an MP4 export of your clip.");
+          // The code (1 stopped, 2 network, 3 decode, 4 unsupported) says which way it failed.
+          setError(`This browser could not play the video. Try an MP4 export of your clip. (error ${event.currentTarget.error?.code ?? "?"}${event.currentTarget.error?.message ? `: ${event.currentTarget.error.message}` : ""})`);
         }}
         className="absolute inset-0 h-full w-full object-contain"
         onLoadedMetadata={(event) => {
           const element = event.currentTarget;
+          setError(null);
           if (Number.isFinite(element.duration)) setDuration(element.duration);
           setAspect(element.videoWidth / element.videoHeight || 3 / 4);
           // Park on the first frame of the clip so a card shows the swing, not black.

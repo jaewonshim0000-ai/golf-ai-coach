@@ -12,7 +12,7 @@ export default function TermsPage() {
   return (
     <LegalPage title="Terms of service">
       <p>
-        These terms are an agreement between you and {LEGAL.company} (&ldquo;we&rdquo;) for your use of Golf AI Coach. By
+        These terms are an agreement between you and {LEGAL.company} (&ldquo;we&rdquo;) for your use of the GolfDoc app and website. By
         creating an account you accept them and our <Link href="/privacy">Privacy policy</Link>.
       </p>
 
@@ -23,16 +23,22 @@ export default function TermsPage() {
         </p>
       </Section>
 
-      <Section title="Free and Premium">
+      <Section title="Free, Premium and Pro">
         <ul>
           <li>
             <strong>Free</strong> includes {LIMITS.free.swing} swing analyses and {LIMITS.free.round} rounds a month.
           </li>
           <li>
-            <strong>Premium</strong> includes {LIMITS.premium.swing} swing analyses a month, unlimited rounds and the full
-            strokes-gained breakdown.
+            <strong>Premium</strong> includes {LIMITS.premium.swing} swing analyses and {LIMITS.premium.round} rounds a
+            month, and the full strokes-gained breakdown.
           </li>
-          <li>Both plans include a daily number of AI coach answers, shown under Plan in your profile.</li>
+          <li>
+            <strong>Pro</strong> includes everything in Premium, {LIMITS.pro.swing} swing analyses a month, unlimited rounds
+            and {LIMITS.pro.drill} personal drills a month. Each new personal drill, and each change you ask for to one,
+            uses one. Personal drills are written by AI from your data: use your judgment, and stop any drill that hurts.
+            On-course GPS will be part of Pro when it is ready.
+          </li>
+          <li>Every plan includes a daily number of AI coach answers, shown under Plan in your profile.</li>
           <li>
             Monthly allowances reset on the 1st (UTC) and daily ones at midnight UTC. Deleting a round or swing does not give
             it back.
@@ -42,13 +48,22 @@ export default function TermsPage() {
 
       <Section title="Payment, renewal and cancelling">
         <ul>
-          <li>Premium is billed monthly, in advance, at the price shown at checkout, plus any tax that applies.</li>
+          <li>Premium and Pro are billed monthly, in advance, at the price shown at checkout, plus any tax that applies.</li>
           <li>
-            It renews every month until you cancel. Cancel any time on our website from Profile → Manage billing (the phone apps
-            do not handle billing). You keep Premium until the
-            end of the month you paid for, and then return to Free with your data intact.
+            It renews every month until you cancel. You keep your plan until the end of the month you paid for, and then return
+            to Free with your data intact.
           </li>
-          <li>If a renewal payment fails, Premium stops until the payment goes through.</li>
+          <li>
+            <strong>Bought on our website:</strong> Stripe takes the payment. Cancel any time from Profile → Manage billing.
+            Moving between Premium and Pro takes effect at once; Stripe shows any charge or credit before you confirm.
+          </li>
+          <li>
+            <strong>Bought in the iPhone app:</strong> Apple takes the payment through your Apple ID, and Apple&apos;s Media
+            Services terms apply to it as well. It renews automatically unless you cancel at least 24 hours before the end of the
+            month, in Settings → your name → Subscriptions. Apple handles refunds for these purchases. Deleting your GolfDoc
+            account does not cancel them.
+          </li>
+          <li>If a renewal payment fails, your paid plan stops until the payment goes through.</li>
           <li>Refunds: {LEGAL.refunds}.</li>
           <li>We will tell you at least 30 days before a price change applies to you. You can cancel before it does.</li>
         </ul>
@@ -87,7 +102,7 @@ export default function TermsPage() {
 
       <Section title="Ending this agreement">
         <p>
-          You can stop at any time: Profile → Delete account removes your data and cancels Premium at once, with no refund
+          You can stop at any time: Profile → Delete account removes your data and cancels a plan bought on our website at once (cancel a plan bought in the iPhone app in your iPhone&apos;s Settings), with no refund
           of the current month unless the refund terms above say otherwise. We may end the service with at least 30
           days&apos; notice, and will give you time to download your data.
         </p>

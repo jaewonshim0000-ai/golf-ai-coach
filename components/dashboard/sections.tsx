@@ -10,7 +10,8 @@ import type { SuggestedSession } from "@/lib/practice/session";
 import { rebaseRound } from "@/lib/golf/baselines";
 import { summarizeRound } from "@/lib/golf/strokes-gained";
 import { benchmarkFor } from "@/lib/practice/benchmark";
-import { cn, formatDate, percent, relativeDays, signed, toParLabel } from "@/lib/utils";
+import { aboutShots, golferLike } from "@/lib/simple-view";
+import { cn, formatDate, percent, signed, toParLabel } from "@/lib/utils";
 import {
   Badge,
   Button,
@@ -28,6 +29,7 @@ import {
   Stat,
 } from "@/components/ui/primitives";
 import { DivergingBars } from "@/components/charts";
+import { RelativeDay } from "@/components/ui/local-date";
 
 const SEVERITY_TONE = {
   critical: "bad",
@@ -87,11 +89,27 @@ export function priorityKind(weakness: Weakness): "Swing related" | "Course patt
   return weakness.evidence.some((item) => item.source === "swing") ? "Swing related" : "Course pattern";
 }
 
+/** The Play page filtered to the shots behind a priority. */
+function shotsHref(weakness: Weakness): string {
+  const filter: Partial<Record<Weakness["kind"], string>> = {
+    category: `category=${weakness.key}`,
+    approach_distance: `category=approach&distance=${weakness.key}`,
+    // The distance filter is in yards; putt bands are feet, so putts open as all putts.
+    putt_distance: "category=putting",
+    club: `club=${weakness.key}`,
+    lie: `lie=${weakness.key}`,
+    shot_type: `shot_type=${weakness.key}`,
+  };
+  const query = filter[weakness.kind];
+  return query ? `/rounds?${query}#breakdown` : "/rounds";
+}
+
 /**
  * A ranked priority. Rank 1 gets the ink card because there is only ever one
  * thing that costs the most; rank 2 gets the same content at card weight.
  */
-export function PriorityCard({ weakness, rank }: { weakness: Weakness | null; rank: 1 | 2 }) {
+/** `versus` is the baseline label; given, the card is the simple view's plain sentence instead of the numbers. */
+export function PriorityCard({ weakness, rank, versus }: { weakness: Weakness | null; rank: 1 | 2; versus?: string }) {
   if (!weakness) {
     if (rank === 2) return null;
     return (
@@ -109,11 +127,32 @@ export function PriorityCard({ weakness, rank }: { weakness: Weakness | null; ra
               Log a round
             </ButtonLink>
             <ButtonLink href="/practice/start" size="sm" variant="onHero">
-              Practise
+              Practice
             </ButtonLink>
           </div>
         </div>
       </InkCard>
+    );
+  }
+
+  if (versus) {
+    const cost = aboutShots(weakness.strokes_lost_per_round);
+    return (
+      <Card className="p-5">
+        <Eyebrow>{rank === 1 ? "Work on this first" : "Next up"}</Eyebrow>
+        <h2 className="dsp mt-2 text-[26px] leading-[1.02]">{weakness.title}</h2>
+        <p className="mt-3 text-[14px] leading-relaxed">
+          {cost
+            ? `This costs you ${cost} a round compared with ${golferLike(versus)}.`
+            : `This is close to ${golferLike(versus)}, but it is still your weakest area.`}
+        </p>
+        <p className="mt-2 text-[14px] leading-relaxed text-fg-muted">{weakness.recommended_action}</p>
+        {rank === 1 ? (
+          <ButtonLink href="/practice/start" className="mt-4">
+            Start today&rsquo;s session
+          </ButtonLink>
+        ) : null}
+      </Card>
     );
   }
 
@@ -192,10 +231,10 @@ export function PriorityCard({ weakness, rank }: { weakness: Weakness | null; ra
                 {weakness.recommended_action}
               </p>
               <div className="mt-6 flex gap-2">
-                <ButtonLink href="/practice/start" size="md" className="press flex-1">
-                  Start today&rsquo;s session
+                <ButtonLink href={`/practice/start?goal=${weakness.id}`} size="md" className="press flex-1">
+                  Practice this
                 </ButtonLink>
-                <ButtonLink href="/rounds" size="md" variant="onHero" className="press">
+                <ButtonLink href={shotsHref(weakness)} size="md" variant="onHero" className="press">
                   See shots
                 </ButtonLink>
               </div>
@@ -246,17 +285,25 @@ export function PriorityCard({ weakness, rank }: { weakness: Weakness | null; ra
         </p>
 
         {weakness.evidence.length > 0 ? (
-          <div className="mt-4 border-t border-border pt-3.5">
-            <p className="dsp text-[10px] font-medium tracking-[0.17em] text-fg-subtle">
+          <details className="mt-4 border-t border-border pt-3.5">
+            <summary className="dsp cursor-pointer text-[10px] font-medium tracking-[0.17em] text-fg-subtle">
               Evidence ({weakness.evidence.length})
-            </p>
+            </summary>
             <ul className="mt-3 flex flex-col gap-2.5">
               {weakness.evidence.map((item, index) => (
                 <EvidenceLine key={index} evidence={item} />
               ))}
             </ul>
-          </div>
+          </details>
         ) : null}
+        <div className="mt-4 flex gap-2">
+          <ButtonLink href={`/practice/start?goal=${weakness.id}`} size="sm" variant="secondary">
+            Practice this
+          </ButtonLink>
+          <ButtonLink href={shotsHref(weakness)} size="sm" variant="ghost">
+            See shots
+          </ButtonLink>
+        </div>
       </CardContent>
     </Card>
   );
@@ -573,7 +620,7 @@ export function RecentRound({ state, baseline }: { state: PlayerState; baseline:
               {round.course_name}
             </p>
             <p className="mt-1.5 text-[11px] text-white/80">
-              {formatDate(round.played_on)} &middot; {relativeDays(round.played_on)}
+              {formatDate(round.played_on)} &middot; <RelativeDay day={round.played_on} />
             </p>
           </div>
         </div>
@@ -591,7 +638,7 @@ export function RecentRound({ state, baseline }: { state: PlayerState; baseline:
           value={`${stats.fairways_hit}/${stats.fairway_opportunities}`}
           size="sm"
         />
-        <Stat label="GIR" value={`${stats.greens_in_regulation}/${stats.holes_played}`} size="sm" />
+        <Stat label="Greens" value={`${stats.greens_in_regulation}/${stats.holes_played}`} size="sm" />
       </CardContent>
     </Card>
   );

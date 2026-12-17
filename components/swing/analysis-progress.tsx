@@ -91,7 +91,7 @@ export function AnalysisProgress({ id, hasResult, children }: { id: string; hasR
   const full = 2 * Math.PI * 38;
   const current = STEPS.findIndex((item) => item.stage === step.stage);
   return (
-    <section aria-label="Analysing your swing" className="flex flex-col gap-3.5">
+    <section aria-label="Analyzing your swing" className="flex flex-col gap-3.5">
       <div className="flex items-center gap-4">
         <div className="relative h-[92px] w-[92px] shrink-0">
           <svg width="92" height="92" viewBox="0 0 92 92" aria-hidden className="absolute inset-0 -rotate-90">
@@ -121,7 +121,7 @@ export function AnalysisProgress({ id, hasResult, children }: { id: string; hasR
           </span>
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
-          <h2 className="dsp text-[26px] leading-none">Analysing your swing</h2>
+          <h2 className="dsp text-[26px] leading-none">Analyzing your swing</h2>
           <p aria-live="polite" className="text-[12.5px] leading-[1.45] text-fg-subtle">
             {stageLine(step)}
           </p>

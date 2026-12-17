@@ -142,7 +142,11 @@ export type PracticeSessionFacts = {
   attempts: DrillAttempt[];
   drills: Drill[];
   trends: PracticeMetricTrend[];
+  /** Completed sessions before this one, so the coach never calls an old hand's session their first. */
+  earlierSessions?: number;
 };
+
+const pct = (value: number | null | undefined) => (value === null || value === undefined ? null : `${Math.round(value * 100)}%`);
 
 export async function summarizePracticeSession(
   facts: PracticeSessionFacts,
@@ -153,22 +157,25 @@ export async function summarizePracticeSession(
     title: facts.session.title,
     focus: facts.session.focus,
     minutes: facts.session.actual_duration ?? facts.session.planned_duration,
+    earlier_sessions: facts.earlierSessions ?? null,
+    player_reflection: facts.session.reflection,
     results: facts.attempts.map((a) => {
       const drill = drillById.get(a.drill_id);
       const test = practiceTest(a.drill_id);
+      const measured = test && measuredTest(test);
       return {
         drill: drill?.name ?? a.drill_id,
         metric: drill?.metric_to_track ?? "score",
         result: test ? testResultLabel(test, a) : `${a.successes}/${a.attempts}`,
-        score: test && measuredTest(test) ? null : a.score,
-        target: test ? null : drill?.success_threshold ?? null,
+        score: measured ? null : pct(a.score),
+        target: measured ? null : pct(drill?.success_threshold),
       };
     }),
     history: facts.trends.filter((trend) => facts.attempts.some((attempt) => attempt.drill_id === trend.drill_id)).map((t) => ({
       drill: t.drill_name,
-      baseline: t.baseline,
-      latest: t.latest,
-      target: t.target,
+      first: pct(t.baseline),
+      latest: pct(t.latest),
+      target: pct(t.target),
       sessions: t.sessions,
     })),
   };
@@ -177,7 +184,7 @@ export async function summarizePracticeSession(
     name: "practice_summary",
     system: COACH_SYSTEM_PROMPT,
     maxTokens: 900,
-    prompt: `Summarise this practice session.
+    prompt: `Summarise this finished practice session. Write percentages as given, never as decimals. "earlier_sessions" is how many sessions the player finished before this one. If the player wrote a reflection, answer it in the headline or next step.
 
 ${JSON.stringify(payload, null, 1)}
 

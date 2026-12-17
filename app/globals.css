@@ -27,8 +27,7 @@
 
   /* Kept as a gradient so `bg-[image:var(--grad-accent)]` still works: flat now. */
   --grad-accent: linear-gradient(#5c7a2a, #5c7a2a);
-  /* The glow under a primary button pinned to the bottom of a screen. */
-  --shadow-accent: 0 16px 26px -14px rgb(92 122 42 / 0.8);
+  --shadow-accent: none;
 
   /* The dark card and the tab bar. */
   --c-ink: #23271f;
@@ -50,16 +49,11 @@
   --c-chart-4: #8659b5;
   --c-chart-5: #b4442a;
 
-  /*
-    Most cards sit on the page by colour alone. The ones the design lifts - the
-    home cards, the plan cards, the game profile - get a soft shadow: a hairline
-    under the edge and a wide, faint fall below it.
-  */
-  --shadow-card: 0 1px 2px rgb(30 33 27 / 0.05), 0 14px 30px -18px rgb(30 33 27 / 0.35);
+  /* The redesign is flat: cards sit on the page by colour, not by shadow. */
+  --shadow-card: 0 0 #0000;
   --shadow-soft: 0 0 #0000;
-  /* The floating tab bar and the sheets. */
-  --shadow-raised: 0 18px 30px -14px rgb(30 33 27 / 0.7);
-  --shadow-ink: 0 14px 30px -18px rgb(30 33 27 / 0.6);
+  --shadow-raised: 0 18px 40px -18px rgb(30 33 27 / 0.45);
+  --shadow-ink: 0 0 #0000;
 
   /*
     Two curves, no more. The first is critically damped: it covers most of the
@@ -112,10 +106,7 @@
     --c-chart-4: #b18ce0;
     --c-chart-5: #e9876f;
 
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.2), 0 14px 30px -18px rgb(0 0 0 / 0.7);
     --shadow-raised: 0 18px 40px -16px rgb(0 0 0 / 0.75);
-    --shadow-ink: 0 14px 30px -18px rgb(0 0 0 / 0.8);
-    --shadow-accent: 0 16px 26px -14px rgb(0 0 0 / 0.7);
   }
 }
 
@@ -174,6 +165,14 @@ html {
   color-scheme: light dark;
 }
 
+/*
+  The simple view (lib/simple-view.ts) makes the whole app bigger, the way
+  browser zoom does, so every size scales together and nothing is restyled.
+*/
+[data-simple] {
+  zoom: 1.15;
+}
+
 body {
   background: var(--c-bg);
   color: var(--c-fg);
@@ -227,94 +226,6 @@ body {
   animation: pill-open 0.6s cubic-bezier(0.34, 1.45, 0.64, 1) both;
 }
 
-/*
-  Form fields take the colour that reads against whatever they sit on: white
-  on the stone page, stone inside a white card or sheet.
-*/
-:root {
-  --field: var(--c-surface);
-}
-
-.bg-surface {
-  --field: var(--c-surface-2);
-}
-
-/* The circle you are on in a strip of balls or holes: a slow gold pulse. */
-@keyframes step-pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgb(232 197 71 / 0.7);
-  }
-  100% {
-    box-shadow: 0 0 0 14px rgb(232 197 71 / 0);
-  }
-}
-
-.step-now {
-  animation: step-pulse 1.6s ease-out infinite;
-}
-
-/* The pennant on the hero art flutters. */
-@keyframes flag-wave {
-  0%,
-  100% {
-    transform: none;
-  }
-  50% {
-    transform: skewY(-9deg) scaleX(0.84);
-  }
-}
-
-.flag-wave {
-  transform-box: fill-box;
-  transform-origin: 0 50%;
-  animation: flag-wave 2.6s ease-in-out infinite;
-}
-
-/* The white sheet rides up over the hero art. */
-@keyframes sheet-rise {
-  from {
-    opacity: 0;
-    transform: translateY(64px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Backwards, not both: a transform left on the sheet after the animation would
-   make it the containing block for the fixed ActionBar inside it, so the
-   buttons would scroll away instead of staying pinned to the screen. */
-.sheet-rise {
-  animation: sheet-rise 0.75s var(--ease) backwards;
-}
-
-/* A sparkline draws itself in; a progress ring winds round to its value. */
-@keyframes draw-line {
-  from {
-    stroke-dashoffset: var(--line-length, 300);
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-/* --line-length must be at least the line's own length, or part of it never draws. */
-.spark-draw {
-  stroke-dasharray: var(--line-length, 300);
-  animation: draw-line 1.4s var(--ease) 0.5s both;
-}
-
-@keyframes ring-wind {
-  from {
-    stroke-dashoffset: var(--ring-full);
-  }
-}
-
-.ring-wind {
-  animation: ring-wind 1.2s var(--ease) 0.5s both;
-}
-
 /* Numbers in tables and stat blocks must not jitter between renders. */
 .tabular {
   font-variant-numeric: tabular-nums;
@@ -354,6 +265,19 @@ body {
 .hero-art-dusk {
   background-color: #aeb79c;
   background-image: url("/hero/dusk.svg");
+}
+
+/*
+  An art hero pulls the content after it up over its rounded bottom edge
+  (PageHero's negative margin). A positioned element paints above a static
+  one, so everything after the hero is made relative, and the hero is
+  isolated so its own raised layers stay inside it. In the base layer, so a
+  sibling's own `fixed` or `absolute` still wins.
+*/
+@layer base {
+  :where(.page-hero) ~ :where(*) {
+    position: relative;
+  }
 }
 
 .hero-scrim {
@@ -544,48 +468,18 @@ body {
   outline-color: #ffffff;
 }
 
-/* The menu sheet slides up over a dimmed screen; its groups follow it in. */
-@keyframes menu-sheet {
-  from {
-    transform: translateY(100%);
-  }
-}
-
-@keyframes menu-dim {
-  from {
-    opacity: 0;
-  }
-}
-
-.menu-sheet[open] {
-  animation: menu-sheet 0.6s var(--ease) both;
-}
-
-.menu-sheet[open]::backdrop {
-  animation: menu-dim 0.35s ease both;
-}
-
-.menu-sheet[open] .menu-section {
-  animation: rise-in 0.45s var(--ease) both;
-}
-
-.menu-sheet[open] .menu-section:nth-of-type(2) {
-  animation-delay: 0.3s;
-}
-
-.menu-sheet[open] .menu-section:nth-of-type(3) {
-  animation-delay: 0.38s;
-}
-
-.menu-sheet[open] .menu-section:nth-of-type(4) {
-  animation-delay: 0.46s;
-}
-
 /*
-  Inside the Play Store and App Store apps (flagged in app/layout.tsx) nothing
-  may sell Premium or link to where it is sold: the stores require their own
-  payments for that. Players subscribe on the website instead.
+  Inside the store apps that can't sell (flagged data-store-app in
+  app/layout.tsx: Android, and iPhone before in-app purchase is set up)
+  nothing may sell Premium or link to where it is sold: the stores require
+  their own payments for that.
+
+  The iPhone app with in-app purchase (data-ios-app) shows the selling, but
+  never Stripe: `.stripe-only` is the website's checkout, prices and billing
+  words, `.ios-only` the App Store's.
 */
-[data-store-app] .web-only {
+[data-store-app] .web-only,
+[data-ios-app] .stripe-only,
+html:not([data-ios-app]) .ios-only {
   display: none !important;
 }

@@ -48,11 +48,11 @@ export function DesktopLanding() {
       <div id="labels" aria-hidden />
 
       <header className="hud hud-left">
-        <a className="logo" href="#top" aria-label="Golf AI Coach home">
-          GOLF<span className="flag" aria-hidden />AI
+        <a className="logo" href="#top" aria-label="GolfDoc home">
+          GOLF<span className="flag" aria-hidden />DOC
         </a>
-        <p className="mono">{"// © 2026 Golf AI Coach"}</p>
-        <p className="mono">
+        <p className="mono">{"// © 2026 GolfDoc"}</p>
+        <p className="mono legal">
           <Link href="/privacy">Privacy</Link>
           {" · "}
           <Link href="/terms">Terms</Link>
@@ -81,7 +81,7 @@ export function DesktopLanding() {
         </p>
         <p className="mono chip hint">
           <span className="pulse" aria-hidden />
-          Tap or click to putt.
+          Click the green where the ball should stop.
         </p>
         <button id="sound" className="mono chip sound" type="button" aria-pressed="false">
           <svg width="16" height="14" viewBox="0 0 16 14" aria-hidden>
@@ -105,7 +105,7 @@ export function DesktopLanding() {
           <dt>Break</dt><dd data-c="brk">–</dd>
           <dt>Pace</dt><dd data-c="pace">–</dd>
           <dt>Wind</dt><dd data-c="wind">–</dd>
-          <dt>Putts</dt><dd data-c="putts">0</dd>
+          <dt>Your putts</dt><dd data-c="putts">–</dd>
         </dl>
       </aside>
 

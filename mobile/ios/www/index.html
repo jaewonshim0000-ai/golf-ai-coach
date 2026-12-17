@@ -1,5 +1,33 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Golf AI Coach</title>
-<p style="font-family: system-ui; padding: 2rem">Golf AI Coach needs an internet connection. Close the app and open it again once you are online.</p>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>GolfDoc</title>
+<!--
+  Shown when the app can't reach the website (capacitor.config.json server.errorPath).
+  Capacitor also lands here when a page load is cancelled, so Try again must always work.
+  Keep APP_URL in step with server.url.
+-->
+<style>
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    padding: 24px; box-sizing: border-box; text-align: center;
+    background: #ece9e0; color: #1e211b; font: 17px/1.45 -apple-system, system-ui, sans-serif;
+  }
+  h1 { margin: 0; font-size: 22px; }
+  p { margin: 0; max-width: 320px; color: #4a4e44; }
+  button {
+    margin-top: 8px; padding: 12px 28px; border: 0; border-radius: 999px;
+    background: #5c7a2a; color: #fff; font: inherit; font-weight: 600;
+  }
+</style>
+<h1>You're offline</h1>
+<p>GolfDoc needs an internet connection. Check Wi-Fi or mobile data, then try again.</p>
+<button type="button" onclick="retry()">Try again</button>
+<script>
+  var APP_URL = "https://golf-ai-coach-alpha.vercel.app/practice";
+  function retry() { location.href = APP_URL; }
+  window.addEventListener("online", retry);
+</script>
+</html>

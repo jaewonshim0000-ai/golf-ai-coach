@@ -773,7 +773,7 @@ function buildDemoData(today: Date): DemoData {
       severity: "low",
       confidence: 0.45,
       certainty: "possible",
-      description: "Ball looks closer to centre than to the lead heel on two of the four swings filmed.",
+      description: "Ball looks closer to center than to the lead heel on two of the four swings filmed.",
       why_it_matters: "A back ball position with the driver lowers launch and encourages a steeper attack angle.",
       recommended_drill_id: null,
       related_skill: "centered_contact",

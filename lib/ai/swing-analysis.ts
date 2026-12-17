@@ -137,7 +137,7 @@ export function ruleBasedSwingAnalysis(
     .slice(0, 3);
 
   return {
-    pattern_summary: `A ${session.swing_pattern} pattern with ${session.club.replace(/_/g, " ")}, recorded ${session.camera_angle.replace(/_/g, " ")}. ${findings.length} finding${findings.length === 1 ? "" : "s"} on file, ${ranked.length} prioritised below. ${measurements.length === 0 ? "These are human observations, not measurements - treat the confidence numbers accordingly." : `${measurements.length} automated measurements available.`}`,
+    pattern_summary: `A ${session.swing_pattern} pattern with ${session.club.replace(/_/g, " ")}, recorded ${session.camera_angle.replace(/_/g, " ")}. ${findings.length} finding${findings.length === 1 ? "" : "s"} on file, ${ranked.length} prioritized below. ${measurements.length === 0 ? "These are human observations, not measurements - treat the confidence numbers accordingly." : `${measurements.length} automated measurements available.`}`,
     priorities: ranked.map((finding, index) => ({
       rank: index + 1,
       category: finding.category,

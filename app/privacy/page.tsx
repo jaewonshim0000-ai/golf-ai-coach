@@ -15,7 +15,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy policy">
       <p>
-        Golf AI Coach is run by {LEGAL.company}, {LEGAL.address} (&ldquo;we&rdquo;). This policy explains what we keep about
+        The GolfDoc app and website are run by {LEGAL.company}, {LEGAL.address} (&ldquo;we&rdquo;). This policy explains what we keep about
         you, why, who helps us run the service, and what you can do about it.
       </p>
 
@@ -48,12 +48,16 @@ export default function PrivacyPage() {
             <strong>Reference clips</strong> you add, with the name and source you give them.
           </li>
           <li>
+            <strong>Feedback you send us</strong> from Profile → Send feedback: what it is about, your message and which app you
+            used, linked to your account so we can reply by email.
+          </li>
+          <li>
             <strong>Your plan:</strong> whether you are on Free or Premium, renewal dates, and how many rounds, swing
-            analyses and AI coach answers you have used. Card details are held by Stripe, not by us.
+            analyses and AI coach answers you have used. Card details are held by Stripe, and App Store payment details by Apple, not by us.
           </li>
         </ul>
         <p>
-          We use this data only to run the app for you: to show your records, measure your swing, rank what to practise and
+          We use this data only to run the app for you: to show your records, measure your swing, rank what to practice and
           apply your plan&apos;s allowances. We do not sell it, and we do not use it for advertising.
         </p>
       </Section>
@@ -67,11 +71,17 @@ export default function PrivacyPage() {
             <strong>Vercel</strong> hosts the app and its servers.
           </li>
           <li>
-            <strong>Stripe</strong> takes Premium payments and holds your card and invoices.
+            <strong>Stripe</strong> takes Premium and Pro payments on our website and holds your card and invoices.
+          </li>
+          <li>
+            <strong>Apple</strong> takes Premium and Pro payments in the iPhone app. <strong>RevenueCat</strong> checks those
+            purchases with Apple and tells us which plan you have. It receives your account&apos;s ID number (not your name or
+            email) and your App Store purchase records.
           </li>
           <li>
             <strong>Anthropic</strong> writes coaching text. To do that it receives your golf profile, the statistics we
-            computed from your rounds, practice and swings, and any question you ask the coach. For swing feedback it also
+            computed from your rounds, practice and swings, any question you ask the coach, and what you ask for in a
+            personal drill. For swing feedback it also
             receives six still frames from that swing, with the tracked body points drawn on them, but never the video
             file, your email or your name. Anthropic does not train its models on this data. We ask before sending
             Anthropic anything, and you can change your answer any time in Profile → AI coaching. If you say no, the app
@@ -98,8 +108,8 @@ export default function PrivacyPage() {
       <Section title="How long we keep it">
         <p>
           We keep your data while you have an account. When you delete your account, we delete your records and videos
-          straight away and cancel any subscription. Database backups can hold a copy for up to {LEGAL.backupDays} days
-          after that. Stripe keeps payment records for as long as tax and accounting law requires.
+          straight away and cancel any subscription bought on our website (Apple subscriptions are cancelled in your iPhone&apos;s Settings). Database backups can hold a copy for up to {LEGAL.backupDays} days
+          after that. Stripe, Apple and RevenueCat keep payment records for as long as tax and accounting law requires.
         </p>
       </Section>
 
@@ -126,7 +136,7 @@ export default function PrivacyPage() {
 
       <Section title="Children">
         <p>
-          Golf AI Coach is not for anyone under {LEGAL.minAge}. If you believe a younger person has an account, tell us and
+          GolfDoc is not for anyone under {LEGAL.minAge}. If you believe a younger person has an account, tell us and
           we will delete it.
         </p>
       </Section>

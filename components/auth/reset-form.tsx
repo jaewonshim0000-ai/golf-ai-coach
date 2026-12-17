@@ -56,7 +56,7 @@ export function ResetForm({ mode }: { mode: "request" | "confirm" }) {
       }
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) throw updateError;
-      router.push("/practice");
+      router.push("/home");
       router.refresh();
     } catch (cause) {
       setError(

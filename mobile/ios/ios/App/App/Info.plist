@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Golf AI Coach</string>
+        <string>GolfDoc</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -27,7 +27,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Golf AI Coach uses the camera to record your swing so it can analyse it.</string>
+	<string>GolfDoc uses the camera to record your swing so it can analyse it.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Videos you record of your swing can include sound.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

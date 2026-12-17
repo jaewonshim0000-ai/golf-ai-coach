@@ -1,20 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronLeft, LocateFixed, Plus } from "lucide-react";
+import { ChevronLeft, LocateFixed, Sparkles } from "lucide-react";
 
+import { AppStorePrice, AppStoreTerms } from "@/components/billing/app-store";
 import { ManageBillingButton, PlanTable, UpgradeButton } from "@/components/billing/plan";
-import { ButtonLink, RoundButton, ScreenTitle, Sparkle, TopBar } from "@/components/ui/primitives";
-import { ASK_PER_DAY, LIMITS, type Plan } from "@/lib/billing/plans";
-import { premiumPrice } from "@/lib/billing/stripe";
+import { ButtonLink, Card, InkCard, RoundButton, ScreenTitle, StatCircle, TopBar } from "@/components/ui/primitives";
+import { ASK_PER_DAY, LIMITS, PLAN_NAMES, type Billing, type PaidPlan, type Plan, type Price } from "@/lib/billing/plans";
+import { planPrices } from "@/lib/billing/stripe";
 import * as repo from "@/lib/db/repo";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "Golf AI Coach is free to start. Premium adds more swing analyses, unlimited rounds and the full strokes-gained breakdown.",
+  description: "GolfDoc is free to start. Premium adds more swing analyses and rounds and the full strokes-gained breakdown; Pro adds drills designed for you.",
 };
 
-const FAQ: [question: string, answer: string][] = [
+/** Question, answer, and the iPhone app's answer where paying differs there (App Store, not Stripe). */
+const FAQ: [question: string, answer: string, iphone?: string][] = [
+  [
+    "What is strokes gained?",
+    "A way of scoring every shot against how a benchmark golfer would do from the same spot. A drive that leaves you better placed than a 10 handicap would be gains strokes; a three-putt loses them. Added up by club, distance and part of the game, it shows where your strokes really go.",
+  ],
   [
     "What counts as a swing analysis?",
     "Each new swing or reference clip you add. Looking at a swing again is free, and deleting one does not give it back.",
@@ -25,85 +30,111 @@ const FAQ: [question: string, answer: string][] = [
   ],
   [
     "Can I cancel?",
-    "Any time, from Profile → Manage billing. You keep Premium until the end of the month you paid for, then go back to Free with all your data.",
+    "Any time, from Profile → Manage billing. You keep your plan until the end of the month you paid for, then go back to Free with all your data.",
+    "Any time, in Settings → your name → Subscriptions on your iPhone. You keep your plan until the end of the month you paid for, then go back to Free with all your data.",
   ],
   [
     "How do I pay?",
-    "By card, through Stripe. Premium is billed monthly in advance, plus any tax that applies. We never see your card number.",
+    "By card, through Stripe. Premium and Pro are billed monthly in advance, plus any tax that applies. We never see your card number.",
+    "Through your Apple ID, like any App Store purchase. Premium and Pro are billed monthly in advance. We never see your payment details.",
+  ],
+  [
+    "What is a personal drill?",
+    "A drill the AI coach designs for you alone, in Pro. It reads your rounds, swings, practice results and notes, plus whatever you ask for (\u201cten minutes, at home, for my slice\u201d), and writes a new drill with steps, a score to beat and ways to make it easier or harder. You can ask it to change any drill until it fits. Each new drill or change uses one of your 20 a month.",
+  ],
+  [
+    "Can I move from Premium to Pro?",
+    "Yes, from Profile → Plan. The change is immediate, and Stripe shows any charge or credit for the rest of the month before you confirm.",
+    "Yes, from Profile → Plan. The change is immediate, and Apple refunds the unused part of your Premium month.",
   ],
 ];
 
 /** The plan's headline numbers as the design's stat circles. */
-function Numbers({ plan }: { plan: Plan }) {
-  const premium = plan === "premium";
+function Numbers({ plan, tone }: { plan: Plan; tone: "stone" | "white" }) {
   const rounds = LIMITS[plan].round;
-  const items = [
-    { value: LIMITS[plan].swing, label: "swings a month" },
-    { value: rounds ?? "∞", label: "rounds a month" },
-    { value: ASK_PER_DAY[plan], label: "AI answers a day" },
-  ];
   return (
     <div className="grid grid-cols-3 gap-2">
-      {items.map((item, index) => (
-        <span key={item.label} className="flex flex-col items-center gap-1.5">
-          <span
-            className={cn(
-              "font-display tabular flex h-16 w-16 items-center justify-center rounded-full leading-none",
-              item.value === "∞" ? "text-[28px]" : "text-[24px]",
-              !premium ? "bg-surface-2" : index === 0 ? "bg-accent text-white" : "bg-white text-[#1e211b]",
-            )}
-          >
-            {item.value}
-          </span>
-          <span className={cn("text-center text-[11px] font-semibold", premium ? "text-[#c9ccbf]" : "text-fg-muted")}>
-            {item.label}
-          </span>
-        </span>
-      ))}
+      <StatCircle tone={tone} value={LIMITS[plan].swing} label="Swings a month" />
+      <StatCircle tone={tone} value={rounds ?? "∞"} label="Rounds a month" />
+      <StatCircle tone={tone} value={ASK_PER_DAY[plan]} label="AI answers a day" />
     </div>
   );
 }
 
-/** A feature on its way, on the Premium card. It says plainly that it is not part of the plan yet. */
+/** A Pro feature on its way, shown apart so it never reads as something you can use today. */
 function ComingSoon() {
   return (
-    <div className="relative flex items-start gap-3 rounded-[20px] border border-white/15 bg-white/[0.06] p-3">
-      <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#3a3f33] text-gold">
+    <Card className="flex items-start gap-3 p-5">
+      <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-fg-muted">
         <LocateFixed className="h-4 w-4" strokeWidth={2.2} />
       </span>
       <p className="flex flex-col gap-0.5">
-        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-gold">Coming soon</span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-fg-subtle">Coming soon · Pro</span>
         <span className="text-[14px] font-bold">On-course GPS</span>
-        <span className="text-[12px] leading-snug text-white/70">
+        <span className="text-[12px] leading-snug text-fg-muted">
           A map of each hole with live yardages to the front, middle and back of the green, and to the bunkers and water in
-          play. In the works; not included yet.
+          play.
         </span>
       </p>
-    </div>
+    </Card>
   );
 }
 
-/** The marker on the plan the player is on. */
-function YourPlan({ onInk = false }: { onInk?: boolean }) {
+const current = "dsp flex h-14 items-center justify-center rounded-full text-[13px]";
+
+/** The website's Stripe price, or in the iPhone app the App Store's own price for the player's country. */
+function PriceLine({ plan, price, dark }: { plan: PaidPlan; price: Price | null; dark?: boolean }) {
+  const per = dark ? "text-[14px] text-white/70" : "text-[14px] text-fg-muted";
   return (
-    <span
-      className={cn(
-        "inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-[10px] font-bold uppercase tracking-[0.08em]",
-        onInk ? "bg-white/10 text-white/85" : "bg-surface-2",
-      )}
-    >
-      Your plan
-    </span>
+    <p className="flex items-baseline gap-2">
+      <span className="stripe-only font-display text-[44px] leading-none">{price?.amount ?? "Monthly"}</span>
+      {price ? <span className={`stripe-only ${per}`}>a {price.interval}</span> : null}
+      <AppStorePrice plan={plan} className="font-display text-[44px] leading-none" />
+      <span className={`ios-only ${per}`}>a month</span>
+    </p>
+  );
+}
+
+/** The paid card's button for this visitor: sign up, upgrade, switch, or their own plan. */
+function PaidAction({ target, billing, dark }: { target: PaidPlan; billing: Billing | null; dark?: boolean }) {
+  const note = dark ? "text-center text-[12px] text-white/60" : "text-center text-[12px] text-fg-muted";
+  if (!billing) {
+    return (
+      <>
+        <ButtonLink href={`/signup?plan=${target}`} size="lg">Get started</ButtonLink>
+        <p className={note}>Create your account and set up your profile, and you&apos;ll land back here to upgrade.</p>
+      </>
+    );
+  }
+  if (billing.plan === target) {
+    return (
+      <>
+        <p className={`${current} ${dark ? "bg-white/10 text-white/80" : "bg-surface-2 text-fg-muted"}`}>Your plan</p>
+        {billing.comp ? null : <ManageBillingButton size="lg" variant={dark ? "onHeroSolid" : "secondary"} appStore={billing.appStore} />}
+      </>
+    );
+  }
+  // Pro players move down in Manage billing; comp testers have no billing to change.
+  if (billing.comp || (billing.plan === "pro" && target === "premium")) return null;
+  return (
+    <>
+      <UpgradeButton size="lg" plan={target} />
+      <p className={`stripe-only ${note}`}>
+        {billing.plan === "free"
+          ? "Renews every month until you cancel. Cancel any time in Profile → Manage billing."
+          : "Starts now. Stripe shows the difference for this month before you confirm."}
+      </p>
+    </>
   );
 }
 
 export default async function PricingPage() {
   const user = await repo.currentUser();
-  const [price, billing] = await Promise.all([premiumPrice(), user ? repo.getBilling(user.id) : null]);
+  const [prices, billing] = await Promise.all([planPrices(), user ? repo.getBilling(user.id) : null]);
   const plan = billing?.plan ?? null;
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-3xl flex-col gap-4 bg-bg px-5 pb-10 pt-4">
+    <main className="mx-auto flex min-h-svh max-w-4xl flex-col gap-5 bg-bg px-5 pb-16 pt-4">
       <TopBar
         left={
           <RoundButton href="/" label="Back">
@@ -112,107 +143,102 @@ export default async function PricingPage() {
         }
       />
       <div className="flex flex-col gap-2.5">
-        <ScreenTitle className="text-[52px] leading-[0.95]">Plans</ScreenTitle>
-        <p className="text-[15px] leading-normal text-fg-muted">
-          Start free. Go Premium when you want more swings, every round and the full strokes-gained picture.
+        <ScreenTitle>Plans</ScreenTitle>
+        <p className="text-[15px] leading-relaxed text-fg-muted">
+          Start free. Go Premium for more swings and rounds and the full strokes-gained picture, or Pro for the most of
+          everything and drills the coach designs just for you.
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <section aria-labelledby="plan-free" className="flex flex-col gap-4 rounded-[28px] bg-surface p-5 shadow-[var(--shadow-card)]">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex flex-col gap-1.5">
-              <h2 id="plan-free" className="text-[12px] font-bold uppercase tracking-[0.12em] text-fg-subtle">
-                Free
-              </h2>
-              <p className="font-display text-[44px] leading-none">$0</p>
-              <p className="text-[13px] text-fg-subtle">To try the coach on a few swings and rounds.</p>
-            </div>
-            {plan === "free" ? <YourPlan /> : null}
+      <div className="grid gap-3 md:grid-cols-3">
+        <Card className="flex flex-col gap-5 p-5">
+          <div className="flex flex-col gap-1.5">
+            <h2 className="dsp text-[12px] tracking-[0.1em] text-fg-muted">Free</h2>
+            <p className="font-display text-[44px] leading-none">$0</p>
+            <p className="text-[13px] text-fg-muted">To try the coach on a few swings and rounds.</p>
           </div>
-          <Numbers plan="free" />
-          {plan === null ? (
-            <ButtonLink href="/signup" variant="secondary" size="lg" className="mt-auto h-[54px]">
-              Start free
-            </ButtonLink>
-          ) : null}
-        </section>
-
-        <section
-          aria-labelledby="plan-premium"
-          className="relative flex flex-col gap-4 overflow-clip rounded-[28px] bg-ink p-5 text-white shadow-[var(--shadow-ink)]"
-        >
-          <svg aria-hidden width="160" height="160" viewBox="0 0 160 160" className="absolute -right-10 -top-10 opacity-[0.12]">
-            <circle cx="80" cy="80" r="78" fill="none" stroke="#E8C547" strokeWidth="2" />
-            <circle cx="80" cy="80" r="52" fill="none" stroke="#E8C547" strokeWidth="2" />
-            <circle cx="80" cy="80" r="26" fill="none" stroke="#E8C547" strokeWidth="2" />
-          </svg>
-          <div className="relative flex items-start justify-between gap-3">
-            <div className="flex flex-col gap-1.5">
-              <h2 id="plan-premium" className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.12em] text-gold">
-                <Sparkle className="h-3 w-3" />
-                Premium
-              </h2>
-              <p className="flex items-baseline gap-2">
-                <span className="font-display text-[44px] leading-none">{price?.amount ?? "Monthly"}</span>
-                {price ? <span className="text-[14px] text-white/70">a {price.interval}</span> : null}
-              </p>
-              <p className="text-[13px] text-white/[0.72]">For players who practise and play every week. Cancel any time.</p>
-            </div>
-            {plan === "premium" ? <YourPlan onInk /> : null}
-          </div>
-          <Numbers plan="premium" />
-          <ComingSoon />
-          <div className="relative mt-auto flex flex-col gap-2.5">
+          <Numbers plan="free" tone="stone" />
+          <div className="mt-auto">
             {plan === null ? (
-              <>
-                <ButtonLink href="/signup?plan=premium" variant="gold" size="lg" className="h-[54px]">
-                  <Sparkle className="h-3.5 w-3.5" /> Get started
-                </ButtonLink>
-                <p className="text-center text-[12px] text-white/60">
-                  Create your account and set up your profile, and you&apos;ll land back here to upgrade.
-                </p>
-              </>
+              <ButtonLink href="/signup" variant="secondary" size="lg">Start free</ButtonLink>
             ) : plan === "free" ? (
-              <>
-                <UpgradeButton size="lg" variant="gold" className="h-[54px]" />
-                <p className="text-center text-[12px] text-white/60">
-                  Renews every month until you cancel. Cancel any time in Profile → Manage billing.
-                </p>
-              </>
-            ) : (
-              <ManageBillingButton size="lg" variant="onHeroSolid" />
-            )}
+              <p className={`${current} bg-surface-2 text-fg-muted`}>Your plan</p>
+            ) : null}
           </div>
-        </section>
+        </Card>
+
+        <Card className="flex flex-col gap-5 p-5">
+          <div className="flex flex-col gap-1.5">
+            <h2 className="dsp text-[12px] tracking-[0.1em] text-accent">{PLAN_NAMES.premium}</h2>
+            <PriceLine plan="premium" price={prices.premium} />
+            <p className="text-[13px] text-fg-muted">For players who practice and play every week. Strokes gained included.</p>
+          </div>
+          <Numbers plan="premium" tone="stone" />
+          <div className="mt-auto flex flex-col gap-2.5">
+            <PaidAction target="premium" billing={billing} />
+          </div>
+        </Card>
+
+        <InkCard className="flex flex-col gap-5 p-5">
+          <div className="flex flex-col gap-1.5">
+            <h2 className="dsp text-[12px] tracking-[0.1em] text-gold">{PLAN_NAMES.pro}</h2>
+            <PriceLine plan="pro" price={prices.pro} dark />
+            <p className="text-[13px] text-white/70">Everything in Premium, the most of it, and a coach that designs drills for you.</p>
+          </div>
+          <Numbers plan="pro" tone="white" />
+          <ul className="flex flex-col gap-2 text-[13px] leading-snug">
+            <li className="flex gap-2">
+              <Sparkles aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" />
+              <span>
+                <strong>Personal drills.</strong> <span className="text-white/70">{LIMITS.pro.drill} a month, written from your own data and what you ask for.</span>
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <LocateFixed aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/60" />
+              <span>
+                <strong>On-course GPS.</strong> <span className="text-white/70">Coming soon.</span>
+              </span>
+            </li>
+          </ul>
+          <div className="mt-auto flex flex-col gap-2.5">
+            <PaidAction target="pro" billing={billing} dark />
+          </div>
+        </InkCard>
       </div>
 
-      <section aria-labelledby="compare" className="flex flex-col gap-2 rounded-[28px] bg-surface p-[18px] shadow-[var(--shadow-card)]">
-        <h2 id="compare" className="dsp mb-1 text-[22px] leading-none">
-          Compare plans
-        </h2>
+      {billing && billing.plan !== "pro" && !billing.comp ? <AppStoreTerms /> : null}
+
+      <ComingSoon />
+
+      <Card className="flex flex-col gap-3 p-5">
+        <h2 className="dsp text-[22px] leading-none">Compare plans</h2>
         <PlanTable />
+      </Card>
+      <section className="flex flex-col gap-3">
+        <h2 className="dsp text-[22px] leading-none">Questions</h2>
+        <dl className="flex flex-col gap-4 text-[15px] leading-relaxed">
+          {FAQ.map(([question, answer, iphone]) => (
+            <div key={question}>
+              <dt className="font-semibold">{question}</dt>
+              <dd className="text-fg-muted">
+                {iphone ? (
+                  <>
+                    <span className="stripe-only">{answer}</span>
+                    <span className="ios-only">{iphone}</span>
+                  </>
+                ) : (
+                  answer
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
-      <section aria-labelledby="faq" className="flex flex-col gap-2">
-        <h2 id="faq" className="dsp mb-1 text-[22px] leading-none">
-          Questions
-        </h2>
-        {FAQ.map(([question, answer], index) => (
-          <details key={question} open={index === 0} className="group rounded-[22px] bg-surface px-4 py-3.5">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-bold [&::-webkit-details-marker]:hidden">
-              {question}
-              <Plus className="h-4 w-4 shrink-0 transition-transform group-open:rotate-45" strokeWidth={2.4} />
-            </summary>
-            <p className="mt-2 text-[13.5px] leading-normal text-fg-muted">{answer}</p>
-          </details>
-        ))}
-      </section>
-
-      <p className="border-t border-track pt-3.5 text-[13px] text-fg-subtle">
+      <p className="border-t border-border pt-4 text-[13px] text-fg-muted">
         Plans are covered by our{" "}
-        <Link href="/terms" className="font-bold text-accent underline underline-offset-2">Terms of service</Link> and{" "}
-        <Link href="/privacy" className="font-bold text-accent underline underline-offset-2">Privacy policy</Link>.
+        <Link href="/terms" className="font-semibold text-accent underline underline-offset-2">Terms of service</Link> and{" "}
+        <Link href="/privacy" className="font-semibold text-accent underline underline-offset-2">Privacy policy</Link>.
       </p>
     </main>
   );

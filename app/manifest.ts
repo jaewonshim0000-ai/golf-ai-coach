@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Golf AI Coach",
-    short_name: "Golf Coach",
+    name: "GolfDoc",
+    short_name: "GolfDoc",
     description: "Reads your swing videos, practice tests and rounds, and tells you the one thing to fix first.",
-    start_url: "/practice",
+    start_url: "/home",
     display: "standalone",
     background_color: "#ece9e0",
     // Matches the light theme-color in app/layout.tsx.

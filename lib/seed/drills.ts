@@ -1,6 +1,7 @@
 import type { Drill } from "../../types/practice";
 import { QUICK_DRILLS } from "../practice/goals";
 import { TEST_DRILLS } from "../practice/tests";
+import { SWING_DRILL_CATEGORIES } from "../practice/recommend";
 
 /**
  * Reference data for the current tests and legacy sessions. The visible
@@ -20,11 +21,11 @@ export const DRILLS: Drill[] = [
     category: "contact",
     sub_category: "mid irons",
     description:
-      "Three sets of nine balls with foot spray or impact tape on the face. Only centre strikes count.",
+      "Three sets of nine balls with foot spray or impact tape on the face. Only center strikes count.",
     instructions: [
       "Spray the face of a 7 iron with foot powder.",
       "Hit nine balls at a single target at 75% effort.",
-      "Mark each strike: centre, toe, heel, thin, fat.",
+      "Mark each strike: center, toe, heel, thin, fat.",
       "Wipe and repeat for three sets of nine.",
     ],
     skill_trained: "centered_contact",
@@ -209,7 +210,7 @@ export const DRILLS: Drill[] = [
     recommended_reps: 15,
     equipment_required: ["mid iron"],
     clubs: ["6_iron", "7_iron", "8_iron"],
-    metric_to_track: "Reps with correct sequence and centre strike",
+    metric_to_track: "Reps with correct sequence and center strike",
     metric_unit: "%",
     scoring_method: "ratio",
     success_threshold: 0.7,
@@ -257,7 +258,7 @@ export const DRILLS: Drill[] = [
     recommended_reps: 20,
     equipment_required: ["mid iron"],
     clubs: ["7_iron", "8_iron"],
-    metric_to_track: "Balanced reps with centre contact",
+    metric_to_track: "Balanced reps with center contact",
     metric_unit: "%",
     scoring_method: "ratio",
     success_threshold: 0.7,
@@ -349,7 +350,7 @@ export const DRILLS: Drill[] = [
     instructions: [
       "Spray the driver face.",
       "Hit ten drives and record where each strike landed on the face.",
-      "Target a strike that is centre to slightly high and toward the toe.",
+      "Target a strike that is center to slightly high and toward the toe.",
     ],
     skill_trained: "centered_contact",
     difficulty: "beginner",
@@ -395,7 +396,7 @@ export const DRILLS: Drill[] = [
     name: "Fairway Wood Sweep",
     category: "woods",
     sub_category: "contact",
-    description: "Turf-first contact with a 3 wood off the deck, the shot most amateurs never practise.",
+    description: "Turf-first contact with a 3 wood off the deck, the shot most amateurs never practice.",
     instructions: [
       "Place a tee one inch in front of the ball.",
       "Hit fifteen 3 woods off the turf, clipping the tee after the ball.",
@@ -1044,11 +1045,11 @@ export const DRILLS: Drill[] = [
     name: "Warm-Up Ladder",
     category: "full_swing",
     sub_category: "warm up",
-    description: "Wedge to driver in eight minutes, building speed gradually.",
+    description: "Build speed gradually, from wedge up to the clubs you'll practice with today.",
     instructions: [
-      "Five half wedges, five three-quarter 9 irons, five 7 irons, three hybrids, three drivers.",
-      "Never swing above 80% until the mid irons.",
-      "Finish with two shots to the target you will start the session on.",
+      "Start with a few half-swing wedges.",
+      "Work up through the clubs you'll use today. Stay under 80% effort until the mid irons.",
+      "Finish with two shots at the target you'll start the session on.",
     ],
     skill_trained: "tempo",
     difficulty: "beginner",
@@ -1068,11 +1069,11 @@ export const DRILLS: Drill[] = [
     name: "Putting Warm-Up Circuit",
     category: "putting",
     sub_category: "warm up",
-    description: "Speed first, then line, in six minutes.",
+    description: "Speed first, then line.",
     instructions: [
-      "Six long putts looking only at the hole.",
-      "Six three-footers with a gate.",
-      "Three putts from your average first-putt distance.",
+      "A few long putts, looking only at the hole.",
+      "A few three-footers through a gate of two tees.",
+      "Finish with putts from your usual first-putt distance.",
     ],
     skill_trained: "speed_control",
     difficulty: "beginner",
@@ -1140,6 +1141,9 @@ export const DRILLS: Drill[] = [
 ];
 
 export const DRILLS_BY_ID = new Map(DRILLS.map((d) => [d.id, d]));
+
+/** Drills that train the swing itself: the swing review picks from these, and the library lists them under Swing. */
+export const SWING_DRILLS = DRILLS.filter((drill) => (SWING_DRILL_CATEGORIES as readonly string[]).includes(drill.category));
 
 export function getDrill(id: string): Drill | undefined {
   return DRILLS_BY_ID.get(id);

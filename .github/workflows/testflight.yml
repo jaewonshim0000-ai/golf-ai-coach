@@ -10,7 +10,7 @@ on: workflow_dispatch
 
 jobs:
   upload:
-    runs-on: macos-latest
+    runs-on: macos-26-intel # Intel Macs have more free capacity than the arm64 pool (macos-latest)
     defaults:
       run:
         working-directory: mobile/ios
@@ -21,6 +21,7 @@ jobs:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - name: Check the secrets
+        working-directory: . # the code isn't checked out yet, so mobile/ios doesn't exist
         run: |
           for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
             [ -n "${!name}" ] || { echo "::error::Add the $name secret first (mobile/README.md)"; exit 1; }
@@ -45,14 +46,14 @@ jobs:
             <key>teamID</key><string>$APPLE_TEAM_ID</string>
           </dict></plist>
           EOF
+      # Archived unsigned: Xcode's automatic signing would want a development profile, which needs a
+      # registered test device. The export below signs it for the App Store with the API key instead.
       - name: Archive
         run: >
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release
           -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/App.xcarchive" archive
-          -allowProvisioningUpdates
-          -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
-          -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
           CURRENT_PROJECT_VERSION=${{ github.run_number }}
       - name: Upload to App Store Connect
         run: >

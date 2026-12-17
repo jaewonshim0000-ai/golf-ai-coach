@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 
 import type { HoleStat, Round } from "../../types/rounds";
-import { classicStats, classicTrends, gameProfile, holeLines, lineFromStat } from "./classic";
+import { canFinishScorecard, classicStats, classicTrends, holeLines, lineFromStat } from "./classic";
 
 const holes = [4, 3, 5, 4, 4, 3, 4, 5, 4].map((par, index) => ({ hole_number: index + 1, par, yards: 380 }));
 
@@ -39,6 +39,13 @@ describe("a scorecard hole", () => {
   it("has no fairway on a par 3 and no green when the putts were not counted", () => {
     assert.equal(lineFromStat(hole(3, 2, "hit"), 3, 1).fairway, null);
     assert.equal(lineFromStat(hole(5, null, "hit"), 4, 1).gir, null);
+  });
+
+  it("counts a sand save only out of a bunker, as one putt after it", () => {
+    assert.equal(lineFromStat({ ...hole(4, 1), sand: true }, 4, 1).sandSave, true);
+    assert.equal(lineFromStat({ ...hole(5, 2), sand: true }, 4, 1).sandSave, false);
+    assert.equal(lineFromStat(hole(4, 1), 4, 1).sandSave, null);
+    assert.equal(classicStats([lineFromStat({ ...hole(4, 1), sand: true }, 4, 1), lineFromStat(hole(4, 2), 4, 2)]).sandSaves.pct, 1);
   });
 });
 
@@ -86,32 +93,15 @@ describe("classic stats", () => {
   });
 });
 
-describe("game profile", () => {
-  it("scales each axis 0-1 and splits the last five rounds from the five before", () => {
-    const level = holes.map((spec) => hole(spec.par, 2, spec.par === 3 ? null : "hit"));
-    const bogeys = holes.map((spec) => hole(spec.par + 1, 3, spec.par === 3 ? null : "left"));
-    const rounds = [
-      ...Array.from({ length: 5 }, (_, index) => round(level, `2026-10-0${index + 1}`)),
-      ...Array.from({ length: 5 }, (_, index) => round(bogeys, `2026-09-0${index + 1}`)),
-    ].map((entry) => ({ round: entry, lines: holeLines(entry, holes, []) }));
-    const profile = gameProfile(rounds);
-    const axis = (label: string) => profile.axes.find((item) => item.label === label)!;
-    assert.equal(profile.hasEarlier, true);
-    assert.equal(axis("Driving").recent, 1);
-    assert.equal(axis("Driving").earlier, 0);
-    assert.equal(axis("Scoring").recent, 1);
-    assert.equal(axis("Scoring").earlier, 0.5);
-    assert.ok(Math.abs(axis("Putting").recent! - 1 / 3) < 1e-9);
-    assert.equal(axis("Putting").earlier, 0);
-    for (const item of profile.axes) {
-      for (const value of [item.recent, item.earlier]) {
-        if (value !== null) assert.ok(value >= 0 && value <= 1);
-      }
-    }
+describe("canFinishScorecard", () => {
+  const card = (scored: number[]) => Array.from({ length: 18 }, (_, i) => scored.includes(i + 1));
+  it("finishes a full card, the front nine or the back nine", () => {
+    assert.equal(canFinishScorecard(card(Array.from({ length: 18 }, (_, i) => i + 1))), true);
+    assert.equal(canFinishScorecard(card([1, 2, 3, 4, 5, 6, 7, 8, 9])), true);
+    assert.equal(canFinishScorecard(card([10, 11, 12, 13, 14, 15, 16, 17, 18])), true);
   });
-
-  it("has no earlier shape with five rounds or fewer", () => {
-    const one = round(holes.map((spec) => hole(spec.par, 2)));
-    assert.equal(gameProfile([{ round: one, lines: holeLines(one, holes, []) }]).hasEarlier, false);
+  it("does not finish part of a nine", () => {
+    assert.equal(canFinishScorecard(card([1, 2, 3, 4, 5, 6, 7, 8])), false);
+    assert.equal(canFinishScorecard(Array.from({ length: 9 }, (_, i) => i < 8)), false);
   });
 });

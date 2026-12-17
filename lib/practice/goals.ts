@@ -26,7 +26,7 @@ export const QUICK_DRILLS: Drill[] = PRACTICE_GOALS.map((goal) => ({
     ? ["Choose one hole and one chipping position.", "Chip 10 balls. Estimate each ball's distance from the hole in feet.", "A finish within 6 feet counts as good; aim for 7 of 10."]
     : goal.tolerance === null
       ? ["Pick a straight putt around 3–6 feet.", "Hit 10 putts from the same spot.", "Count makes and aim for at least 7 of 10."]
-      : ["Pick a visible target and keep the same club for all 10 shots.", `Estimate each miss in ${goal.unit}: negative for left, positive for right, 0 on line.`, `A shot within ${goal.tolerance} ${goal.unit} either side counts as good. Aim for 7 of 10.`],
+      : [`Pick a visible target ${goal.id === "driver_accuracy" ? "and hit driver" : goal.id === "wedge_accuracy" ? "50–100 yd away" : "100–200 yd away (the plan's distance, if it gives one)"} and keep the same club for all 10 shots.`, `Estimate each miss in ${goal.unit}: negative for left, positive for right, 0 on line.`, `A shot within ${goal.tolerance} ${goal.unit} either side counts as good. Aim for 7 of 10.`],
   skill_trained: goal.skill,
   difficulty: "beginner",
   recommended_duration: 10,
@@ -125,7 +125,7 @@ export function missPattern(points: [number, number][], goal: PracticeGoal, tole
     spread: Math.max(...xs) - Math.min(...xs),
     summary:
       leans.length === 0
-        ? "No lean: the misses are centred on the target."
+        ? "No lean: the misses are centered on the target."
         : `Leaning ${leans.join(" and ")} on average.`,
   };
 }

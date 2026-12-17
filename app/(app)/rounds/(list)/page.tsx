@@ -1,51 +1,104 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ChevronRight } from "lucide-react";
+import { Flag } from "lucide-react";
 
-import { MiniSpark, RadarChart } from "@/components/charts";
-import { Avatar, MenuButton } from "@/components/layout/screen-header";
+import { Suspense } from "react";
+
+import { CountBars, DivergingBars, TrendLine } from "@/components/charts";
+import { BaselinePicker } from "@/components/stats/baseline-picker";
+import { UpgradePrompt } from "@/components/billing/plan";
+import { hasStrokesGained } from "@/lib/billing/plans";
+import { DrillPicks } from "@/components/practice/drill-picks";
+import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
+import { roundPicks } from "@/lib/practice/recommend";
+import { StatsFilters } from "@/components/stats/filters";
 import { ShowMore } from "@/components/ui/show-more";
-import { ArtHero, Badge, ButtonLink, ChipNav } from "@/components/ui/primitives";
-import { gameProfile, holeLines } from "@/lib/analytics/classic";
-import { rebaseRound } from "@/lib/golf/baselines";
+import { Disclosure } from "@/components/ui/disclosure";
+import {
+  Badge,
+  ButtonLink,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  MiniCard,
+  PageHero,
+  SectionHeading,
+  Skeleton,
+  Stat,
+} from "@/components/ui/primitives";
+import type { Club, Lie, SGCategory, ShotType } from "@/types/golf";
+import { SG_CATEGORIES, SG_CATEGORY_LABELS, bandStart, labelize } from "@/types/golf";
+import type { StatsFilters as Filters } from "@/types/analytics";
+import {
+  applyFilters,
+  buildSegments,
+  missBreakdown,
+  summarizeStrokesGained,
+} from "@/lib/analytics/aggregate";
+import {
+  getBaseline,
+  rebaseRound,
+  rebaseSegment,
+  rebaseSummary,
+} from "@/lib/golf/baselines";
 import { summarizeRound } from "@/lib/golf/strokes-gained";
+import { classicStats, classicTrends, holeLines } from "@/lib/analytics/classic";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
-import type { Round } from "@/types/rounds";
-import { cn, toParLabel } from "@/lib/utils";
+import { PLAIN_CATEGORY, simpleView } from "@/lib/simple-view";
+import { cn, formatDate, signed, toParLabel } from "@/lib/utils";
+import { RelativeDay } from "@/components/ui/local-date";
 
 export const metadata: Metadata = { title: "Play" };
 export const dynamic = "force-dynamic";
 
-const DAY = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+type Search = {
+  baseline?: string;
+  range?: string;
+  category?: string;
+  club?: string;
+  lie?: string;
+  shot_type?: string;
+  distance?: string;
+};
 
-/** One round as the design's row: course, date and holes, score in a stone circle. */
-function RoundRow({ round, score, sub }: { round: Round; score: number | null; sub: string }) {
-  return (
-    <Link href={`/rounds/${round.id}`} className="press-lg flex items-center gap-3 rounded-[24px] bg-surface px-4 py-3.5">
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-2 text-[15px] font-bold">
-          <span className="truncate">{round.course_name}</span>
-          {round.status === "in_progress" ? <Badge tone="warn">in progress</Badge> : null}
-        </span>
-        <span className="truncate text-[12px] text-fg-subtle">
-          {DAY.format(new Date(`${round.played_on}T00:00:00Z`))} · {sub}
-        </span>
-      </span>
-      <span className="font-display tabular flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[20px]">
-        {score ?? "—"}
-      </span>
-    </Link>
-  );
+function toFilters(search: Search): Filters {
+  const filters: Filters = {};
+  if (search.range) {
+    const days = Number(search.range);
+    if (Number.isFinite(days)) {
+      filters.from = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    }
+  }
+  if (search.category) filters.categories = [search.category as SGCategory];
+  if (search.club) filters.clubs = [search.club as Club];
+  if (search.lie) filters.lies = [search.lie as Lie];
+  if (search.shot_type) filters.shotTypes = [search.shot_type as ShotType];
+  if (search.distance) {
+    const [min, max] = search.distance.split("-").map(Number);
+    if (Number.isFinite(min)) filters.minDistance = min;
+    if (Number.isFinite(max)) filters.maxDistance = max;
+  }
+  return filters;
 }
 
-export default async function RoundsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+export default async function RoundsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await repo.currentUser();
   if (!user) return null;
-  const [state, search, courses] = await Promise.all([loadPlayerState(user.id), searchParams, repo.getCourses(user.id)]);
-  const view = search.view === "rounds" ? "rounds" : "stats";
+  const [state, search, courses, billing] = await Promise.all([
+    loadPlayerState(user.id),
+    searchParams,
+    repo.getCourses(user.id),
+    repo.getBilling(user.id),
+  ]);
+  // Strokes gained is the paid reading of a round; the classic numbers stay free.
+  const premium = hasStrokesGained(billing.plan);
+  const simple = simpleView(user, state.profile);
 
-  const perRound = state.rounds.map((round) => ({
+  // The classic numbers, from every finished round whichever way it was logged.
+  const perRound = state.finishedRounds.map((round) => ({
     round,
     lines: holeLines(
       round,
@@ -53,160 +106,369 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
       state.shotsByRound.get(round.id) ?? [],
     ),
   }));
-  const profile = gameProfile(perRound);
-  const rows = perRound.map(({ round, lines }) => {
-    const stats = rebaseRound(summarizeRound(round, state.shotsByRound.get(round.id) ?? []), state.baseline);
-    const toPar = stats.sg_holes > 0 ? stats.to_par : lines.length ? lines.reduce((sum, line) => sum + line.score - line.par, 0) : null;
-    const holes = stats.holes_played || lines.length;
-    return {
-      round,
-      score: stats.score,
-      toPar,
-      sub: `${holes} hole${holes === 1 ? "" : "s"}${holes >= 18 && toPar !== null ? ` · ${toParLabel(toPar)}` : ""}`,
-    };
-  });
+  const classic = classicStats(perRound.flatMap(({ lines }) => lines));
+  const trends = classicTrends(perRound);
+  const linesFor = new Map(perRound.map(({ round, lines }) => [round.id, lines]));
 
-  const ranked = profile.axes.filter((axis) => axis.recent !== null).sort((a, b) => b.recent! - a.recent!);
-  const radarLabel = ranked.length
-    ? `Game profile. ${ranked[0]!.label} is your strongest area and ${ranked.at(-1)!.label.toLowerCase()} the weakest${profile.hasEarlier ? `, compared with the ${profile.earlierLabel.toLowerCase()}` : ""}.`
-    : "Game profile: not enough rounds yet.";
+  const baseline = search.baseline ? getBaseline(search.baseline) : state.baseline;
 
-  // The handicap card: today's index, its change over the year, and the line behind it.
-  const history = [...state.handicapHistory].sort((a, b) => a.recorded_on.localeCompare(b.recorded_on));
-  const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
-  const year = history.filter((entry) => entry.recorded_on >= yearAgo);
-  const handicap = state.profile?.handicap_index ?? history.at(-1)?.handicap_index ?? null;
-  const delta = year.length > 1 ? year.at(-1)!.handicap_index - year[0]!.handicap_index : null;
-  const last = rows[0] ?? null;
-  const lastToPar = last ? last.toPar : null;
+  const shots = applyFilters(state.shots, toFilters(search), state.rounds);
+  const summary = rebaseSummary(summarizeStrokesGained(shots), baseline);
+  const segments = buildSegments(shots).map((segment) => rebaseSegment(segment, baseline));
+
+  const bars = (kind: string, strip = "") =>
+    segments
+      .filter((segment) => segment.kind === kind)
+      .sort((a, b) =>
+        kind.endsWith("distance")
+          ? bandStart(a.key) - bandStart(b.key)
+          : a.sg_per_round - b.sg_per_round,
+      )
+      .map((segment) => ({ label: segment.label.replace(strip, ""), value: segment.sg_per_round }));
+
+  const misses = missBreakdown(shots).map((miss) => ({
+    label: miss.direction === "push" ? "Push (straight right)" : miss.direction === "pull" ? "Pull (straight left)" : labelize(miss.direction),
+    value: miss.count,
+  }));
+
+  // Trends and the strokes-gained breakdown; the simple view keeps them behind a tap.
+  const detailed = (
+    <>
+          <div className="grid gap-5 md:grid-cols-2">
+            <ChartCard title="Fairways hit">
+              <TrendLine points={trends.fairways} height={110} unit="%" />
+            </ChartCard>
+            <ChartCard title="Greens in regulation">
+              <TrendLine points={trends.greens} height={110} unit="%" />
+            </ChartCard>
+            <ChartCard title="Putts per round">
+              <TrendLine points={trends.putts} height={110} invert />
+            </ChartCard>
+            <ChartCard title="Scrambling">
+              <TrendLine points={trends.scrambling} height={110} unit="%" />
+            </ChartCard>
+          </div>
+
+          {premium ? (
+          <>
+          <div id="breakdown" className="scroll-mt-6" aria-hidden />
+          <SectionHeading
+            title="Breakdown"
+            description={`Every segment of your game, against a ${baseline.label.toLowerCase()}${
+              baseline.id === state.baseline.id && state.profile?.handicap_index != null && baseline.handicap !== null
+                ? `, the benchmark closest to your ${state.profile.handicap_index} handicap`
+                : ""
+            }. Pick another benchmark below.`}
+          />
+
+          <BaselinePicker current={baseline.id} />
+
+          <Suspense fallback={<Skeleton className="h-9 w-full" />}>
+            <StatsFilters
+              clubs={[...new Set([...(state.profile?.bag ?? []), ...state.shots.flatMap((shot) => (shot.club ? [shot.club] : []))])]}
+            />
+          </Suspense>
+
+          {shots.length === 0 ? (
+            <EmptyState title="No shots match" message="Widen the filters." />
+          ) : (
+            <>
+              <Card>
+                <CardContent className="grid grid-cols-3 gap-x-3 gap-y-4 p-5">
+                  <Stat label="Shots" value={summary.shots} sub={`${summary.rounds} rounds`} />
+                  <Stat
+                    label="SG / round"
+                    value={signed(summary.per_round, 2)}
+                    tone={summary.per_round >= 0 ? "good" : "bad"}
+                  />
+                  <Stat
+                    label="SG total"
+                    value={signed(summary.total, 1)}
+                    tone={summary.total >= 0 ? "good" : "bad"}
+                  />
+                  {SG_CATEGORIES.map((category) => (
+                    <Stat
+                      key={category}
+                      label={SG_CATEGORY_LABELS[category]}
+                      value={signed(summary.by_category[category].per_round)}
+                      sub={`${summary.by_category[category].shots} shots`}
+                      tone={summary.by_category[category].per_round >= 0 ? "good" : "bad"}
+                    />
+                  ))}
+                </CardContent>
+              </Card>
+
+              <div className="grid gap-5 lg:grid-cols-2">
+                <ChartCard title="By category">
+                  <DivergingBars
+                    data={SG_CATEGORIES.map((category) => ({
+                      label: SG_CATEGORY_LABELS[category],
+                      value: summary.by_category[category].per_round,
+                    }))}
+                  />
+                </ChartCard>
+                <ChartCard title="Approach by distance">
+                  <DivergingBars data={bars("approach_distance", " yd approach")} compact />
+                </ChartCard>
+                <ChartCard title="Putting by distance">
+                  <DivergingBars data={bars("putt_distance", "Putts ")} compact />
+                </ChartCard>
+                <ChartCard title="By club">
+                  <DivergingBars data={bars("club").slice(0, 10)} compact />
+                </ChartCard>
+                <ChartCard title="By lie">
+                  <DivergingBars data={bars("lie")} compact />
+                </ChartCard>
+                <ChartCard title="Miss directions">
+                  <CountBars data={misses} height={150} />
+                </ChartCard>
+              </div>
+            </>
+          )}
+          </>
+          ) : (
+            <UpgradePrompt
+              title="Strokes-gained breakdown"
+              message="See where you gain and lose shots by category, distance, club and lie, against any handicap level."
+            />
+          )}
+    </>
+  );
 
   return (
-    <div className="flex flex-col">
-      <ArtHero
+    <div className="space-y-5">
+      <PageHero
         art="course"
-        topLeft={<MenuButton />}
-        topRight={<Avatar name={state.profile?.display_name ?? ""} />}
-        className="min-h-[250px] [&>div:last-child]:pb-7"
-      >
-        <div className="flex items-end justify-between gap-3">
-          <h1 className="dsp text-[46px] leading-[0.98] text-white">
-            Your
-            <br />
-            rounds
-          </h1>
-          <ButtonLink
-            href="/rounds/new"
-            variant="onHeroSolid"
-            className="h-11 bg-white px-4 tracking-[0.1em] shadow-[0_10px_20px_-10px_rgb(0_0_0_/_0.5)]"
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden>
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            Log a round
+        title="Play"
+        description="Every round you log, and what the shots say about it."
+        action={
+          <ButtonLink href="/rounds/new" size="sm">
+            <Flag className="h-3.5 w-3.5" /> Add round
           </ButtonLink>
-        </div>
-      </ArtHero>
+        }
+      />
 
-      <div className="relative z-10 -mx-4 -mt-[18px] flex flex-col gap-3.5 rounded-t-[24px] bg-bg px-4 pt-[18px] md:-mx-8 md:px-8">
-        <ChipNav
-          label="Play views"
-          items={[
-            { href: "/rounds", label: "Stats", active: view === "stats" },
-            { href: "/rounds?view=rounds", label: rows.length ? `Rounds · ${rows.length}` : "Rounds", active: view === "rounds" },
-            { href: "/rounds/handicap", label: "Handicap", active: false },
-          ]}
+      {state.rounds.length === 0 ? (
+        <EmptyState
+          title="No rounds yet"
+          message="Play your first round to start discovering where you're gaining and losing shots."
+          action={
+            <ButtonLink href="/rounds/new" size="sm">
+              Add round
+            </ButtonLink>
+          }
         />
+      ) : (
+        <>
+          {/* The hero overlaps whatever comes first; a heading has to clear it. */}
+          <section className="space-y-3 pt-12">
+            <SectionHeading
+              title="Last rounds"
+              count={state.rounds.length}
+              description={premium && !simple
+                ? "Your scorecards and tracked rounds. SG is strokes gained: + means better than your comparison, − worse. Tee, App (approach), ARG (around the green) and Putt split it by area."
+                : "Your scorecards and tracked rounds."}
+            />
+          <ShowMore limit={6} className="grid gap-2.5 md:grid-cols-2">
+            {state.rounds.map((round) => {
+              const stats = rebaseRound(
+                summarizeRound(round, state.shotsByRound.get(round.id) ?? []),
+                baseline,
+              );
+              const lines = linesFor.get(round.id) ?? [];
+              const card = classicStats(lines);
+              const tracked = stats.sg_holes > 0;
+              const toPar = tracked
+                ? stats.to_par
+                : lines.length
+                  ? lines.reduce((sum, line) => sum + line.score - line.par, 0)
+                  : null;
+              return (
+                <MiniCard key={round.id} className="transition-colors hover:border-border-strong">
+                  <Link href={`/rounds/${round.id}`} className="block p-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-[13.5px] font-semibold">
+                          {round.course_name}
+                          {round.status === "in_progress" ? (
+                            <Badge tone="warn" className="ml-2 align-middle">
+                              in progress
+                            </Badge>
+                          ) : null}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-fg-subtle">
+                          {formatDate(round.played_on)} &middot; <RelativeDay day={round.played_on} />
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="tabular text-[20px] font-semibold leading-none">
+                          {stats.score ?? "—"}
+                        </p>
+                        <p className="tabular dsp mt-0.5 text-[10px] tracking-[0.08em] text-fg-subtle">
+                          {stats.holes_played < 18
+                            ? `${stats.holes_played} hole${stats.holes_played === 1 ? "" : "s"}`
+                            : toParLabel(toPar)}
+                        </p>
+                      </div>
+                    </div>
 
-        {state.rounds.length === 0 ? (
-          <section className="flex flex-col items-start gap-3 rounded-[28px] bg-surface p-5 shadow-[var(--shadow-card)]">
-            <h2 className="dsp text-[24px] leading-none">No rounds yet</h2>
-            <p className="text-[14px] leading-relaxed text-fg-muted">
-              Play your first round to start finding where you gain and lose shots. Shot by shot finds your weak spot fastest.
-            </p>
-            <ButtonLink href="/rounds/new">Log a round</ButtonLink>
-          </section>
-        ) : view === "stats" ? (
-          <>
-            <div className="grid grid-cols-2 gap-3">
-              <Link
-                href="/rounds/handicap"
-                className="press-lg flex min-w-0 flex-col gap-1 overflow-hidden rounded-[26px] bg-ink p-3.5 text-white shadow-[var(--shadow-ink)]"
-              >
-                <span className="dsp text-[11px] tracking-[0.1em] text-[#c9ccbf]">Handicap</span>
-                <span className="flex items-baseline gap-1.5">
-                  <span className="font-display tabular text-[34px] leading-none">{handicap !== null ? handicap.toFixed(1) : "—"}</span>
-                  {delta !== null && Math.abs(delta) >= 0.05 ? (
-                    <span className={cn("text-[12px] font-bold", delta < 0 ? "text-[#a6c266]" : "text-[#f2b59b]")}>
-                      {delta < 0 ? "▼" : "▲"} {Math.abs(delta).toFixed(1)}
-                    </span>
-                  ) : null}
-                </span>
-                <MiniSpark
-                  values={year.map((entry) => entry.handicap_index)}
-                  label={delta !== null && delta < 0 ? "Falling over the year" : "Rising over the year"}
-                  height={26}
-                />
-              </Link>
-              {last ? (
-                <Link
-                  href={`/rounds/${last.round.id}`}
-                  className="press-lg flex min-w-0 flex-col gap-1.5 rounded-[26px] bg-surface p-3.5 shadow-[var(--shadow-card)]"
-                >
-                  <span className="dsp text-[11px] tracking-[0.1em] text-fg-subtle">Last round</span>
-                  <span className="flex items-center gap-2.5">
-                    <span className="flex h-[52px] w-[52px] shrink-0 flex-col items-center justify-center rounded-full bg-surface-2 leading-none">
-                      <span className="font-display tabular text-[20px]">{last.score ?? "—"}</span>
-                      {lastToPar !== null ? (
-                        <span className="tabular mt-0.5 text-[10px] font-bold text-fg-subtle">{toParLabel(lastToPar)}</span>
-                      ) : null}
-                    </span>
-                    <span className="min-w-0 text-[12.5px] font-semibold leading-[1.3]">
-                      <span className="line-clamp-2">{last.round.course_name}</span>
-                      <span className="block font-medium text-fg-subtle">
-                        {DAY.format(new Date(`${last.round.played_on}T00:00:00Z`))}
+                    {simple ? (
+                      tracked && premium ? <PlainRound byCategory={stats.sg_by_category} /> : null
+                    ) : tracked && !premium ? (
+                      <p className="mt-3 text-[11px] text-fg-subtle">Shot-tracked round · strokes gained with Premium</p>
+                    ) : tracked ? (
+                      <div className="mt-3 grid grid-cols-5 gap-2">
+                        <SGCell label="SG" title="Strokes gained, whole round" value={stats.sg_total} digits={1} />
+                        <SGCell label="Tee" title="Strokes gained off the tee" value={stats.sg_by_category.off_the_tee} />
+                        <SGCell label="App" title="Strokes gained on approach shots" value={stats.sg_by_category.approach} />
+                        <SGCell label="ARG" title="Strokes gained around the green (chips, pitches, bunkers)" value={stats.sg_by_category.around_the_green} />
+                        <SGCell label="Putt" title="Strokes gained putting" value={stats.sg_by_category.putting} />
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-[11px] text-fg-subtle">Scorecard round · no strokes gained without shots</p>
+                    )}
+
+                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-2.5 text-[11px] text-fg-subtle">
+                      <span className="tabular">
+                        {simple ? `Fairways ${card.fairways.made} of ${card.fairways.chances}` : `FIR ${card.fairways.made}/${card.fairways.chances}`}
                       </span>
-                    </span>
-                  </span>
-                </Link>
-              ) : null}
-            </div>
-
-            <section
-              aria-labelledby="profile-title"
-              className="flex flex-col gap-1 rounded-[28px] bg-surface px-4 pb-3.5 pt-4 shadow-[var(--shadow-card)]"
-            >
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 id="profile-title" className="dsp text-[22px] leading-none">
-                  Game profile
-                </h2>
-                <Link href="/rounds/insights" className="inline-flex items-center gap-1 text-[13px] font-bold text-accent underline underline-offset-2">
-                  Strokes gained
-                  <ChevronRight className="h-3 w-3" strokeWidth={2.6} />
-                </Link>
-              </div>
-              <RadarChart axes={profile.axes} label={radarLabel} />
-              <div className="flex justify-center gap-[18px] text-[12px] font-semibold text-fg-muted">
-                {profile.hasEarlier ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#f2b59b]" />
-                    {profile.earlierLabel}
-                  </span>
-                ) : null}
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#6f8f37]" />
-                  {profile.recentLabel}
-                </span>
-              </div>
-            </section>
-          </>
-        ) : (
-          <ShowMore as="div" limit={10} className="flex flex-col gap-2">
-            {rows.map((row) => (
-              <RoundRow key={row.round.id} {...row} />
-            ))}
+                      <span className="tabular">
+                        {simple ? `Greens ${card.greens.made} of ${card.greens.chances}` : `GIR ${card.greens.made}/${card.greens.chances}`}
+                      </span>
+                      <span className="tabular">
+                        Putts {lines.reduce((sum, line) => sum + (line.putts ?? 0), 0)}
+                      </span>
+                    </div>
+                  </Link>
+                </MiniCard>
+              );
+            })}
           </ShowMore>
+          </section>
+
+          <DrillPicks
+            title="Practice next"
+            description="Your rounds say these drills save the most strokes."
+            picks={roundPicks(rankPracticeDrills(state.drills, state))}
+          />
+
+          <SectionHeading title="Round statistics" description="Your scoring trends and performance numbers." />
+          <Card>
+            <CardHeader>
+              <CardTitle>Scoring</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <TrendLine points={state.scoringTrend} height={150} invert />
+            </CardContent>
+          </Card>
+
+          <SectionHeading
+            title="Your numbers"
+            description={`Across ${classic.holes} holes, from scorecards and shot tracking alike.`}
+          />
+          <Card>
+            <CardContent className="grid grid-cols-3 gap-x-3 gap-y-4 p-5 lg:grid-cols-6">
+              <Stat label="Fairways" value={pct(classic.fairways.pct)} sub={`${classic.fairways.made}/${classic.fairways.chances}`} />
+              <Stat label="Greens" value={pct(classic.greens.pct)} sub={`${classic.greens.made}/${classic.greens.chances}`} />
+              <Stat label="Putts / round" value={one(classic.puttsPerRound)} sub={`${one(classic.threePuttsPerRound)} three-putts`} />
+              <Stat label={simple ? "Par saves" : "Scrambling"} value={pct(classic.scrambling.pct)} sub={`${classic.scrambling.made}/${classic.scrambling.chances}`} />
+              <Stat label="Sand saves" value={pct(classic.sandSaves.pct)} sub={`${classic.sandSaves.made}/${classic.sandSaves.chances}`} />
+              <Stat label="Penalties / round" value={one(classic.penaltiesPerRound)} />
+            </CardContent>
+            {classic.holes > 0 ? (
+              <CardContent className="space-y-3 border-t border-border pt-4">
+                <ScoreMix mix={classic.mix} />
+                <p className="tabular text-[12px] text-fg-muted">
+                  Average score:{" "}
+                  {([3, 4, 5] as const).map((par) => `par ${par}s ${one(classic.parAverage[par])}`).join(" · ")}
+                </p>
+              </CardContent>
+            ) : null}
+          </Card>
+
+          {simple ? (
+            <Disclosure title="Detailed stats" description="Trends, and shots gained and lost by part of your game.">
+              <div className="space-y-5">
+                {detailed}
+              </div>
+            </Disclosure>
+          ) : (
+            detailed
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+const pct = (value: number | null) => (value === null ? "—" : `${Math.round(value * 100)}%`);
+const one = (value: number | null) => (value === null ? "—" : value.toFixed(1));
+
+/** Where the holes finished against par, as one stacked bar. */
+function ScoreMix({ mix }: { mix: { under: number; par: number; bogey: number; double: number } }) {
+  const total = mix.under + mix.par + mix.bogey + mix.double;
+  const parts = [
+    { label: "Birdie or better", value: mix.under, className: "bg-good" },
+    { label: "Par", value: mix.par, className: "bg-accent-soft" },
+    { label: "Bogey", value: mix.bogey, className: "bg-warn" },
+    { label: "Double or worse", value: mix.double, className: "bg-bad" },
+  ];
+  return (
+    <div>
+      <div className="flex h-3 overflow-hidden rounded-full" role="img" aria-label={parts.map((part) => `${part.label} ${part.value}`).join(", ")}>
+        {parts.map((part) =>
+          part.value > 0 ? (
+            <span key={part.label} className={part.className} style={{ width: `${(part.value / total) * 100}%` }} />
+          ) : null,
         )}
       </div>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-fg-muted">
+        {parts.map((part) => (
+          <span key={part.label} className="flex items-center gap-1.5">
+            <span className={cn("h-2 w-2 rounded-full", part.className)} aria-hidden />
+            {part.label} <span className="tabular font-medium text-fg">{Math.round((part.value / total) * 100)}%</span>
+          </span>
+        ))}
+      </div>
     </div>
+  );
+}
+
+function ChartCard({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
+  );
+}
+
+function SGCell({ label, title, value, digits = 2 }: { label: string; title: string; value: number; digits?: number }) {
+  return (
+    <div className="min-w-0" title={title}>
+      <p className="dsp text-[10px] tracking-[0.15em] text-fg-subtle">
+        <abbr title={title} className="no-underline">{label}</abbr>
+      </p>
+      <p
+        className={cn(
+          "tabular mt-0.5 text-[12.5px] font-semibold",
+          value > 0.05 ? "text-good" : value < -0.05 ? "text-bad" : "text-fg-muted",
+        )}
+      >
+        {signed(value, digits)}
+      </p>
+    </div>
+  );
+}
+
+/** The simple view's line for a shot-tracked round: its best and weakest part in words. */
+function PlainRound({ byCategory }: { byCategory: Record<SGCategory, number> }) {
+  const ranked = SG_CATEGORIES.map((category) => ({ category, value: byCategory[category] })).sort((a, b) => b.value - a.value);
+  return (
+    <p className="mt-3 text-[12.5px] leading-relaxed text-fg-muted">
+      Best: {PLAIN_CATEGORY[ranked[0]!.category]}. Needs most work: {PLAIN_CATEGORY[ranked.at(-1)!.category]}.
+    </p>
   );
 }

@@ -14,17 +14,6 @@ import { cn } from "@/lib/utils";
  * controls, and one olive fill reserved for the primary action on a screen.
  */
 
-// ------------------------------------------------------------------- icons
-
-/** The design's four-point sparkle: the mark of the AI coach and of Premium. */
-export function Sparkle({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
-      <path d="M12 2.5l2.1 6.4 6.4 2.1-6.4 2.1L12 19.5l-2.1-6.4L3.5 11l6.4-2.1z" />
-    </svg>
-  );
-}
-
 // ------------------------------------------------------------------ button
 
 const buttonStyles = cva(
@@ -37,8 +26,6 @@ const buttonStyles = cva(
         ghost: "text-fg-muted hover:bg-fg/5 hover:text-fg",
         danger: "bg-bad text-white hover:opacity-90",
         subtle: "bg-accent-soft text-accent-strong hover:opacity-90",
-        /* Premium's own button, on the dark plan card. */
-        gold: "bg-gold text-[#1e211b] hover:opacity-90",
         /* For use on top of hero artwork; `.hero-plain` re-inks them. */
         onHero: "on-hero border border-white/60 bg-white/20 text-white hover:bg-white/30",
         onHeroSolid: "on-hero-solid bg-white/90 text-[#1e211b] hover:bg-white",
@@ -265,8 +252,9 @@ export function Field({
   className?: string;
 }) {
   return (
-    <label className={cn("flex flex-col gap-1.5", className)}>
-      <GroupLabel>{label}</GroupLabel>
+    <label className={cn("flex flex-col gap-2", className)}>
+      {/* A span, not Eyebrow's <p>: a label may only hold phrasing content, and its text names the input. */}
+      <span className="dsp text-[11px] tracking-[0.1em] text-fg-muted">{label}</span>
       {children}
       {error ? (
         <span className="text-xs text-bad">{error}</span>
@@ -282,7 +270,7 @@ export function Field({
   is under 16px, which on a one-handed shot-entry screen is genuinely disruptive.
 */
 const controlStyles =
-  "h-[50px] w-full rounded-full border-[1.5px] border-transparent bg-[var(--field)] px-[18px] text-base text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none";
+  "h-[50px] w-full rounded-full border-[1.5px] border-transparent bg-surface-2 px-[18px] text-base text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(controlStyles, "tabular", className)} {...props} />;
@@ -349,7 +337,7 @@ export function SectionHeading({
   count,
 }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   action?: ReactNode;
   count?: number;
 }) {
@@ -464,9 +452,9 @@ export function PageHero({
           The content after a hero is pulled up 24px to ride over its rounded
           bottom edge. A positioned element paints above a static one whatever
           the source order, so the hero stays `relative` and every card is
-          `relative` too - see Card/MiniCard/InkCard.
+          `relative` too - see `.page-hero` in globals.css.
         */
-        "relative -mx-4 -mt-5 -mb-11 flex flex-col justify-between overflow-hidden rounded-b-[32px] md:-mx-8 md:-mt-8",
+        "page-hero relative isolate -mx-4 -mt-[calc(1.25rem+env(safe-area-inset-top))] -mb-11 flex flex-col justify-between overflow-hidden rounded-b-[32px] md:-mx-8 md:-mt-8",
         HERO_HEIGHT[size],
         HERO_ART[art],
         className,
@@ -478,7 +466,7 @@ export function PageHero({
       ) : null}
       <div className="hero-scrim pointer-events-none absolute inset-0" />
 
-      <div className="relative z-10 flex items-start justify-between gap-3 p-5 pb-8">
+      <div className="relative z-10 flex items-start justify-between gap-3 p-5 pb-8 pt-[calc(1.25rem+env(safe-area-inset-top))]">
         <div>{topLeft}</div>
         <div>{topRight}</div>
       </div>
@@ -642,14 +630,14 @@ export function ArtHero({
   return (
     <div
       className={cn(
-        "relative -mx-4 -mt-5 flex flex-col overflow-hidden text-white md:-mx-8 md:-mt-8",
+        "relative -mx-4 -mt-[calc(1.25rem+env(safe-area-inset-top))] flex flex-col overflow-hidden text-white md:-mx-8 md:-mt-8",
         { sm: "min-h-[240px]", md: "min-h-[270px]", lg: "min-h-[300px]" }[height],
         HERO_ART[art],
         className,
       )}
     >
       <div className="hero-scrim pointer-events-none absolute inset-0" />
-      <div className="relative z-10 flex items-center justify-between gap-3 px-5 pt-5 md:px-8">
+      <div className="relative z-10 flex items-center justify-between gap-3 px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] md:px-8">
         <div className="flex items-center">{topLeft}</div>
         <div className="flex items-center gap-2">{topRight}</div>
       </div>
@@ -664,19 +652,6 @@ export function ArtHero({
         {children}
       </div>
     </div>
-  );
-}
-
-/** The white sheet that rides over the bottom of an `ArtHero`. */
-export function Sheet({ className, ...props }: ComponentProps<"div">) {
-  return (
-    <div
-      className={cn(
-        "sheet-rise relative z-10 -mx-4 -mt-7 flex min-h-[calc(100svh-212px)] flex-col gap-4 rounded-t-[28px] bg-surface px-5 pb-32 pt-6 md:-mx-8 md:px-8 md:pb-8",
-        className,
-      )}
-      {...props}
-    />
   );
 }
 
@@ -719,110 +694,6 @@ export function chip(active: boolean, className?: string): string {
   return cn(chipStyles({ active }), className);
 }
 
-/** A row of chip links, such as the tabs at the top of Play. */
-export function ChipNav({
-  items,
-  label,
-  className,
-  stretch = true,
-}: {
-  items: { href: string; label: ReactNode; active: boolean }[];
-  label: string;
-  className?: string;
-  stretch?: boolean;
-}) {
-  return (
-    <nav aria-label={label} className={cn("no-bar -mx-4 flex gap-2 overflow-x-auto px-4", className)}>
-      {items.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          scroll={false}
-          aria-current={item.active ? "page" : undefined}
-          className={chip(item.active, stretch ? "flex-1" : undefined)}
-        >
-          {item.label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
-export type StepTone = "good" | "bad" | "done" | "now" | "next" | "open";
-
-const STEP_TONE: Record<StepTone, string> = {
-  good: "bg-accent text-white",
-  bad: "bg-[#3a3f33] text-[#e9a08e]",
-  done: "bg-[#3a3f33] text-[#c9ccbf]",
-  now: "step-now bg-white text-[#1e211b]",
-  next: "bg-white text-[#1e211b]",
-  open: "border-[1.5px] border-[#4a5042] text-[#a9ad9f]",
-};
-
-/** One circle in a `StepStrip`. */
-export function StepDot({
-  tone,
-  value,
-  label,
-  href,
-  className,
-  current,
-  ariaLabel,
-}: {
-  tone: StepTone;
-  value: ReactNode;
-  label?: ReactNode;
-  href?: string;
-  className?: string;
-  current?: boolean;
-  ariaLabel?: string;
-}) {
-  const classes = cn(
-    "flex aspect-square min-w-0 flex-col items-center justify-center rounded-full leading-none",
-    STEP_TONE[tone],
-    className,
-  );
-  const body = (
-    <>
-      <span className="font-display tabular text-[20px]">{value}</span>
-      {label ? <span className="mt-0.5 text-[8px] font-bold uppercase tracking-[0.06em]">{label}</span> : null}
-    </>
-  );
-  if (href) {
-    return (
-      <Link
-        href={href}
-        aria-label={ariaLabel}
-        aria-current={current ? "step" : undefined}
-        className={cn("press", classes)}
-      >
-        {body}
-      </Link>
-    );
-  }
-  return (
-    <div aria-label={ariaLabel} className={classes}>
-      {body}
-    </div>
-  );
-}
-
-/** The dark strip of numbered circles: balls in a drill, holes in a round. */
-export function StepStrip({
-  className,
-  columns,
-  style,
-  ...props
-}: ComponentProps<"div"> & { columns: number }) {
-  return (
-    <div
-      className={cn("grid gap-1.5 rounded-[22px] bg-ink p-2.5", className)}
-      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, ...style }}
-      {...props}
-    />
-  );
-}
-
 /** A number in a stone circle with a caps label under it. */
 export function StatCircle({
   value,
@@ -855,38 +726,3 @@ export function StatCircle({
   );
 }
 
-/** A white list row: icon circle, title and detail, something on the right. */
-export function ListRow({
-  href,
-  icon,
-  title,
-  detail,
-  trailing,
-  className,
-}: {
-  href?: string;
-  icon?: ReactNode;
-  title: ReactNode;
-  detail?: ReactNode;
-  trailing?: ReactNode;
-  className?: string;
-}) {
-  const body = (
-    <>
-      {icon ? <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full">{icon}</span> : null}
-      <span className="min-w-0 flex-1">
-        <span className="block text-[16px] font-bold leading-[1.25]">{title}</span>
-        {detail ? <span className="mt-0.5 block text-[12.5px] text-fg-subtle">{detail}</span> : null}
-      </span>
-      {trailing ? <span className="flex shrink-0 items-center">{trailing}</span> : null}
-    </>
-  );
-  const classes = cn("flex items-center gap-3.5 rounded-[22px] bg-surface px-3.5 py-3.5", className);
-  return href ? (
-    <Link href={href} className={cn("press-lg", classes)}>
-      {body}
-    </Link>
-  ) : (
-    <div className={classes}>{body}</div>
-  );
-}

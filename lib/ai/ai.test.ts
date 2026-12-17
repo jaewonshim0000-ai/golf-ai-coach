@@ -198,6 +198,7 @@ function askState(): PlayerState {
     drills: [],
     practiceDrillPriorities: [],
     rounds: [round],
+    finishedRounds: [round],
     shots: [],
     shotsByRound: new Map(),
     baseline: TOUR,
@@ -302,7 +303,7 @@ describe("ask agent", () => {
     store().aiConsent = false;
     let spent = 0;
     setProvider(new AnthropicProvider("sk-never-used"));
-    const result = await askCoach("putting", askState(), { use: async () => (spent++, true), limited: async () => ({ note: "unused", upgrade: false }) });
+    const result = await askCoach("putting", askState(), { use: async () => (spent++, true), limited: async () => ({ note: "unused", upgrade: null }) });
     setProvider(null);
     store().aiConsent = null;
 
@@ -315,17 +316,17 @@ describe("ask agent", () => {
     store().aiConsent = true;
     let calls = 0;
     setProvider({ id: "stub", model: "stub", async generate() { calls++; throw new Error("the model must not be called"); } } as never);
-    const capped = await askCoach("putting", askState(), { use: async () => false, limited: async () => ({ note: "No answers left", upgrade: true }) });
+    const capped = await askCoach("putting", askState(), { use: async () => false, limited: async () => ({ note: "No answers left", upgrade: "premium" }) });
     let used = 0;
-    const allowed = await askCoach("putting", askState(), { use: async () => (used++, true), limited: async () => ({ note: "unused", upgrade: false }) }).catch((error: Error) => error);
+    const allowed = await askCoach("putting", askState(), { use: async () => (used++, true), limited: async () => ({ note: "unused", upgrade: null }) }).catch((error: Error) => error);
     setProvider(null);
     // The rules provider costs nothing, so it never spends an answer.
     let spent = 0;
-    await askCoach("putting", askState(), { use: async () => (spent++, false), limited: async () => ({ note: "unused", upgrade: false }) });
+    await askCoach("putting", askState(), { use: async () => (spent++, false), limited: async () => ({ note: "unused", upgrade: null }) });
 
     assert.equal(capped.source, "rules");
     assert.equal(capped.note, "No answers left");
-    assert.equal(capped.upgrade, true);
+    assert.equal(capped.upgrade, "premium");
     assert.match(capped.answer!, /Putts 10–20 ft/);
     assert.equal(used, 1);
     assert.equal(calls, 1);

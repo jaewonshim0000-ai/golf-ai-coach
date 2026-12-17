@@ -73,6 +73,21 @@ describe("baselines", () => {
     assert.equal(scorecard.sg_total, 0);
   });
 
+  it("charges no gap to a category the round has no shots in", () => {
+    const hole = rebaseRound(
+      {
+        holes_played: 1,
+        sg_holes: 1,
+        sg_by_category: { off_the_tee: 0, approach: 0, around_the_green: 0, putting: 0 },
+        sg_shots_by_category: { off_the_tee: 1, approach: 1, around_the_green: 0, putting: 2 },
+        sg_total: 0,
+      } as unknown as Parameters<typeof rebaseRound>[0],
+      getBaseline("hcp_10"),
+    );
+    assert.equal(hole.sg_by_category.around_the_green, 0);
+    assert.ok(hole.sg_by_category.putting > 0);
+  });
+
   it("defaults to the nearest listed level, and to Tour with no handicap", () => {
     assert.equal(baselineForHandicap(11.8).id, "hcp_10");
     assert.equal(baselineForHandicap(17).id, "hcp_15");

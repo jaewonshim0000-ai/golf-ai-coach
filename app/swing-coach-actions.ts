@@ -5,6 +5,7 @@ import * as repo from "@/lib/db/repo";
 import { generateSwingFeedback, savedSwingFeedback, swingFacts, swingFeedbackKey, swingFeedbackView, type SwingFeedback, type SwingFeedbackView } from "@/lib/ai/swing-feedback";
 import { getProvider } from "@/lib/ai/provider";
 import { reviewedSwingModel } from "@/lib/golf/swing-reference";
+import { simpleView } from "@/lib/simple-view";
 import { GPP_VERSION } from "@/lib/golfposepro/result";
 
 /** Up to six JPEG frames, base64 without a data: prefix. */
@@ -22,12 +23,12 @@ export async function getSwingFeedbackAction(sessionId: string, images: string[]
   const frames = imagesSchema.safeParse(images);
   if (!user || !z.string().min(1).max(80).safeParse(sessionId).success || !frames.success) return null;
   try {
-    const [sessions, saved] = await Promise.all([repo.getSwingSessions(user.id), repo.getSwingModel(user.id, sessionId)]);
+    const [sessions, saved, profile] = await Promise.all([repo.getSwingSessions(user.id), repo.getSwingModel(user.id, sessionId), repo.getProfile(user.id)]);
     const session = sessions.find((item) => item.id === sessionId);
     const model = session ? reviewedSwingModel(saved, session) : null;
     if (!session || !saved || !model || model.golfPosePro?.version !== GPP_VERSION) return null;
     const provider = getProvider();
-    const facts = swingFacts(model, session.club);
+    const facts = swingFacts(model, session.club, simpleView(user, profile));
     const key = swingFeedbackKey(facts, provider.model);
     const existing = savedSwingFeedback(saved.feedback, key);
     if (existing) return { feedback: swingFeedbackView(existing), saved: true };

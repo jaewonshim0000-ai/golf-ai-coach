@@ -1,10 +1,10 @@
 # App Store listing (draft)
 
-Paste these into **App Store Connect → the app → App Store** (version page) and **App Information**. Every claim matches what the app does today (see `components/landing/copy.ts`). Nothing mentions buying Premium: the iOS app doesn't sell it (option A in `docs/launch-checklist.md`), and outside the US Apple rejects apps that point to another way to pay.
+Paste these into **App Store Connect → the app → App Store** (version page) and **App Information**. Every claim matches what the app does today (see `components/landing/copy.ts`). The iPhone app sells Premium and Pro only through Apple In-App Purchase (see "App Store in-app purchase" in `docs/launch-checklist.md`), and nothing in it points to another way to pay.
 
 ## App Information
 
-- **Name (30 max):** Golf AI Coach. App Store names are unique; if it's taken, try "Golf AI Coach: Swing & Stats".
+- **Name (30 max):** GolfDoc. App Store names are unique; if it's taken, try "GolfDoc: AI Golf Coach".
 - **Subtitle (30 max):** Swing score, rounds, practice
 - **Primary category:** Sports. **Secondary:** Health & Fitness.
 - **Bundle ID:** com.golfaicoach.app
@@ -25,7 +25,7 @@ golf,swing,analyzer,handicap,strokes gained,scorecard,practice,drills,coach,trac
 **Privacy Policy URL:** `https://<domain>/privacy`
 **Copyright:** 2026 [Company legal name]
 
-**Screenshots, iPhone 6.9-inch (1320 × 2868):** `1-practice.png`, `2-round.png`, `3-strokes-gained.png`, `4-handicap.png` in this folder. As on Play, a swing screenshot from your own phone would be the strongest first image; Claude frames it with `mobile/store-art/`. The app is iPhone-only, so no iPad screenshots are needed.
+**Screenshots, iPhone (1206 � 2622):** `1-practice.png`, `2-rounds.png`, `3-strokes-gained.png`, `4-numbers.png` in this folder. App Store Connect's slot for iPhones with a 15.9 cm display ("Dynamic Island supported iPhone, Medium display") takes 1206 � 2622, and Apple scales them for other sizes. They come from the demo player, Alex Mercer, who is made up. Regenerate them with `mobile/store-art/shoot.mjs` (headless Chrome on port 9333 and `npm run dev` with `ENABLE_DEMO_MODE=true`): shoot the screens at `402 874 3`, then frame them with `frame.html` at `1080 2348 1.1166667`. A swing screenshot from your own phone would be the strongest first image. The app is iPhone-only, so no iPad screenshots are needed.
 
 ## App Privacy
 
@@ -36,23 +36,27 @@ Data is collected and linked to the player's identity. None of it is used for tr
 | Contact Info → Email Address, Name | App Functionality | The account |
 | User Content → Photos or Videos | App Functionality | Swing clips; six still frames per swing go to Anthropic to write the feedback |
 | User Content → Other User Content | App Functionality | Rounds, practice results, questions to the coach |
-| Purchases → Purchase History | App Functionality | Website subscriptions only |
+| Purchases → Purchase History | App Functionality | App Store subscriptions, checked through RevenueCat, and website subscriptions |
+| Identifiers → User ID | App Functionality | The account's ID, which RevenueCat keeps purchases under |
 | Diagnostics → Crash Data | App Functionality | Only once Sentry is set up (launch checklist step 8) |
 
 ## App Review information
 
-- **Sign-in:** the email and password of a working account with a few rounds, a practice session and a swing in it. Apple rejects apps it can't sign in to. Use a **Free** account with allowance left, not a Premium one: a reviewer who sees Premium features unlocked with no way to buy them in the app is the usual trigger for a 3.1.1 rejection (see below).
+- **Sign-in:** the email and password of a working **Free** account with a few rounds, a practice session and a swing in it, and allowance left. Apple rejects apps it can't sign in to, and a Free account lets the reviewer buy Premium or Pro with their sandbox Apple ID.
+- **In-App Purchases:** on the version page, under **In-App Purchases and Subscriptions**, add both subscriptions so they are reviewed with 1.0.0. Each needs a display name, a description and a review screenshot (the Plans screen in the app).
 - **Notes for the reviewer (paste):**
 
-  Golf AI Coach analyses golf swings and rounds. To see the main feature, tap the camera tab and record or choose a swing video. The app tracks the golfer's body frame by frame on the device, scores the swing out of 10, and an AI coach writes what to fix first with drills. The camera, microphone and photo library are used only for swing videos. Rounds can be logged shot by shot or as a scorecard, and the practice tab builds sessions from the player's weakest area.
+  GolfDoc analyses golf swings and rounds. To see the main feature, tap the camera tab and record or choose a swing video. The app tracks the golfer's body frame by frame on the device, scores the swing out of 10, and an AI coach writes what to fix first with drills. The camera, microphone and photo library are used only for swing videos. Rounds can be logged shot by shot or as a scorecard, and the practice tab builds sessions from the player's weakest area.
 
   AI: before anything about the player is sent to our AI provider (Anthropic), the app asks for permission in a sheet that says what is sent. Players who decline still get coaching, written by the app's own rules. The choice can be changed under Profile → AI coaching.
 
-  Purchases: the app contains no purchases and no links or prompts to buy anything. Accounts can be deleted under Profile → Delete account. Help and contact details are under Profile → Help.
+  Purchases: Premium and Pro are monthly auto-renewing subscriptions sold only through In-App Purchase, on Profile → Plan and the Plans screen, with Restore purchases on both. The terms of use (EULA) are at /terms and linked beside every subscription offer. Accounts can be deleted under Profile → Delete account. Help and contact details are under Profile → Help.
 
 ## Rejection risks
 
 - **4.2 minimum functionality:** the app loads the website. The camera recording and on-device swing tracking are its strongest answer. If it's rejected anyway, the usual fix is native additions such as push reminders.
-- **3.1.1 / 3.1.3 payments:** the app sells nothing and never mentions where to buy: no buttons, links, prices, popups or "Upgrade to Premium" sentences (checked 2026-12-09). Strictly, 3.1.3(b) lets a multiplatform app unlock a subscription bought elsewhere only if it is also sold by in-app purchase; in practice Apple usually accepts a free app with a fully usable free plan and no calls to action. If review asks for in-app purchase, see "Selling Premium inside the store apps" in `docs/launch-checklist.md`.
+- **3.1.1 / 3.1.2 payments:** the iPhone app sells by In-App Purchase only; no Stripe button, price or link shows there. 3.1.2 needs the renewal terms, a terms of use link and a privacy link next to the offer (the app shows them under every Upgrade button), and a Terms of Use (EULA) link in the App Store description or the EULA field: add `https://<domain>/terms` to the end of the description.
 - **5.1.2(i) third-party AI:** handled by the consent sheet; mention it in the review notes (above).
 - **2.1 completeness:** the Help, privacy and terms pages must not show `[bracketed]` placeholders when you submit. Fill in `lib/legal.ts` first.
+
+**Header image (optional, 5244 x 2950):** `header.png`. Regenerate from `mobile/store-art/header.html`: render at scale 3 with a 1748 x 984 window, then crop to 5244 x 2950.

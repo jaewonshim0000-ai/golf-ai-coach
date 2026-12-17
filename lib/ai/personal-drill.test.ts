@@ -5,7 +5,7 @@ process.env.ENABLE_DEMO_MODE = "true";
 
 import { DEMO_USER_ID, store } from "../db/demo-store";
 import { loadPlayerState } from "../player-state";
-import type { PersonalDrillContent } from "../practice/personal-drill";
+import { repStatus, type PersonalDrillContent } from "../practice/personal-drill";
 import { designDrill, drillFacts, DRILL_MODEL, type DrillFacts } from "./personal-drill";
 import { AI_OFF_NOTE, RulesProvider, type AIProvider, type GenerateRequest } from "./provider";
 
@@ -30,10 +30,11 @@ const drill: PersonalDrillContent = {
   dose: "Twice a week for three weeks.",
   check: "Fewer three-putts on your scorecards.",
   retest_id: "test_lag_20_30",
+  layout: { unit: "feet", marks: [{ kind: "tee", label: "First tee", distance: 20, side: 0 }] },
 };
 
 const facts = { strokesGainedSummary: { perRound: -0.8 } } as unknown as DrillFacts;
-const request = { ask: "", area: null, where: null, minutes: null };
+const request = { ask: "", area: null, where: null, minutes: null, difficulty: null };
 
 function stub(data: unknown, note?: string) {
   const seen: GenerateRequest<unknown>[] = [];
@@ -71,6 +72,13 @@ test("personal drills: the coach is asked properly and its drill is checked befo
   // It must be for the place and time they asked for.
   assert.equal((await designDrill({ kind: "new", request: { ...request, where: "home" } }, facts, { bag: [], simple: false, earlier: [], provider })).ok, false);
   assert.equal((await designDrill({ kind: "new", request: { ...request, minutes: 10 } }, facts, { bag: [], simple: false, earlier: [], provider })).ok, false);
+  // The level they picked is the drill's level, and it is in the request.
+  const easy = await designDrill({ kind: "new", request: { ...request, difficulty: "beginner" } }, facts, { bag: [], simple: false, earlier: [], provider });
+  assert.ok(easy.ok && easy.drill.difficulty === "beginner");
+  assert.match(seen.at(-1)!.prompt, /"difficulty":"beginner"/);
+  // A broken map is dropped; the drill stands.
+  const mapless = await designDrill({ kind: "new", request }, facts, { bag: [], simple: false, earlier: [], provider: stub({ ...drill, layout: { unit: "miles", marks: [] } }).provider });
+  assert.ok(mapless.ok && mapless.drill.layout === null);
   // With no reason left that their data backs up, there is no drill.
   const unfounded = await designDrill({ kind: "new", request }, facts, { bag: [], simple: false, earlier: [], provider: stub({ ...drill, why_for_you: ["You miss 61% of greens."] }).provider });
   assert.equal(unfounded.ok, false);
@@ -92,4 +100,11 @@ test("personal drills: the coach reads the player's game and habits, never who t
   assert.ok(!("availableDrills" in facts));
   assert.equal(facts.how_they_use_the_app.swings_analysed, state.swingSessions.length);
   assert.ok(facts.own_notes.length <= 8);
+});
+
+test("personal drills: a run passes at the target and is lost once the reps left can't reach it", () => {
+  assert.deepEqual(repStatus([], 10, 6), { made: 0, left: 10, needed: 6, status: "going" });
+  assert.equal(repStatus([true, true, true, true, true, true], 10, 6).status, "passed");
+  assert.equal(repStatus([false, false, false, false, false], 10, 6).status, "missed");
+  assert.equal(repStatus([false, false, false, false], 10, 6).status, "going");
 });

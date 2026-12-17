@@ -1,6 +1,6 @@
 import { classicStats, type HoleLine, type Rate } from "../analytics/classic";
 import type { PlayerState } from "../player-state";
-import { DRILL_AREA_LABELS, DRILL_PLACES, PLACE_LABELS, personalDrillSchema, type DrillRequest, type PersonalDrill, type PersonalDrillContent } from "../practice/personal-drill";
+import { DRILL_AREA_LABELS, DRILL_PLACES, LAYOUT_MARKS, PLACE_LABELS, personalDrillSchema, type DrillRequest, type PersonalDrill, type PersonalDrillContent } from "../practice/personal-drill";
 import { PRACTICE_TESTS } from "../practice/tests";
 import { DRILLS } from "../seed/drills";
 import { CLUBS } from "../../types/golf";
@@ -112,7 +112,7 @@ What makes a great drill. Meet every point:
 3. Feedback on every rep. Each ball or attempt has a clear pass or fail the golfer can judge alone, without a launch monitor (unless the place is the simulator).
 4. Practice that transfers. For scoring skills (distance control, start line, short game, putting, decisions), use variety and consequence: change targets, clubs or lies, use a full routine on every ball, keep score. For a swing fault, start with slow rehearsals and short swings with one clear feel, then build to full speed and a target.
 5. It fits them. Use exactly the place and time they asked for; otherwise pick a place from their facilities and a time within their usual session. Use only clubs from their bag. Equipment only what an ordinary golfer has: balls, tees, alignment sticks, a towel, coins, a headcover, string, a phone camera. Write distances in yards, and in feet on the green.
-6. Hard enough. Set scoring.target so they would pass about half the time today, judged from their practice results and stats when there are any, else from their level.
+6. Hard enough, and no harder. Set scoring.target so they would pass about half the time today, judged from their practice results and stats when there are any, else from their level. When the request names a difficulty, pitch the whole drill to it and set difficulty to it: beginner is a simple setup, short swings or short putts, few steps, and a target they would pass about two times in three; intermediate passes about half the time; advanced adds variables and consequence and passes about one time in three.
 7. Easy to follow. setup is what to lay out before starting, with distances. steps are what to do, in order, one action per step, with counts. Someone at the range glancing at a phone between shots must be able to follow it.
 8. Safe. Nothing that risks injury: no hitting off unstable footing or hard surfaces, no swinging heavy objects, no all-out speed work for beginners. If the request is unsafe, design a safe version and say so in the summary.
 9. Honest. Every number in why_for_you must come from the data, rounded as you like. If the data is thin (few rounds, small samples marked insufficient), say it is an early read and lean on their request, profile and own notes. Never invent stats, rounds or swings.
@@ -137,6 +137,7 @@ Fields:
 - harder: how to progress once they pass twice in a row.
 - dose: how often and for how long, such as "Twice a week for three weeks, first thing in practice".
 - check: how they will know it is working on the course or in a retest, in the app's own measures where possible.
+- layout: a top-down map of the setup for the app to draw, or null when nothing is laid out (most drills at home). unit: yards, or feet on and around the green. marks: one to eight things in the setup, each with kind (one of: ${list(LAYOUT_MARKS)}), a label of a few words, distance from where the golfer stands toward the target, and side, left (negative) or right (positive) of the target line, both in unit. The golfer stands at distance 0, side 0; don't add a mark for them.
 - retest_id: the practice test that best measures the same skill, or null. One of:
 ${PRACTICE_TESTS.map((test) => `  ${test.id}: ${test.name} (${test.focus})`).join("\n")}
 
@@ -152,7 +153,7 @@ Library drills (name: description):
 ${DRILLS.map((drill) => `- ${drill.name}: ${drill.description}`).join("\n")}
 
 Reply with JSON only, in this shape:
-{"name": string, "summary": string, "why_for_you": string[], "skill": string, "category": string, "where": string, "difficulty": string, "minutes": number, "equipment": string[], "clubs": string[], "setup": string[], "steps": string[], "scoring": {"success": string, "reps": number, "target": number}, "feel": string[], "mistakes": [{"mistake": string, "fix": string}], "easier": string, "harder": string, "dose": string, "check": string, "retest_id": string | null}`;
+{"name": string, "summary": string, "why_for_you": string[], "skill": string, "category": string, "where": string, "difficulty": string, "minutes": number, "equipment": string[], "clubs": string[], "setup": string[], "steps": string[], "scoring": {"success": string, "reps": number, "target": number}, "feel": string[], "mistakes": [{"mistake": string, "fix": string}], "easier": string, "harder": string, "dose": string, "check": string, "retest_id": string | null, "layout": {"unit": "yards" | "feet", "marks": [{"kind": string, "label": string, "distance": number, "side": number}]} | null}`;
 
 const key = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\b(drill|the|a)\b/g, "").replace(/\s+/g, " ").trim();
 const LIBRARY_NAMES = new Set(DRILLS.map((drill) => key(drill.name)));
@@ -182,6 +183,7 @@ export async function designDrill(
         area: request.area ? DRILL_AREA_LABELS[request.area] : null,
         place: request.where,
         minutes: request.minutes,
+        difficulty: request.difficulty,
       },
     } : {}),
     ...(ask.kind === "change" ? { change: ask.change, current_drill: ask.current.drill, earlier_requests_for_this_drill: ask.current.requests } : {}),
@@ -231,5 +233,7 @@ export async function designDrill(
   if (!why.length) return { ok: false, error: "The coach couldn't tie a drill to your numbers. Nothing was used; please try again." };
   // Clubs outside their bag are dropped; with no bag set up, any club stands.
   const clubs = bag.length ? drill.clubs.filter((club) => bag.includes(club)) : drill.clubs;
-  return { ok: true, drill: { ...drill, why_for_you: why, clubs }, model: result.model };
+  // The level they picked is the drill's level; the coach was told to pitch it there.
+  const difficulty = request?.difficulty ?? drill.difficulty;
+  return { ok: true, drill: { ...drill, why_for_you: why, clubs, difficulty }, model: result.model };
 }

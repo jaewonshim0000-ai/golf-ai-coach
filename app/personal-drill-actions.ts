@@ -57,6 +57,7 @@ export async function makeDrillAction(_prev: DrillFormState, formData: FormData)
     area: formData.get("area") || null,
     where: formData.get("where") || null,
     minutes: formData.get("minutes") || null,
+    difficulty: formData.get("difficulty") || null,
   });
   if (!request.success) return { error: "Keep your request under 500 characters." };
   return design(user, { kind: "new", request: request.data }, [requestLine(request.data)]);

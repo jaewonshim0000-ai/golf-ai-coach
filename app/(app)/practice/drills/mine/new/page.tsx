@@ -53,7 +53,8 @@ export default async function NewPersonalDrillPage() {
         <Card className="p-5 text-[14px] leading-relaxed"><PlanMessage text={limitMessage(billing.plan, "drill")} /></Card>
       ) : (
         <Card className="p-5">
-          <MakeDrillForm suggestions={suggestions} left={left} />
+          {/* New golfers start on easy; they can still pick another level. */}
+          <MakeDrillForm suggestions={suggestions} left={left} difficulty={simple ? "beginner" : null} />
         </Card>
       )}
     </div>

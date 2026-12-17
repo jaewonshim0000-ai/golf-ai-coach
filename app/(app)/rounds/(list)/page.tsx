@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { CountBars, DivergingBars, TrendLine } from "@/components/charts";
 import { BaselinePicker } from "@/components/stats/baseline-picker";
+import { RoundAnalysisToggle } from "@/components/rounds/round-analysis-toggle";
 import { UpgradePrompt } from "@/components/billing/plan";
 import { hasStrokesGained } from "@/lib/billing/plans";
 import { DrillPicks } from "@/components/practice/drill-picks";
@@ -97,8 +98,9 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
   const premium = hasStrokesGained(billing.plan);
   const simple = simpleView(user, state.profile);
 
-  // The classic numbers, from every finished round whichever way it was logged.
-  const perRound = state.finishedRounds.map((round) => ({
+  // Every round's card gets its own numbers; the classic stats come only from
+  // counted rounds (finished, not left out), whichever way they were logged.
+  const perRound = state.rounds.map((round) => ({
     round,
     lines: holeLines(
       round,
@@ -106,9 +108,17 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
       state.shotsByRound.get(round.id) ?? [],
     ),
   }));
-  const classic = classicStats(perRound.flatMap(({ lines }) => lines));
-  const trends = classicTrends(perRound);
+  const countedIds = new Set(state.finishedRounds.map((round) => round.id));
+  const counted = perRound.filter(({ round }) => countedIds.has(round.id));
+  const classic = classicStats(counted.flatMap(({ lines }) => lines));
+  const trends = classicTrends(counted);
   const linesFor = new Map(perRound.map(({ round, lines }) => [round.id, lines]));
+  const leftOut = state.rounds.filter((round) => round.status === "complete" && round.excluded_from_analysis).length;
+  const leftOutNote = leftOut
+    ? simple
+      ? ` ${leftOut} round${leftOut === 1 ? " is" : "s are"} not counted.`
+      : ` ${leftOut} round${leftOut === 1 ? "" : "s"} left out of the analysis.`
+    : "";
 
   const baseline = search.baseline ? getBaseline(search.baseline) : state.baseline;
 
@@ -265,9 +275,9 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
             <SectionHeading
               title="Last rounds"
               count={state.rounds.length}
-              description={premium && !simple
+              description={(premium && !simple
                 ? "Your scorecards and tracked rounds. SG is strokes gained: + means better than your comparison, − worse. Tee, App (approach), ARG (around the green) and Putt split it by area."
-                : "Your scorecards and tracked rounds."}
+                : "Your scorecards and tracked rounds.") + leftOutNote}
             />
           <ShowMore limit={6} className="grid gap-2.5 md:grid-cols-2">
             {state.rounds.map((round) => {
@@ -285,7 +295,7 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
                   : null;
               return (
                 <MiniCard key={round.id} className="transition-colors hover:border-border-strong">
-                  <Link href={`/rounds/${round.id}`} className="block p-3.5">
+                  <Link href={`/rounds/${round.id}`} className={cn("block p-3.5", round.excluded_from_analysis && "opacity-60")}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="truncate text-[13.5px] font-semibold">
@@ -340,6 +350,16 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
                       </span>
                     </div>
                   </Link>
+                  {round.status === "complete" ? (
+                    <div className="flex items-center justify-between gap-2 border-t border-border px-3.5 py-1.5">
+                      {round.excluded_from_analysis ? (
+                        <Badge tone="neutral">{simple ? "Not counted" : "Left out of analysis"}</Badge>
+                      ) : (
+                        <span className="text-[11px] text-fg-subtle">{simple ? "Counted in your stats" : "Counted in analysis"}</span>
+                      )}
+                      <RoundAnalysisToggle roundId={round.id} excluded={Boolean(round.excluded_from_analysis)} simple={simple} />
+                    </div>
+                  ) : null}
                 </MiniCard>
               );
             })}
@@ -364,7 +384,7 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
 
           <SectionHeading
             title="Your numbers"
-            description={`Across ${classic.holes} holes, from scorecards and shot tracking alike.`}
+            description={`Across ${classic.holes} holes, from scorecards and shot tracking alike${leftOut ? `, without the ${leftOut} round${leftOut === 1 ? "" : "s"} you left out` : ""}.`}
           />
           <Card>
             <CardContent className="grid grid-cols-3 gap-x-3 gap-y-4 p-5 lg:grid-cols-6">

@@ -33,7 +33,7 @@ export type PlayerState = {
   practiceDrillPriorities: string[];
   /** Every round, in-progress ones included, for the lists. */
   rounds: Round[];
-  /** Rounds that are finished: the only ones counted or analysed. */
+  /** Rounds that are finished and not left out by the player: the only ones counted or analysed. */
   finishedRounds: Round[];
   /** Shots from finished rounds. */
   shots: ScoredShot[];
@@ -90,8 +90,9 @@ export async function loadPlayerState(userId: string): Promise<PlayerState> {
   const swingFindings = storedSwingFindings.filter((finding) => finding.source === "manual");
   const drills = repo.getDrills();
   // A round still being played is not evidence yet: its shots and its count
-  // join the stats, priorities and coaching once it is finished.
-  const finished = rounds.filter((round) => round.status === "complete");
+  // join the stats, priorities and coaching once it is finished. A round the
+  // player left out (a storm, a scramble) stays listed but counts for nothing.
+  const finished = rounds.filter((round) => round.status === "complete" && !round.excluded_from_analysis);
   const finishedIds = new Set(finished.map((round) => round.id));
   const allShots = scoreShots(rawShots);
   const shots = allShots.filter((shot) => finishedIds.has(shot.round_id));

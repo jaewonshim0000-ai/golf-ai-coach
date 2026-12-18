@@ -122,28 +122,28 @@ export default async function HomePage() {
         <Tile
           href="/practice"
           title="Practice"
-          art="hero-art-range"
+          art="hero-art-practice"
           icon={Target}
           line={state.volume.sessions_completed ? `${state.volume.sessions_completed} sessions · ${state.volume.total_minutes} min` : "Plans and drills"}
         />
         <Tile
           href="/swing"
           title="Swing"
-          art="hero-art-dusk"
+          art="hero-art-swing"
           icon={Video}
           line={lastSwing?.score_out_of_10 != null ? `Last swing ${lastSwing.score_out_of_10.toFixed(1)} / 10` : state.swingSessions.length ? `${state.swingSessions.length} swings` : "Film your swing"}
         />
         <Tile
           href="/rounds"
           title="Play"
-          art="hero-art"
+          art="hero-art-play"
           icon={Flag}
           line={lastRound?.score ? `Last round ${lastRound.score} · ${formatShortDate(lastRound.played_on)}` : "Log a round"}
         />
         <Tile
           href="/profile"
           title="Profile"
-          art="hero-art-green"
+          art="hero-art-profile"
           icon={User}
           line={repo.mode() === "supabase" ? `${PLAN_NAMES[billing.plan]} plan` : "You and your bag"}
         />

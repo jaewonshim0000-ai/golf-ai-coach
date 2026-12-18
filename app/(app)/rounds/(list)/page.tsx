@@ -248,7 +248,7 @@ export default async function RoundsPage({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-5">
       <PageHero
-        art="course"
+        art="play"
         title="Play"
         description="Every round you log, and what the shots say about it."
         action={

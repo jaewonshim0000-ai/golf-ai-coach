@@ -250,7 +250,11 @@ body {
 .hero-art,
 .hero-art-range,
 .hero-art-green,
-.hero-art-dusk {
+.hero-art-dusk,
+.hero-art-practice,
+.hero-art-swing,
+.hero-art-play,
+.hero-art-profile {
   background: #d9e0cb url("/hero/course.svg") center 62% / cover no-repeat;
 }
 
@@ -266,6 +270,12 @@ body {
   background-color: #aeb79c;
   background-image: url("/hero/dusk.svg");
 }
+
+/* One animated scene per tab: Practice, Swing, Play and Profile. */
+.hero-art-practice { background-image: url("/hero/practice.svg"); }
+.hero-art-swing { background-color: #aeb79c; background-image: url("/hero/swing.svg"); }
+.hero-art-play { background-image: url("/hero/play.svg"); }
+.hero-art-profile { background-image: url("/hero/profile.svg"); }
 
 /*
   An art hero pulls the content after it up over its rounded bottom edge
@@ -464,7 +474,11 @@ body {
 .hero-art :focus-visible,
 .hero-art-range :focus-visible,
 .hero-art-green :focus-visible,
-.hero-art-dusk :focus-visible {
+.hero-art-dusk :focus-visible,
+.hero-art-practice :focus-visible,
+.hero-art-swing :focus-visible,
+.hero-art-play :focus-visible,
+.hero-art-profile :focus-visible {
   outline-color: #ffffff;
 }
 

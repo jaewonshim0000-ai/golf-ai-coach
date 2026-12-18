@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice">
+<style>
+.arm{transform-box:view-box;transform-origin:195px 140px;transform:rotate(-22deg);animation:swing 3.6s infinite}
+.g1{animation-delay:-.07s;opacity:.38}.g2{animation-delay:-.14s;opacity:.18}
+@keyframes swing{0%{transform:rotate(-22deg);animation-timing-function:cubic-bezier(.4,0,.3,1)}38%{transform:rotate(205deg);animation-timing-function:cubic-bezier(.5,0,.9,.6)}62%{transform:rotate(-22deg);animation-timing-function:cubic-bezier(.1,.5,.3,1)}84%,94%{transform:rotate(-165deg)}100%{transform:rotate(-22deg)}}
+.ball{animation:launch 3.6s infinite}
+@keyframes launch{0%,61.5%{transform:translate(0,0);opacity:1}62%{transform:translate(0,0);opacity:1;animation-timing-function:cubic-bezier(.2,.7,.4,1)}80%{transform:translate(150px,-125px);opacity:1}94%{transform:translate(215px,-70px);opacity:0}95%{transform:translate(0,0);opacity:0}100%{transform:translate(0,0);opacity:1}}
+.pulse{animation:blink 3.6s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:.6}40%,62%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.arm,.ball,.pulse{animation:none}.g1,.g2{display:none}}
+</style>
+<rect width="390" height="300" fill="#AEB79C"/>
+<path d="M0 96 Q90 70 190 90 T390 84 V300 H0Z" fill="#8E9F74" opacity=".55"/>
+<path d="M0 204 Q195 182 390 202 V300 H0Z" fill="#76895A"/>
+<path d="M0 250 Q195 236 390 252 V300 H0Z" fill="#2C3B1C"/>
+<ellipse cx="195" cy="256" rx="46" ry="5" fill="#14180F" opacity=".25"/>
+<g stroke="#F4F1E8" stroke-width="6" stroke-linecap="round" fill="none">
+<path d="M195 140 L195 204"/>
+<path d="M195 204 L180 253 M195 204 L212 253"/>
+</g>
+<circle cx="195" cy="118" r="13" fill="#F4F1E8"/>
+<g class="arm g2"><g stroke="#E8C547" stroke-width="4" stroke-linecap="round"><line x1="195" y1="140" x2="195" y2="182" stroke="#F4F1E8" stroke-width="6"/><line x1="195" y1="182" x2="195" y2="252"/></g><circle cx="195" cy="252" r="5" fill="#E8C547"/></g>
+<g class="arm g1"><g stroke="#E8C547" stroke-width="4" stroke-linecap="round"><line x1="195" y1="140" x2="195" y2="182" stroke="#F4F1E8" stroke-width="6"/><line x1="195" y1="182" x2="195" y2="252"/></g><circle cx="195" cy="252" r="5" fill="#E8C547"/></g>
+<g class="arm"><g stroke="#E8C547" stroke-width="4" stroke-linecap="round"><line x1="195" y1="140" x2="195" y2="182" stroke="#F4F1E8" stroke-width="6"/><line x1="195" y1="182" x2="195" y2="252"/></g><circle cx="195" cy="252" r="5" fill="#E8C547"/><circle cx="195" cy="182" r="5" fill="#E8C547"/></g>
+<g fill="#E8C547"><circle class="pulse" cx="195" cy="140" r="5"/><circle class="pulse" cx="195" cy="204" r="5"/><circle class="pulse" cx="180" cy="253" r="5"/><circle class="pulse" cx="212" cy="253" r="5"/></g>
+<circle class="ball" cx="241" cy="251" r="4.5" fill="#FFFFFF"/>
+</svg>

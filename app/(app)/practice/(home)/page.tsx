@@ -61,7 +61,7 @@ export default async function PracticePage() {
   return (
     <div className="space-y-5">
       <PageHero
-        art="plain"
+        art="practice"
         title="Practice"
         description={simple ? "What to practice, and how you're doing." : "Plans, drills and the numbers you're working to beat."}
         topRight={

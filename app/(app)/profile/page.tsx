@@ -88,7 +88,7 @@ export default async function ProfilePage({
   return (
     <div className="space-y-5">
       <PageHero
-        art="green"
+        art="profile"
         eyebrow="Your profile"
         title={name || "Profile"}
         description={profile ? `${labelize(profile.experience_level)} golfer · ${labelize(profile.dominant_hand)}-handed` : "Your details, goals and settings."}

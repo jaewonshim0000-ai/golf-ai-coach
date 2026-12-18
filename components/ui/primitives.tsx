@@ -370,6 +370,10 @@ const HERO_ART = {
   range: "hero-art-range",
   green: "hero-art-green",
   dusk: "hero-art-dusk",
+  practice: "hero-art-practice",
+  swing: "hero-art-swing",
+  play: "hero-art-play",
+  profile: "hero-art-profile",
 } as const;
 
 const HERO_HEIGHT = {

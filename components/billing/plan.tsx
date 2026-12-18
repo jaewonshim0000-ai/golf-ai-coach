@@ -44,9 +44,14 @@ export function UpgradeButton({ size, plan = "premium", variant }: { size?: Size
 export function ManageBillingButton({ size, variant = "secondary", appStore }: { size?: Size; variant?: ButtonProps["variant"]; appStore?: boolean }) {
   if (appStore) return <ManageAppStoreLink size={size} variant={variant} />;
   return (
-    <form action={manageBillingAction} className="web-only stripe-only">
-      <Submit variant={variant} size={size}>Manage billing</Submit>
-    </form>
+    <>
+      <form action={manageBillingAction} className="web-only stripe-only">
+        <Submit variant={variant} size={size}>Manage billing</Submit>
+      </form>
+      <p className="ios-only text-[12px] leading-[1.6] text-fg-muted">
+        Your plan is billed through the GolfDoc website. Sign in there to change or cancel it.
+      </p>
+    </>
   );
 }
 

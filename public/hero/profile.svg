@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice">
+<style>.arc{fill:none;stroke-linecap:round;stroke-width:9;transform-box:view-box;transform-origin:285px 120px;transform:rotate(-90deg);animation:fill 4s ease-in-out infinite}.a2{animation-delay:.3s}.a3{animation-delay:.6s}@keyframes fill{0%{stroke-dashoffset:var(--len)}50%,85%{stroke-dashoffset:var(--off)}100%{stroke-dashoffset:var(--len)}}@media (prefers-reduced-motion:reduce){.arc{animation:none;stroke-dashoffset:var(--off)}}</style>
+<rect width="390" height="300" fill="#D9E0CB"/>
+<path d="M0 190 Q100 160 200 184 T390 176 V300 H0Z" fill="#9AAE74"/>
+<path d="M0 240 Q195 214 390 240 V300 H0Z" fill="#62832F"/>
+<circle cx="285" cy="120" r="64" fill="#F4F1E8" fill-opacity=".35"/>
+<circle cx="285" cy="120" r="30" fill="none" stroke="#3E5426" stroke-opacity=".25" stroke-width="9"/>
+<circle cx="285" cy="120" r="46" fill="none" stroke="#3E5426" stroke-opacity=".25" stroke-width="9"/>
+<circle cx="285" cy="120" r="62" fill="none" stroke="#3E5426" stroke-opacity=".25" stroke-width="9"/>
+<circle class="arc" style="--len:188;--off:50" cx="285" cy="120" r="30" stroke="#E8C547" stroke-dasharray="188"/>
+<circle class="arc a2" style="--len:289;--off:80" cx="285" cy="120" r="46" stroke="#F4F1E8" stroke-dasharray="289"/>
+<circle class="arc a3" style="--len:390;--off:110" cx="285" cy="120" r="62" stroke="#3E5426" stroke-dasharray="390"/>
+</svg>

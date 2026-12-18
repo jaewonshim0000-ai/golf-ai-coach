@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice">
+<style>.flag{transform-box:fill-box;transform-origin:0 50%;animation:flag 2.6s ease-in-out infinite}.trail{stroke-dasharray:6 8;animation:dash 1.4s linear infinite}@keyframes dash{to{stroke-dashoffset:-28}}@keyframes flag{0%,100%{transform:none}50%{transform:skewY(-9deg) scaleX(.84)}}@media (prefers-reduced-motion:reduce){.flag,.trail{animation:none}.ball{display:none}}</style>
+<rect width="390" height="300" fill="#C9D8D2"/>
+<rect y="150" width="390" height="150" fill="#62832F"/>
+<path d="M-10 300 C60 240 120 230 170 200 C220 172 260 168 300 150 L330 150 C300 176 260 196 220 214 C170 240 110 270 70 300Z" fill="#9AAE74"/>
+<ellipse cx="108" cy="266" rx="34" ry="12" fill="#D9C58A"/>
+<ellipse cx="318" cy="150" rx="46" ry="14" fill="#B9D07A"/>
+<path d="M0 148 Q70 128 140 142 T270 136 T390 142 V150 H0Z" fill="#3E5426"/>
+<line x1="318" y1="116" x2="318" y2="152" stroke="#F4F1E8" stroke-width="2"/>
+<path class="flag" d="M318 116 l16 5 -16 5z" fill="#E8C547"/>
+<path class="trail" d="M96 262 Q200 60 316 152" fill="none" stroke="#F4F1E8" stroke-opacity=".7" stroke-width="2"/>
+<circle class="ball" r="4" fill="#FFFFFF"><animateMotion dur="3s" repeatCount="indefinite" path="M96 262 Q200 60 316 152" calcMode="spline" keyTimes="0;1" keySplines=".25 .6 .4 1"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.08;.88;1" dur="3s" repeatCount="indefinite"/></circle>
+</svg>

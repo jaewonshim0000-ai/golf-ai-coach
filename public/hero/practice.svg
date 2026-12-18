@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice">
+<style>.ring{transform-box:fill-box;transform-origin:center;animation:pulse 2.8s ease-in-out infinite}.r2{animation-delay:.25s}.r3{animation-delay:.5s}@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.07);opacity:.78}}@media (prefers-reduced-motion:reduce){.ring{animation:none}.ball{display:none}}</style>
+<rect width="390" height="300" fill="#D9E0CB"/>
+<path d="M0 110 Q90 88 190 104 T390 98 V300 H0Z" fill="#9AAE74"/>
+<path d="M0 170 Q195 138 390 168 V300 H0Z" fill="#7C9C45"/>
+<path d="M0 238 Q195 216 390 240 V300 H0Z" fill="#62832F"/>
+<g fill="none" stroke="#F4F1E8" stroke-width="3">
+<ellipse class="ring" cx="250" cy="196" rx="74" ry="26" fill="#E8C547" fill-opacity=".22"/>
+<ellipse class="ring r2" cx="250" cy="196" rx="46" ry="16" fill="#E8C547" fill-opacity=".35"/>
+<ellipse class="ring r3" cx="250" cy="196" rx="18" ry="6.5" fill="#E8C547" fill-opacity=".9" stroke="none"/>
+</g>
+<g fill="#F4F1E8"><circle cx="60" cy="262" r="3"/><circle cx="74" cy="268" r="3"/><circle cx="48" cy="272" r="3"/><circle cx="88" cy="262" r="3"/></g>
+<circle class="ball" r="4" fill="#FFFFFF"><animateMotion dur="3s" repeatCount="indefinite" path="M74 262 Q170 90 250 196" calcMode="spline" keyTimes="0;1" keySplines=".25 .6 .4 1"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.08;.88;1" dur="3s" repeatCount="indefinite"/></circle>
+</svg>

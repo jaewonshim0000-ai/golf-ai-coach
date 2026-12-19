@@ -21,7 +21,7 @@ const buttonStyles = cva(
   {
     variants: {
       variant: {
-        primary: "bg-accent text-accent-fg hover:bg-accent-strong dark:hover:opacity-90",
+        primary: "bg-accent text-accent-fg hover:opacity-90",
         secondary: "border-[1.5px] border-fg bg-transparent text-fg hover:bg-fg/5",
         ghost: "text-fg-muted hover:bg-fg/5 hover:text-fg",
         danger: "bg-bad text-white hover:opacity-90",

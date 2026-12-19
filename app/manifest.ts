@@ -7,9 +7,9 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Reads your swing videos, practice tests and rounds, and tells you the one thing to fix first.",
     start_url: "/home",
     display: "standalone",
-    background_color: "#ece9e0",
-    // Matches the light theme-color in app/layout.tsx.
-    theme_color: "#ece9e0",
+    background_color: "#141612",
+    // Matches the theme-color in app/layout.tsx.
+    theme_color: "#141612",
     // Android wants PNGs; the maskable one is full-bleed because the launcher rounds it.
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },

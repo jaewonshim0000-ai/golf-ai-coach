@@ -199,3 +199,28 @@
 @media (prefers-reduced-motion: reduce) {
   .ob *, .ob *::before { animation: none !important; transition: none !important; }
 }
+
+/* Create account (app/signup/page.tsx). */
+@keyframes su-sheet { from { opacity: 0; transform: translateY(60px); } }
+@keyframes su-ball { from { opacity: 0; transform: translateY(-30px) scale(.9); } }
+@keyframes su-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes su-ready { from { transform: scale(.96); } }
+.su { font-family: var(--font-inter-tight), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.su-title > * { animation: mlp-up .8s cubic-bezier(.32,.72,0,1) both; }
+.su-title > :nth-child(2) { animation-delay: .1s; }
+.su-title > :nth-child(3) { animation-delay: .2s; }
+.su-sheet { animation: su-sheet .7s cubic-bezier(.32,.72,0,1) .15s both; }
+.su-ball { animation: su-ball .9s cubic-bezier(.34,1.45,.64,1) .2s both; }
+.su-float { animation: su-float 7s ease-in-out 1s infinite; }
+.su-poses img { animation: mlp-up .7s cubic-bezier(.32,.72,0,1) both; }
+.su-poses img:nth-child(2) { animation-delay: .08s; }
+.su-poses img:nth-child(3) { animation-delay: .16s; }
+.su-poses img:nth-child(4) { animation-delay: .24s; }
+.su-go { animation: su-ready .3s cubic-bezier(.34,1.45,.64,1) both; }
+.su input:focus { outline: none; }
+.su a, .su button { transition: scale .16s ease; }
+.su a:active, .su button:active:not(:disabled) { scale: .97; }
+.su a:focus-visible, .su button:focus-visible { outline: 2px solid #E8C547; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .su *, .su *::before { animation: none !important; transition: none !important; }
+}

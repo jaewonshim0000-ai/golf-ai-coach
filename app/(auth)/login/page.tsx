@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <CardTitle className="text-base">Sign in</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <AuthForm mode="login" initialError={initialError} />
+        <AuthForm initialError={initialError} />
         <p className="text-center text-xs text-fg-muted">
           No account yet?{" "}
           <Link href="/signup" className="text-accent hover:underline">

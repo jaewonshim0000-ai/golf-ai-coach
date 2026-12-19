@@ -1,10 +1,8 @@
 /* eslint-disable @next/next/no-img-element -- the landing art is static, pre-sized PNGs in /public/landing */
 import Link from "next/link";
-import { Instrument_Serif } from "next/font/google";
 
+import { serif } from "./fonts";
 import "./landing.css";
-
-const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: "italic", variable: "--font-serif", display: "swap" });
 
 const ROWS = [
   ["Swing Lab", "/landing/skeleton.png", "h-10 w-7"],

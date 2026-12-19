@@ -1,7 +1,7 @@
 /*
   The landing pages (app/page.tsx). The desktop one is ported from the igloo-inc craft;
-  the phone one (.mlp, at the end) is its own design.
-  Every rule is scoped to .landing or .mlp so nothing leaks into the app.
+  the phone one (.mlp) and the pricing page (.pp), at the end, are their own designs.
+  Every rule is scoped to .landing, .mlp or .pp so nothing leaks into the app.
 
   The colours are the light values of the app's tokens in globals.css. They
   are fixed rather than var(--c-*) because the 3D scene is always daylit: in
@@ -149,4 +149,25 @@
 .mlp-row:hover { background-color: #ECEAE3; }
 @media (prefers-reduced-motion: reduce) {
   .mlp *, .mlp *::before { animation: none !important; transition: none !important; }
+}
+
+/* The pricing page (app/pricing/page.tsx): entrance motion, the FAQ's plus, row hover. */
+@keyframes pp-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+.pp { font-family: var(--font-inter-tight), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.pp-hero > * { animation: mlp-up .9s cubic-bezier(.32,.72,0,1) both; }
+.pp-hero > :nth-child(2) { animation-delay: .1s; }
+.pp-hero > :nth-child(3) { animation-delay: .2s; }
+.pp-art { animation: mlp-in 1.2s ease both; }
+.pp-ball { animation: pp-float 7s ease-in-out infinite; }
+.pp-plans > * { animation: mlp-up .8s cubic-bezier(.32,.72,0,1) .25s both; }
+.pp-plans > :nth-child(2) { animation-delay: .35s; }
+.pp-plans > :nth-child(3) { animation-delay: .45s; }
+.pp-row { transition: filter .2s ease; }
+.pp-row:hover { filter: brightness(.97); }
+.pp details > summary { list-style: none; cursor: pointer; }
+.pp details > summary::-webkit-details-marker { display: none; }
+.pp details svg { transition: rotate .3s cubic-bezier(.32,.72,0,1); }
+.pp details[open] svg { rotate: 45deg; }
+@media (prefers-reduced-motion: reduce) {
+  .pp *, .pp *::before { animation: none !important; transition: none !important; }
 }

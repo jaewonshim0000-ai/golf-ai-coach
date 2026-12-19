@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 
 import { IDLE, type ActionState } from "@/lib/action-state";
 import type { PlayerProfile } from "@/types/player";
@@ -25,22 +25,14 @@ import {
   CardTitle,
   Field,
   Input,
-  Progress,
   Select,
 } from "@/components/ui/primitives";
 
 /**
- * One form serves onboarding (as a wizard) and the profile page (all at once).
- * Every field is always in the DOM so a single submit carries the whole profile
- * regardless of which step the user is looking at.
+ * The profile page's form, every section at once; one submit carries the
+ * whole profile. First-run setup asks the same things one question at a time
+ * in components/onboarding/onboarding-flow.tsx.
  */
-
-const STEPS = [
-  { id: "player", title: "About you", blurb: "The basics we need before anything else is meaningful." },
-  { id: "game", title: "Your golf game", blurb: "How the ball actually behaves when you hit it." },
-  { id: "goals", title: "Goals", blurb: "What we are optimising for." },
-  { id: "practice", title: "Practice", blurb: "What you realistically have time and access for." },
-] as const;
 
 const DEFAULT_BAG = [
   "driver", "3_wood", "4_hybrid", "5_iron", "6_iron", "7_iron", "8_iron",
@@ -50,21 +42,16 @@ const DEFAULT_BAG = [
 export function ProfileForm({
   profile,
   action,
-  layout = "full",
   submitLabel = "Save profile",
 }: {
   profile: PlayerProfile | null;
   action: (state: ActionState, formData: FormData) => Promise<ActionState>;
-  layout?: "wizard" | "full";
   submitLabel?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, IDLE);
-  const [step, setStep] = useState(0);
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const wizard = layout === "wizard";
-  const visible = (index: number) => !wizard || index === step;
   const errors = { ...clientErrors, ...(state.errors ?? {}) };
 
   function revealField(name: string) {
@@ -74,12 +61,7 @@ export function ProfileForm({
 
   useEffect(() => {
     const field = Object.keys(state.errors ?? {})[0];
-    if (!field) return;
-    const sections = [["display_name", "handicap_index", "experience_level", "dominant_hand"],
-      ["typical_score", "average_driver_distance", "swing_pattern", "common_miss"], ["primary_goal", "secondary_goals"],
-      ["practice_days_per_week", "typical_practice_duration", "facilities", "bag"]];
-    setStep(Math.max(0, sections.findIndex((names) => names.includes(field))));
-    revealField(field);
+    if (field) revealField(field);
   }, [state.errors]);
   useEffect(() => { if (state.ok) setDirty(false); }, [state]);
 
@@ -93,7 +75,6 @@ export function ProfileForm({
       return true;
     }
     setClientErrors((current) => ({ ...current, display_name: "Name is required" }));
-    setStep(0);
     revealField("display_name");
     return false;
   }
@@ -113,26 +94,15 @@ export function ProfileForm({
         startTransition(() => formAction(data));
       }}
     >
-      {!wizard ? <Card className="sticky top-3 z-20">
+      <Card className="sticky top-3 z-20">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div><CardTitle>Profile settings</CardTitle><p className="mt-1 text-[12px] text-fg-muted">{pending ? "Saving your changes…" : dirty ? "You have unsaved changes." : "Edit any field, then save."}</p></div>
           <Button type="submit" size="sm" disabled={pending || (!dirty && Boolean(profile))}>{pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}{pending ? "Saving…" : submitLabel}</Button>
         </CardContent>
         {state.message && (!state.ok || !dirty) ? <p role="status" className={cn("px-4 pb-3 text-[12px]", state.ok ? "text-good" : "text-bad")}>{state.message}</p> : null}
-      </Card> : null}
-      {wizard ? (
-        <div className="space-y-2">
-          <div className="flex items-baseline justify-between">
-            <p className="dsp text-[10px] font-medium tracking-[0.17em] text-fg-subtle">
-              Step {step + 1} of {STEPS.length}
-            </p>
-            <p className="text-xs text-fg-muted">{STEPS[step]!.blurb}</p>
-          </div>
-          <Progress value={(step + 1) / STEPS.length} label="Onboarding progress" />
-        </div>
-      ) : null}
+      </Card>
 
-      <ProfileSection title={STEPS[0]!.title} uses={USES.player} hidden={!visible(0)} disabled={pending}>
+      <ProfileSection title="About you" uses={USES.player} disabled={pending}>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <Field label="Name" error={errors.display_name}>
             <Input
@@ -175,7 +145,7 @@ export function ProfileForm({
         </CardContent>
       </ProfileSection>
 
-      <ProfileSection title={STEPS[1]!.title} uses={USES.game} hidden={!visible(1)} disabled={pending}>
+      <ProfileSection title="Your golf game" uses={USES.game} disabled={pending}>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <Field label="Typical score" hint="18 holes" error={errors.typical_score}>
             <Input
@@ -219,7 +189,7 @@ export function ProfileForm({
         </CardContent>
       </ProfileSection>
 
-      <ProfileSection title={STEPS[2]!.title} uses={USES.goals} hidden={!visible(2)} disabled={pending}>
+      <ProfileSection title="Goals" uses={USES.goals} disabled={pending}>
         <CardContent className="space-y-4">
           <Field label="Primary goal" error={errors.primary_goal}>
             <Select name="primary_goal" defaultValue={profile?.primary_goal ?? "lower_handicap"}>
@@ -250,7 +220,7 @@ export function ProfileForm({
         </CardContent>
       </ProfileSection>
 
-      <ProfileSection title="Practice preferences" uses={USES.practice} hidden={!visible(3)} disabled={pending}>
+      <ProfileSection title="Practice preferences" uses={USES.practice} disabled={pending}>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Practice days per week" error={errors.practice_days_per_week}>
@@ -310,44 +280,6 @@ export function ProfileForm({
         </CardContent>
       </ProfileSection>
 
-      {wizard && state.message ? (
-        <p
-          role="status"
-          className={cn(
-            "rounded-lg px-3 py-2 text-sm",
-            state.ok ? "bg-good-soft text-good" : "bg-bad-soft text-bad",
-          )}
-        >
-          {state.message}
-        </p>
-      ) : null}
-
-      {wizard ? <div className="flex items-center justify-between gap-3">
-        {wizard && step > 0 ? (
-          <Button type="button" variant="secondary" onClick={() => setStep((s) => s - 1)}>
-            <ArrowLeft className="h-4 w-4" /> Back
-          </Button>
-        ) : (
-          <span />
-        )}
-
-        {wizard && step < STEPS.length - 1 ? (
-          <Button
-            type="button"
-            onClick={() => {
-              if (step === 0 && !validateName()) return;
-              setStep((s) => s + 1);
-            }}
-          >
-            Continue <ArrowRight className="h-4 w-4" />
-          </Button>
-        ) : (
-          <Button type="submit" disabled={pending}>
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-            {submitLabel}
-          </Button>
-        )}
-      </div> : null}
     </form>
   );
 }
@@ -360,10 +292,10 @@ const USES = {
   practice: "Session length is where Build a session starts, and days a week is your practice target. Recording a swing offers just the clubs in your bag. Ask coach knows where you can practice and what you carry.",
 };
 
-function ProfileSection({ title, uses, hidden, disabled, children }: {
-  title: string; uses: string; hidden: boolean; disabled: boolean; children: ReactNode;
+function ProfileSection({ title, uses, disabled, children }: {
+  title: string; uses: string; disabled: boolean; children: ReactNode;
 }) {
-  return <Card hidden={hidden}><CardHeader><CardTitle>{title}</CardTitle><p className="mt-1 text-[12px] leading-relaxed text-fg-muted">{uses}</p></CardHeader>
+  return <Card><CardHeader><CardTitle>{title}</CardTitle><p className="mt-1 text-[12px] leading-relaxed text-fg-muted">{uses}</p></CardHeader>
     <fieldset disabled={disabled} className="min-w-0 border-0 p-0">{children}</fieldset></Card>;
 }
 

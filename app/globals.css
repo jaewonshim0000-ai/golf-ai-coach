@@ -1,58 +1,59 @@
 @import "tailwindcss";
 
 /*
-  Design tokens. Defined as plain custom properties so the light/dark swap is a
-  single block, then exposed to Tailwind with `@theme inline`.
+  Design tokens. Defined as plain custom properties, then exposed to Tailwind
+  with `@theme inline`.
 
-  The palette is the olive / stone scheme from the redesign: a warm stone page,
-  flat white cards with big radii, one olive accent, a near-black ink for the
-  tab bar and the card that matters most, and a flag-yellow highlight.
+  One dark palette, the one of the pricing, sign-up and onboarding designs: a
+  near-black page, dark cards, a deep green for the tab bar and the card that
+  matters most, warm off-white text, and flag-gold as the accent. It is dark
+  whatever the device asks for, like those pages.
 */
 :root {
-  --c-bg: #ece9e0;
-  --c-surface: #ffffff;
-  --c-surface-2: #ece9e0;
-  --c-track: #dedace;
-  --c-border: #e4e1d7;
-  --c-border-strong: #c9c5b8;
-  --c-fg: #1e211b;
-  --c-fg-muted: #4a4e44;
-  --c-fg-subtle: #5e6157;
+  --c-bg: #141612;
+  --c-surface: #1c1f19;
+  --c-surface-2: #23271f;
+  --c-track: #30352a;
+  --c-border: #2b2f26;
+  --c-border-strong: #424839;
+  --c-fg: #f4f3ef;
+  --c-fg-muted: #b4b8ab;
+  --c-fg-subtle: #a9ad9f;
 
-  --c-accent: #5c7a2a;
-  --c-accent-fg: #ffffff;
-  --c-accent-soft: #e4ead5;
-  /* Accent text on the soft fill; the fill colour itself is too light for it. */
-  --c-accent-strong: #465e1f;
+  --c-accent: #e8c547;
+  --c-accent-fg: #141612;
+  --c-accent-soft: #3a3418;
+  /* Accent text on the soft fill. */
+  --c-accent-strong: #f0d673;
 
   /* Kept as a gradient so `bg-[image:var(--grad-accent)]` still works: flat now. */
-  --grad-accent: linear-gradient(#5c7a2a, #5c7a2a);
+  --grad-accent: linear-gradient(#e8c547, #e8c547);
   --shadow-accent: none;
 
-  /* The dark card and the tab bar. */
-  --c-ink: #23271f;
+  /* The green card and the tab bar. */
+  --c-ink: #1f2a19;
   --c-ink-fg: #ffffff;
   --c-gold: #e8c547;
 
-  --c-good: #5c7a2a;
-  --c-good-soft: #e4ead5;
-  --c-bad: #b4442a;
-  --c-bad-soft: #f8e3db;
-  --c-warn: #85620a;
-  --c-warn-soft: #f6edcb;
-  --c-info: #2f5e86;
-  --c-info-soft: #e1e9ef;
+  --c-good: #8db04a;
+  --c-good-soft: #2a341a;
+  --c-bad: #e9876f;
+  --c-bad-soft: #3a1f17;
+  --c-warn: #e0b84a;
+  --c-warn-soft: #332a12;
+  --c-info: #7fb0dc;
+  --c-info-soft: #18232e;
 
-  --c-chart-1: #5c7a2a;
-  --c-chart-2: #2f5e86;
-  --c-chart-3: #c9a227;
-  --c-chart-4: #8659b5;
-  --c-chart-5: #b4442a;
+  --c-chart-1: #8db04a;
+  --c-chart-2: #7fb0dc;
+  --c-chart-3: #e8c547;
+  --c-chart-4: #b18ce0;
+  --c-chart-5: #e9876f;
 
-  /* The redesign is flat: cards sit on the page by colour, not by shadow. */
+  /* Flat: cards sit on the page by colour, not by shadow. */
   --shadow-card: 0 0 #0000;
   --shadow-soft: 0 0 #0000;
-  --shadow-raised: 0 18px 40px -18px rgb(30 33 27 / 0.45);
+  --shadow-raised: 0 18px 40px -16px rgb(0 0 0 / 0.75);
   --shadow-ink: 0 0 #0000;
 
   /*
@@ -64,50 +65,6 @@
   */
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-momentum: cubic-bezier(0.34, 1.28, 0.64, 1);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --c-bg: #12140f;
-    --c-surface: #1c1f18;
-    --c-surface-2: #262a21;
-    --c-track: #30352a;
-    --c-border: #2b2f26;
-    --c-border-strong: #424839;
-    --c-fg: #f2f0e8;
-    --c-fg-muted: #bfc2b6;
-    --c-fg-subtle: #9a9e91;
-
-    --c-accent: #8db04a;
-    --c-accent-fg: #12140f;
-    --c-accent-soft: #2a341a;
-    --c-accent-strong: #b5d27a;
-
-    --grad-accent: linear-gradient(#8db04a, #8db04a);
-
-    /* Darker than the page is not available here, so the ink card lifts
-       off the background instead of sinking into it. */
-    --c-ink: #2a2e25;
-    --c-ink-fg: #f2f0e8;
-    --c-gold: #e8c547;
-
-    --c-good: #8db04a;
-    --c-good-soft: #2a341a;
-    --c-bad: #e9876f;
-    --c-bad-soft: #3a1f17;
-    --c-warn: #e0b84a;
-    --c-warn-soft: #332a12;
-    --c-info: #7fb0dc;
-    --c-info-soft: #18232e;
-
-    --c-chart-1: #8db04a;
-    --c-chart-2: #7fb0dc;
-    --c-chart-3: #e8c547;
-    --c-chart-4: #b18ce0;
-    --c-chart-5: #e9876f;
-
-    --shadow-raised: 0 18px 40px -16px rgb(0 0 0 / 0.75);
-  }
 }
 
 @theme inline {
@@ -162,7 +119,7 @@
 }
 
 html {
-  color-scheme: light dark;
+  color-scheme: dark;
 }
 
 /*

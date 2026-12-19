@@ -89,7 +89,7 @@ export function MobileNav() {
     <>
       <div
         aria-hidden
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-32 bg-[linear-gradient(180deg,rgb(20_22_18_/_0),rgb(20_22_18_/_0.92)_58%)] md:hidden"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-32 bg-[linear-gradient(180deg,transparent,color-mix(in_oklab,var(--c-bg)_92%,transparent)_58%)] md:hidden"
       />
       <nav
         aria-label="Primary"

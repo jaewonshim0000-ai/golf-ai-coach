@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Anton, Inter_Tight } from "next/font/google";
 
+import { THEME_COLOR, THEME_KEY } from "@/lib/theme";
 import "./globals.css";
 
 /**
@@ -62,6 +63,8 @@ export const viewport: Viewport = {
  * older build without the plugin, or no key, keeps the no-selling flag.
  */
 const IAP = Boolean(process.env.NEXT_PUBLIC_REVENUECAT_IOS_KEY);
+/** The light/dark pick from Profile > Settings, applied before first paint (components/layout/theme-choice.tsx). */
+const THEME = `try{if(localStorage.getItem("${THEME_KEY}")==="light"){document.documentElement.dataset.theme="light";document.addEventListener("DOMContentLoaded",function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.content="${THEME_COLOR.light}"})}}catch(e){}`;
 const STORE_APP = `try{var s=sessionStorage,c=window.Capacitor;if(${IAP}&&c&&(c.PluginHeaders||[]).some(function(p){return p.name==="Purchases"}))s.storeApp="ios";else if(!s.storeApp&&(document.referrer.indexOf("android-app://com.golfaicoach.app")===0||c))s.storeApp=1;if(s.storeApp)document.documentElement.setAttribute(s.storeApp==="ios"?"data-ios-app":"data-store-app","")}catch(e){}`;
 
 /**
@@ -77,7 +80,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // The script above adds an attribute React didn't render.
     <html lang="en" className={`${anton.variable} ${interTight.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `${STORE_APP};${SELECT_NUMBERS}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `${STORE_APP};${SELECT_NUMBERS};${THEME}` }} />
       </head>
       <body>{children}</body>
     </html>

@@ -7,7 +7,9 @@
   One dark palette, the one of the pricing, sign-up and onboarding designs: a
   near-black page, dark cards, a deep green for the tab bar and the card that
   matters most, warm off-white text, and flag-gold as the accent. It is dark
-  whatever the device asks for, like those pages.
+  whatever the device asks for, like those pages, unless the player picks
+  light in Profile > Settings (components/layout/theme-choice.tsx), which sets
+  data-theme="light" on <html> and swaps in the old stone palette below.
 */
 :root {
   --c-bg: #141612;
@@ -65,6 +67,45 @@
   */
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-momentum: cubic-bezier(0.34, 1.28, 0.64, 1);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --c-bg: #ece9e0;
+  --c-surface: #ffffff;
+  --c-surface-2: #ece9e0;
+  --c-track: #dedace;
+  --c-border: #e4e1d7;
+  --c-border-strong: #c9c5b8;
+  --c-fg: #1e211b;
+  --c-fg-muted: #4a4e44;
+  --c-fg-subtle: #5e6157;
+
+  --c-accent: #5c7a2a;
+  --c-accent-fg: #ffffff;
+  --c-accent-soft: #e4ead5;
+  --c-accent-strong: #465e1f;
+  --grad-accent: linear-gradient(#5c7a2a, #5c7a2a);
+
+  --c-ink: #23271f;
+  --c-ink-fg: #ffffff;
+
+  --c-good: #5c7a2a;
+  --c-good-soft: #e4ead5;
+  --c-bad: #b4442a;
+  --c-bad-soft: #f8e3db;
+  --c-warn: #85620a;
+  --c-warn-soft: #f6edcb;
+  --c-info: #2f5e86;
+  --c-info-soft: #e1e9ef;
+
+  --c-chart-1: #5c7a2a;
+  --c-chart-2: #2f5e86;
+  --c-chart-3: #c9a227;
+  --c-chart-4: #8659b5;
+  --c-chart-5: #b4442a;
+
+  --shadow-raised: 0 18px 40px -18px rgb(30 33 27 / 0.45);
 }
 
 @theme inline {

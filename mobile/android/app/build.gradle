@@ -26,13 +26,13 @@ def twaManifest = [
     launchUrl: '/home', // The start path for the TWA. Must be relative to the domain.
     name: 'GolfDoc', // The application name.
     launcherName: 'GolfDoc', // The name shown on the Android Launcher.
-    themeColor: '#ECE9E0', // The color used for the status bar.
-    themeColorDark: '#12140F', // The color used for the dark status bar.
-    navigationColor: '#ECE9E0', // The color used for the navigation bar.
-    navigationColorDark: '#12140F', // The color used for the dark navbar.
-    navigationDividerColor: '#ECE9E0', // The navbar divider color.
-    navigationDividerColorDark: '#12140F', // The dark navbar divider color.
-    backgroundColor: '#ECE9E0', // The color used for the splash screen background.
+    themeColor: '#141612', // The color used for the status bar.
+    themeColorDark: '#141612', // The color used for the dark status bar.
+    navigationColor: '#141612', // The color used for the navigation bar.
+    navigationColorDark: '#141612', // The color used for the dark navbar.
+    navigationDividerColor: '#141612', // The navbar divider color.
+    navigationDividerColorDark: '#141612', // The dark navbar divider color.
+    backgroundColor: '#141612', // The color used for the splash screen background.
     enableNotifications: false, // Set to true to enable notification delegation.
     // Every shortcut must include the following fields:
     // - name: String that will show up in the shortcut.

@@ -1,0 +1,71 @@
+/* Home motion (components/home/home-hero.tsx, app/(app)/home/page.tsx). --hy is the scroll position, set by HomeHero. */
+
+/* 1 · the art settles: a slow push-in, once; then drifts slower than the page */
+@keyframes hh-settle { from { transform: scale(1.08); } }
+.hh-settle { transform-origin: 50% 75%; animation: hh-settle 1.4s var(--ease) both; }
+.hh-parallax { transform: translateY(calc(var(--hy, 0) * 0.35px)); container-type: size; }
+/*
+  The art is drawn 1088x340 with the flag 75.5% across. At least as tall as
+  the banner and as wide as it, and slid left on narrow screens so the flag
+  stays about 72% across instead of being cropped off or landing on the title.
+*/
+.hh-settle {
+  --w: max(100cqw, 320cqh);
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: var(--w);
+  left: clamp(100cqw - var(--w), 72cqw - var(--w) * 0.755, 0px);
+}
+
+/* 2 · the greeting: eyebrow fades, title lines rise one after another; fades as it scrolls away */
+@keyframes hh-in { from { opacity: 0; transform: translateY(24px); } }
+@keyframes hh-fade { from { opacity: 0; } }
+.hh-copy { opacity: clamp(0, 1 - var(--hy, 0) / 220, 1); transform: translateY(calc(var(--hy, 0) * -0.15px)); }
+.hh-eyebrow { animation: hh-fade .5s var(--ease) .12s both; }
+.hh-line { display: block; animation: hh-in .6s var(--ease) .18s both; }
+.hh-line + .hh-line { animation-delay: .26s; }
+.hh-desc { animation: hh-in .6s var(--ease) .34s both; }
+
+/* 3 · pills and avatar pop with a little momentum */
+@keyframes hh-pop { from { opacity: 0; transform: scale(.6); } }
+.hh-pop { animation: hh-pop .5s var(--ease-momentum) .42s both; }
+.hh-pop + .hh-pop { animation-delay: .48s; }
+.hh-pop-avatar { animation: hh-pop .5s var(--ease-momentum) .3s both; }
+
+/* 4 · the flag waves (the ball flight is SMIL in the SVG) */
+@keyframes hh-flag { 50% { transform: skewY(-9deg) scaleX(.84); } }
+.hh-flag { transform-box: fill-box; transform-origin: 0 50%; animation: hh-flag 2.6s ease-in-out infinite; }
+
+/* 5 · the cards rise after the banner, the tiles one by one */
+.hh-rise > * { animation: rise-in .5s var(--ease) .25s both; }
+.hh-rise > :nth-child(2) { animation-delay: .33s; }
+.hh-rise > :nth-child(3) { animation-delay: .41s; }
+.hh-rise > :nth-child(4) { animation-delay: .49s; }
+.hh-rise > :nth-child(n + 5) { animation-delay: .57s; }
+.hh-tiles > * { animation: rise-in .5s var(--ease) .41s both; }
+.hh-tiles > :nth-child(2) { animation-delay: .47s; }
+.hh-tiles > :nth-child(3) { animation-delay: .53s; }
+.hh-tiles > :nth-child(4) { animation-delay: .59s; }
+
+/* 6 · a gold sweep under "Work on this next", once */
+@keyframes hh-sweep { from { transform: scaleX(0); } }
+.hh-sweep { transform-origin: left; animation: hh-sweep .65s var(--ease) .7s both; }
+
+/* 7 · tiles: the art drifts on hover, the arrow nudges */
+.hh-tile-art { transition: transform .6s var(--ease); }
+.hh-tile:hover .hh-tile-art { transform: translate(-6px, -4px) scale(1.06); }
+.hh-tile-arrow { transition: transform .25s var(--ease); }
+.hh-tile:hover .hh-tile-arrow { transform: translateX(3px); }
+
+/* 8 · the compact header takes over once the banner has scrolled away */
+.hh-compact {
+  opacity: clamp(0, (var(--hy, 0) - 154) / 77, 1);
+  transform: translateY(calc(clamp(0, (var(--hy, 0) - 154) / 77, 1) * 10px - 10px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero *, .hh-rise > *, .hh-tiles > *, .hh-sweep { animation: none !important; transition: none !important; }
+  .hh-ball { display: none; }
+  .hh-parallax, .hh-copy, .hh-compact { transform: none; }
+}

@@ -27,6 +27,7 @@ function isActive(pathname: string, href: string): boolean {
 
 export function Sidebar({ mode }: { mode: "demo" | "supabase" | "setup" }) {
   const pathname = usePathname();
+  const current = ITEMS.findIndex(({ href }) => isActive(pathname, href));
 
   return (
     <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col bg-ink text-ink-fg md:flex">
@@ -40,7 +41,15 @@ export function Sidebar({ mode }: { mode: "demo" | "supabase" | "setup" }) {
         </span>
       </Link>
 
-      <nav className="flex flex-1 flex-col gap-1.5 px-3">
+      <nav className="relative flex flex-1 flex-col gap-1.5 px-3">
+        {/* One highlight that slides to the current tab (48px rows, 6px apart); the sidebar stays mounted between pages. */}
+        {current >= 0 ? (
+          <span
+            aria-hidden
+            className="absolute inset-x-3 top-0 h-12 rounded-full bg-accent transition-transform duration-[450ms] ease-[var(--ease-momentum)] motion-reduce:transition-none"
+            style={{ transform: `translateY(${current * 54}px)` }}
+          />
+        ) : null}
         {ITEMS.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
@@ -49,8 +58,8 @@ export function Sidebar({ mode }: { mode: "demo" | "supabase" | "setup" }) {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "font-display flex h-12 items-center gap-3 rounded-full px-4 text-[15px] uppercase tracking-[0.05em] transition-colors",
-                active ? "bg-accent text-accent-fg" : "text-[#c9ccbf] hover:bg-white/5 hover:text-white",
+                "press font-display relative flex h-12 items-center gap-3 rounded-full px-4 text-[15px] uppercase tracking-[0.05em] transition-[color,background-color,transform] duration-200",
+                active ? "text-accent-fg" : "text-[#c9ccbf] hover:bg-white/5 hover:text-white",
               )}
             >
               <Icon className="h-5 w-5" strokeWidth={active ? 2 : 1.9} />

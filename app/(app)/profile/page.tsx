@@ -28,6 +28,7 @@ import { saveProfileAction, setAiConsentAction, setSimpleViewAction, signOutActi
 import { DeleteAccountButton } from "@/components/auth/delete-account";
 import { PlanCard } from "@/components/billing/plan";
 import { ProfileForm } from "@/components/forms/profile-form";
+import { ThemeChoice } from "@/components/layout/theme-choice";
 import { TrendLine } from "@/components/charts";
 import { Button, ButtonLink, Card, HeroPill, InkCard, PageHero } from "@/components/ui/primitives";
 import { getProvider } from "@/lib/ai/provider";
@@ -162,6 +163,7 @@ export default async function ProfilePage({
       <section aria-labelledby="settings" className="space-y-2">
         <h2 id="settings" className="dsp px-1 text-[22px] leading-none">Settings</h2>
         <Card className="divide-y divide-border p-0">
+          <ThemeChoice />
           <SwitchRow
             icon={Type}
             title="Simple view"

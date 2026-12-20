@@ -184,7 +184,8 @@ export default async function ProfilePage({
               name="allow"
             />
           ) : null}
-          {supabase ? <LinkRow href="/api/export" icon={Download} title="Download your data" text="A copy of your profile and golf records." prefetch={false} /> : null}
+          {/* The download is a signed-in website request; the phone app has no cookie to send. */}
+          {supabase && process.env.NEXT_PUBLIC_APP_BUNDLE !== "1" ? <LinkRow href="/api/export" icon={Download} title="Download your data" text="A copy of your profile and golf records." prefetch={false} /> : null}
         </Card>
       </section>
 

@@ -17,3 +17,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # The phone app's screens build from the same pages; a page that only works
+      # on a server (a node: import, an async component) breaks this first.
+      - run: npm run build:app

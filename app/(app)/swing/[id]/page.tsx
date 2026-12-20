@@ -75,7 +75,7 @@ export default async function SwingPage({ params, searchParams }: {
       reference={selected ? { id: selected.session.id, videoUrl: selected.session.video_url, slowMotion: slowMotionOf(selected.model) } : null}
       comparison={context.comparison} requested={requestedReference} message={context.message}
       advice={context.comparison ? <Suspense fallback={<p role="status" className="text-[12px] text-fg-muted">Writing advice from the comparison…</p>}>
-        <ComparisonAdvice owner={user.id} comparison={context.comparison} club={session.club} /></Suspense> : null}
+        <ComparisonAdvice owner={user.id} comparison={context.comparison} club={session.club} sessionId={id} referenceId={selected?.session.id ?? null} /></Suspense> : null}
       options={context.references.map((ref) => ({ id: ref.session.id, label: `${ref.metadata.name} · ${CLUB_LABELS[ref.session.club]} · ${ref.session.camera_angle.replaceAll("_", " ")}` }))} /> : null}
     {current && !editingReference ? <SwingReferenceEditor sessionId={id} saved={current.reference} handedness={current.handedness} /> : null}
     <div className="flex justify-end pt-2"><DeleteSwingButton swingSessionId={id} /></div>

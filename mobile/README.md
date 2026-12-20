@@ -1,12 +1,56 @@
 # GolfDoc on phones
 
-Both apps open the live site, https://www.golfdoc.golf. A web
-deploy updates the apps too, with no app-store release needed.
+The **iPhone app carries its screens inside it**: the website's pages, built as static
+files by `npm run build:app` into `mobile/www` (git-ignored). It opens without loading
+a website. It reads the player's own data from Supabase on the phone, and sends anything
+that needs the server (Claude, billing, plan limits) to `POST /api/app` on
+https://www.golfdoc.golf. So a change to the screens reaches iPhones only with a new
+App Store build. A change to the server side (actions, AI, limits) still reaches them with a web deploy.
+
+The **Android app** is still a window onto the live site (see below).
+
+## How the app build works
+
+`scripts/build-app.ts` runs `next build` with `APP_BUNDLE=1` (`next.config.mjs`):
+
+- Each async server page gets two generated files beside it (`page.app.tsx`,
+  `page.client.app.tsx`, git-ignored and removed afterwards). The page's own function then
+  runs on the phone (`lib/app-bundle/app-page.tsx`). `redirect()` and `notFound()` work as on
+  the server, and the page loads again after any action.
+- Pages with a `[param]` are exported once, with `_` in its place (`/rounds/_/play`). The app
+  maps `/rounds/8f3c/play` onto that file and reads the real id from the address
+  (`lib/app-bundle/routes.ts`).
+- Every `"use server"` export becomes a call to `/api/app` with the player's token
+  (`lib/app-bundle/call.ts`, `scripts/app-actions-loader.cjs`). Calls in
+  `app/read-actions.ts` change nothing, so they don't reload the screens.
+- A module with a `*.app.ts(x)` sibling is swapped for it. That is how the database client,
+  the AI provider, Stripe and the Claude-written read-outs run on the phone.
+- CI runs `npm run build:app` on every pull request. A page that only works on a server
+  (a `node:` import, a nested async server component) breaks it there first.
+
+Try the screens in a browser without an account: build in demo mode, then run the dev
+server (`golf-demo-server` in `.claude/launch.json`) and `node scripts/serve-app.mjs`, which
+answers like the phone does. Stop the dev server while building. Both use `.next*` folders.
+
+```powershell
+$env:NEXT_PUBLIC_SUPABASE_URL=""; $env:NEXT_PUBLIC_SUPABASE_ANON_KEY=""; $env:ENABLE_DEMO_MODE="true"; $env:NEXT_PUBLIC_APP_SERVER="http://localhost:3000"; npm run build:app
+```
+
+In demo mode the phone and the dev server keep separate demo data, so a change saved on
+one isn't seen on the other. A real build reads the same database on both.
+
+The iOS workflows build the screens from these repository **Actions variables**
+(GitHub → Settings → Secrets and variables → Actions → Variables). All of them are
+public values that the website already ships:
+
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (required)
+- `NEXT_PUBLIC_REVENUECAT_IOS_KEY` (App Store purchases)
+- `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_AI_MODEL` (optional; the model defaults to the server's default)
 
 | | How | Why |
 |---|---|---|
 | Android | Trusted Web Activity, built with [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) (`mobile/android`) | The site runs in the phone's own Chrome, so sign-in, camera, uploads, MediaPipe and Stripe work exactly as they do in Chrome. |
-| iOS | [Capacitor](https://capacitorjs.com) shell pointing at the live URL (`mobile/ios`) | iOS has no TWA. Capacitor wraps the site in WKWebView. It needs a Mac with Xcode to build. |
+| iOS | [Capacitor](https://capacitorjs.com) app with the screens bundled in (`mobile/ios`, `mobile/www`) | Opens without loading a website, which App Review asks of an app. GitHub's macOS runners build it (no Mac needed). |
 | iOS today | Add to Home Screen from Safari | Free, no Mac or Apple account, and it opens full screen. |
 
 ## Android
@@ -91,8 +135,8 @@ Camera recording, uploads and MediaPipe work there as they do in Safari.
 
 ### The App Store app: needs a Mac and an Apple account
 
-`mobile/ios` holds a Capacitor 8 project. It loads `/practice` on the live site and keeps
-the site inside the app (Stripe pages open in Safari). It has camera, microphone and photo-library
+`mobile/ios` holds a Capacitor 8 project. It serves the screens from `mobile/www`
+(`webDir`), so build them first with `npm run build:app` at the repository root. It has camera, microphone and photo-library
 permission text, the app icon and a launch screen, and it uses Swift Package Manager, so
 no CocoaPods are needed. CI builds an unsigned iPhone `.ipa` whenever `mobile/ios` changes
 (`.github/workflows/ios.yml`).
@@ -100,6 +144,7 @@ no CocoaPods are needed. CI builds an unsigned iPhone `.ipa` whenever `mobile/io
 On a Mac with Xcode 16 or newer:
 
 ```sh
+npm ci && npm run build:app
 cd mobile/ios
 npm ci
 npx cap sync ios

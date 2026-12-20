@@ -1,5 +1,8 @@
 node_modules
 .next
+.next-app
+app/**/*.app.tsx
+mobile/www
 out
 .env
 .env.local

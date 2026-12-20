@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Anton, Inter_Tight } from "next/font/google";
 
+import { RESUME } from "@/lib/app-bundle/routes";
 import { THEME_COLOR, THEME_KEY } from "@/lib/theme";
 import "./globals.css";
 
@@ -75,12 +76,15 @@ const STORE_APP = `try{var s=sessionStorage,c=window.Capacitor;if(${IAP}&&c&&(c.
  */
 const SELECT_NUMBERS = `(function(){var f=null;function n(t){return t&&t.tagName==="INPUT"&&t.type==="number"}document.addEventListener("focusin",function(e){if(n(e.target)){f=e.target;f.select()}});document.addEventListener("click",function(e){if(e.target===f)f.select();f=null})})()`;
 
+/** The phone app's own build (scripts/build-app.ts), which serves this page for any address it is reloaded at. */
+const APP_BUNDLE = process.env.NEXT_PUBLIC_APP_BUNDLE === "1";
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // The script above adds an attribute React didn't render.
     <html lang="en" className={`${anton.variable} ${interTight.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `${STORE_APP};${SELECT_NUMBERS};${THEME}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `${APP_BUNDLE ? RESUME : ""}${STORE_APP};${SELECT_NUMBERS};${THEME}` }} />
       </head>
       <body>{children}</body>
     </html>

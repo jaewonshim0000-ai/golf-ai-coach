@@ -1,13 +1,14 @@
 # GolfDoc on phones
 
-The **iPhone app carries its screens inside it**: the website's pages, built as static
-files by `npm run build:app` into `mobile/www` (git-ignored). It opens without loading
-a website. It reads the player's own data from Supabase on the phone, and sends anything
+Both **phone apps carry their screens inside them**: the website's pages, built as static
+files by `npm run build:app` into `mobile/www` (git-ignored). They open without loading
+a website. They read the player's own data from Supabase on the phone, and send anything
 that needs the server (Claude, billing, plan limits) to `POST /api/app` on
-https://www.golfdoc.golf. So a change to the screens reaches iPhones only with a new
-App Store build. A change to the server side (actions, AI, limits) still reaches them with a web deploy.
+https://www.golfdoc.golf. So a change to the screens reaches phones only with a new
+store build. A change to the server side (actions, AI, limits) still reaches them with a web deploy.
 
-The **Android app** is still a window onto the live site (see below).
+The iPhone and Android apps are both [Capacitor](https://capacitorjs.com) 8 projects
+(`mobile/ios`, `mobile/android`) serving the same `mobile/www`.
 
 ## How the app build works
 
@@ -49,24 +50,28 @@ public values that the website already ships:
 
 | | How | Why |
 |---|---|---|
-| Android | Trusted Web Activity, built with [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) (`mobile/android`) | The site runs in the phone's own Chrome, so sign-in, camera, uploads, MediaPipe and Stripe work exactly as they do in Chrome. |
-| iOS | [Capacitor](https://capacitorjs.com) app with the screens bundled in (`mobile/ios`, `mobile/www`) | Opens without loading a website, which App Review asks of an app. GitHub's macOS runners build it (no Mac needed). |
+| Android | Capacitor app with the screens bundled in (`mobile/android`, `mobile/www`) | Same screens as the iPhone app; builds on Windows. |
+| iOS | Capacitor app with the screens bundled in (`mobile/ios`, `mobile/www`) | Opens without loading a website, which App Review asks of an app. GitHub's macOS runners build it (no Mac needed). |
 | iOS today | Add to Home Screen from Safari | Free, no Mac or Apple account, and it opens full screen. |
 
 ## Android
 
+`mobile/android` holds a Capacitor 8 project (the Gradle project is in `mobile/android/android`).
+It serves the screens from `mobile/www` at `https://localhost`, which `/api/app` accepts
+(`app/api/app/route.ts`). Like the iPhone app it serves `index.html` for any address
+without a file extension, so a reload lands back where the player was
+(`lib/app-bundle/routes.ts`). It sells nothing: without the purchases plugin the screens
+get the no-selling flag (`app/layout.tsx`).
+
 ### Install the APK
 
-1. Copy `golf-ai-coach-1.0.0.apk` to the phone. It was built on 2026-11-26 into
+1. Copy `golf-ai-coach-<version>.apk` to the phone. Builds made on this PC are copied to
    `C:\Users\New Owner\Desktop\Golf AI Coach Android\`.
 2. Open it on the phone and allow "Install unknown apps" for the app you opened it with.
-3. Launch **GolfDoc**. The app opens without a browser bar once
-   `https://www.golfdoc.golf/.well-known/assetlinks.json` is live (it ships
-   in this repo under `public/.well-known/`). If you see a thin URL bar, that file or the
-   fingerprint in it doesn't match the key that signed the APK.
+3. Launch **GolfDoc**.
 
-Chrome (or another browser that supports TWAs, such as Edge or Samsung Internet) must be
-installed. If none is, the app falls back to a Custom Tab.
+It installs over the old website-window (TWA) app: same package, same key, higher
+`versionCode`.
 
 ### Signing key
 
@@ -80,44 +85,48 @@ Back that folder up. Updates to an installed app must be signed with the same ke
 
 ### Rebuild (Windows)
 
-You need Node, JDK 17+ (JDK 21 at `C:\Program Files\Java\jdk-21.0.10` works) and the
-Android SDK with build-tools 36.1.0.
+You need Node, JDK 21 (`C:\Program Files\Java\jdk-21.0.10`) and the Android SDK
+(`%LOCALAPPDATA%\Android\Sdk`, platform 36). Build the screens first, at the repository
+root, with the real Supabase values in `.env.local` (`ENABLE_DEMO_MODE=false`):
 
 ```powershell
-npm i -g @bubblewrap/cli
-cd mobile\android
-$env:BUBBLEWRAP_KEYSTORE_PASSWORD = "<password from README.txt>"
-$env:BUBBLEWRAP_KEY_PASSWORD = $env:BUBBLEWRAP_KEYSTORE_PASSWORD
-bubblewrap build --skipPwaValidation --signingKeyPath=C:\Users\NEWOWN~1\DOCUME~1\GOLFAI~1\GOLF-A~1.KEY
+npm ci; npm run build:app
 ```
 
-This writes `app-release-signed.apk` and `app-release-bundle.aab`. Both are git-ignored.
+Then copy them into the Android project and build. `gradlew` signs the release build
+when `GOLFDOC_KEYSTORE` is set, and leaves it unsigned otherwise.
 
-Before shipping an update, raise `appVersionCode` (and `appVersionName`) in
-`twa-manifest.json`, then run `bubblewrap update` before `bubblewrap build`.
+```powershell
+cd mobile\android; npm ci; npx cap sync android; cd android
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-21.0.10"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:JAVA_TOOL_OPTIONS = "-Djdk.net.unixdomain.tmpdir=C:\Temp"
+$env:GOLFDOC_KEYSTORE = "C:\Users\New Owner\Documents\Golf AI Coach signing\golf-ai-coach.keystore"
+$env:GOLFDOC_KEYSTORE_PASSWORD = "<password from README.txt>"
+.\gradlew.bat assembleRelease bundleRelease
+```
+
+This writes `app\build\outputs\apk\release\app-release.apk` and
+`app\build\outputs\bundle\release\app-release.aab`. Both are git-ignored.
+
+Before shipping an update, raise `versionCode` (and `versionName`) in
+`mobile/android/android/app/build.gradle`.
 
 Traps on this machine:
 
-- **Paths with spaces break Bubblewrap's signing step.** Set `jdkPath` in
-  `%USERPROFILE%\.bubblewrap\config.json` to the short path `C:/PROGRA~1/Java/JDK-21~1.10`,
-  and pass the keystore's short path as shown above.
-- **Bubblewrap rejects a standard SDK folder.** It wants `bin/` or `tools/` at the SDK
-  root, so point `androidSdkPath` at a folder of junctions: `bin` and `lib` linked to
-  `cmdline-tools\latest\{bin,lib}`, and `build-tools`, `platforms`, `platform-tools`,
-  `licenses` linked to the real SDK.
 - **Java fails with "Unable to establish loopback connection"** when the temp path is
-  long. Set `$env:JAVA_TOOL_OPTIONS = "-Djdk.net.unixdomain.tmpdir=C:\Temp"`, pointing at
-  any short folder that exists.
+  long (it is, under this app's sessions). `JAVA_TOOL_OPTIONS` above points it at
+  `C:\Temp`; any short folder that exists works.
+- Bubblewrap's traps (short paths for the JDK and keystore, a junction folder for the SDK)
+  no longer apply: Gradle handles the spaces in these paths. `%USERPROFILE%\.bubblewrap`
+  can be deleted.
 
 ### Google Play
 
-Upload `app-release-bundle.aab`. With Play App Signing (the default), Google re-signs the
-app with its own key. Copy the **app signing key** SHA-256 from Play Console → Setup → App
-signing into `public/.well-known/assetlinks.json` next to the current fingerprint, or the
-Play-installed app will show a URL bar.
-
-Moving to a custom domain: change `host` in `twa-manifest.json`, run `bubblewrap update`,
-rebuild, and serve the same `assetlinks.json` from the new domain.
+Upload `app-release.aab`. With Play App Signing (the default), Google re-signs the app
+with its own key; that's fine, nothing in the app checks it.
+`public/.well-known/assetlinks.json` only mattered to the old TWA app. Keep it while
+players may still have that version installed.
 
 ## iOS
 

@@ -1,0 +1,10 @@
+{
+  "name": "golf-ai-coach-android",
+  "private": true,
+  "description": "Capacitor Android app that serves the bundled screens in mobile/www. See mobile/README.md.",
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/cli": "8.6.3",
+    "@capacitor/core": "8.6.3"
+  }
+}

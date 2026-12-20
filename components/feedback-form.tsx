@@ -10,7 +10,8 @@ import { Button, Field, GroupLabel, Select, Textarea, chip } from "@/components/
 
 /** Which app this is, from the same signals as the store-app flag in app/layout.tsx. */
 function platform(): FeedbackPlatform {
-  if ("Capacitor" in window) return "ios";
+  const native = (window as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.();
+  if (native === "ios" || native === "android") return native;
   return document.documentElement.hasAttribute("data-store-app") ? "android" : "web";
 }
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's dark background, so launch and system bars never flash white. -->
+    <color name="launch">#141612</color>
+</resources>

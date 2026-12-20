@@ -1,0 +1,12 @@
+{
+  "appId": "com.golfaicoach.app",
+  "appName": "GolfDoc",
+  "webDir": "../www",
+  "backgroundColor": "#141612",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

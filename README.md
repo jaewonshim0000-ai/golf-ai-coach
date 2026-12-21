@@ -167,7 +167,6 @@ Profile settings are organized into collapsible sections with live summaries and
 | Strokes-gained breakdowns | No | Yes | Yes |
 | AI coach answers (Ask Coach) | 3 a day | 20 a day | 50 a day |
 | Personal drills | No | No | 20 a month |
-| On-course GPS | No | No | Coming soon |
 
 A personal drill is a new drill Claude Opus 5.5 designs for one Pro player from their rounds, swings, practice, notes and request (`lib/ai/personal-drill.ts`), with server-side refusal fallbacks on. Each new drill, and each change a player asks for, uses one; the count is taken when the drill is saved, so a failed attempt costs nothing. One costs about $0.15 in API use and takes 30–60 seconds.
 

@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { AiConsent } from "@/components/ai-consent";
@@ -11,7 +12,11 @@ import { simpleView } from "@/lib/simple-view";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await repo.currentUser();
-  if (!user) redirect("/login");
+  if (!user) {
+    // Back to the page they asked for once they have signed in.
+    const wanted = (await headers()).get("x-golfdoc-path");
+    redirect(wanted && wanted !== "/home" ? `/login?next=${encodeURIComponent(wanted)}` : "/login");
+  }
 
   const [profile, prices] = await Promise.all([repo.getProfile(user.id), planPrices()]);
   if (!profile) redirect("/onboarding");

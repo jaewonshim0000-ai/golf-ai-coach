@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { ChevronDown, Flag, Loader2, Plus, Trash2 } from "lucide-react";
 
 import { clearHoleAction, finishRoundAction, saveHoleShotsAction } from "@/app/actions";
 import { IDLE } from "@/lib/action-state";
 import { START_OPTIONS, optionFor, unitFor, type StartOption } from "@/lib/golf/hole-entry";
+import { NO_SIGNAL_NOTE, dropPending, keepPending, offlineOr, phoneStorage, readPending, sendPending } from "@/lib/rounds/pending-holes";
 import type { HoleSpec, Round, Shot } from "@/types/rounds";
 import { CLUB_LABELS, type Club } from "@/types/golf";
 import { cn, toParLabel } from "@/lib/utils";
@@ -39,6 +40,9 @@ function nextStart(previous: Row | undefined, par: number): StartOption {
 /** The club a shot needs asking for: the driver and putter rows already say it. */
 const asksClub = (start: StartOption) => start !== "tee_driver" && start !== "green";
 
+/** Holes saved on the phone without signal live under this name. */
+const PENDING = "shots";
+
 const strokesOf = (draft: HoleDraft) => draft.rows.length + draft.rows.reduce((sum, row) => sum + row.penalty, 0);
 
 export function HoleEntry({ round, holes, initialShots, bag }: { round: Round; holes: HoleSpec[]; initialShots: Shot[]; bag: Club[] }) {
@@ -46,6 +50,8 @@ export function HoleEntry({ round, holes, initialShots, bag }: { round: Round; h
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(0);
 
   const [saved, setSaved] = useState(() => {
     const byHole = new Map<number, HoleDraft>();
@@ -98,19 +104,57 @@ export function HoleEntry({ round, holes, initialShots, bag }: { round: Round; h
     }));
   }
 
+  const send = (holeNumber: number, hole: HoleDraft) =>
+    saveHoleShotsAction({
+      round_id: round.id,
+      hole_number: holeNumber,
+      par: hole.par,
+      rows: hole.rows.map((row) => ({ start: row.start, distance: Number(row.distance), penalty: row.penalty, club: asksClub(row.start) && row.club ? row.club : null })),
+    });
+
+  /** Upload holes kept on the phone without signal. How many are still waiting. */
+  async function upload(): Promise<number> {
+    const { refused, left } = await sendPending<HoleDraft>(phoneStorage(), PENDING, round.id, send);
+    setWaiting(left);
+    if (left === 0) setNotice(null);
+    if (refused[0]) setError(`Hole ${refused[0].hole}: ${refused[0].message}`);
+    return left;
+  }
+
+  // Holes kept without signal last time show as saved, and go up as soon as there is signal.
+  useEffect(() => {
+    const kept = readPending<HoleDraft>(phoneStorage(), PENDING, round.id);
+    if (kept.size) {
+      setSaved((current) => new Map([...current, ...kept]));
+      setWaiting(kept.size);
+      setNotice(NO_SIGNAL_NOTE);
+      void upload();
+    }
+    const online = () => void upload();
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per round screen
+  }, [round.id]);
+
   /** Save the hole on screen if it changed. False when it could not be saved. */
   async function saveHole(): Promise<boolean> {
     if (!dirty) return true;
-    const result = await saveHoleShotsAction({
-      round_id: round.id,
-      hole_number: hole.hole_number,
-      par: draft.par,
-      rows: draft.rows.map((row) => ({ start: row.start, distance: Number(row.distance), penalty: row.penalty, club: asksClub(row.start) && row.club ? row.club : null })),
-    });
+    const result = await offlineOr(send(hole.hole_number, draft));
+    if (result === "offline") {
+      // No signal: keep it on the phone and let the player play on.
+      keepPending(phoneStorage(), PENDING, round.id, hole.hole_number, draft);
+      setWaiting(readPending(phoneStorage(), PENDING, round.id).size);
+      setNotice(NO_SIGNAL_NOTE);
+      setSaved((current) => new Map(current).set(hole.hole_number, draft));
+      setDirty(false);
+      return true;
+    }
     if (!result.ok) {
       setError(result.message ?? "Could not save this hole.");
       return false;
     }
+    // An older copy kept without signal must not overwrite this one later.
+    dropPending(phoneStorage(), PENDING, round.id, hole.hole_number);
     setSaved((current) => new Map(current).set(hole.hole_number, draft));
     setDirty(false);
     return true;
@@ -130,11 +174,17 @@ export function HoleEntry({ round, holes, initialShots, bag }: { round: Round; h
   function clearHole() {
     if (!window.confirm(`Clear hole ${hole.hole_number}? Every shot on it is removed.`)) return;
     startTransition(async () => {
-      const result = await clearHoleAction({ round_id: round.id, hole_number: hole.hole_number });
+      const result = await offlineOr(clearHoleAction({ round_id: round.id, hole_number: hole.hole_number }));
+      if (result === "offline") {
+        setError("No signal. Clear this hole once you're back online.");
+        return;
+      }
       if (!result.ok) {
         setError(result.message ?? "Could not clear this hole.");
         return;
       }
+      dropPending(phoneStorage(), PENDING, round.id, hole.hole_number);
+      setWaiting(readPending(phoneStorage(), PENDING, round.id).size);
       setSaved((current) => {
         const next = new Map(current);
         next.delete(hole.hole_number);
@@ -149,11 +199,16 @@ export function HoleEntry({ round, holes, initialShots, bag }: { round: Round; h
   function finish() {
     startTransition(async () => {
       if (!(await saveHole())) return;
+      if ((await upload()) > 0) {
+        setError("Some holes are still on this phone. Finish the round once you're back online.");
+        return;
+      }
       const form = new FormData();
       form.set("round_id", round.id);
-      // Redirects to the round summary when it works.
-      const result = await finishRoundAction(IDLE, form);
-      if (result && !result.ok) setError(result.message ?? "Could not finish the round.");
+      // Redirects to the round summary when it works, so an empty answer is fine.
+      const result = await offlineOr(finishRoundAction(IDLE, form));
+      if (result === "offline") setError("No signal. Finish the round once you're back online.");
+      else if (result && !result.ok) setError(result.message ?? "Could not finish the round.");
     });
   }
 
@@ -348,6 +403,11 @@ export function HoleEntry({ round, holes, initialShots, bag }: { round: Round; h
         {error ? (
           <p role="alert" className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">
             {error}
+          </p>
+        ) : null}
+        {notice && waiting > 0 ? (
+          <p role="status" className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
+            {notice} ({waiting} hole{waiting === 1 ? "" : "s"} waiting)
           </p>
         ) : null}
 

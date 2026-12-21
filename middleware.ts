@@ -14,7 +14,13 @@ import { serverClient, supabaseConfigured } from "@/lib/db/supabase";
 export async function middleware(request: NextRequest) {
   if (!supabaseConfigured()) return NextResponse.next();
 
-  let response = NextResponse.next({ request });
+  // The page asked for, so the app can send a signed-out player back to it after sign-in.
+  const forward = () => {
+    const headers = new Headers(request.headers);
+    headers.set("x-golfdoc-path", request.nextUrl.pathname + request.nextUrl.search);
+    return NextResponse.next({ request: { headers } });
+  };
+  let response = forward();
   const supabase = serverClient({
     getAll: () => request.cookies.getAll(),
     set: (name, value, options) => {
@@ -22,7 +28,7 @@ export async function middleware(request: NextRequest) {
     },
     setAll: (values) => {
       for (const { name, value } of values) request.cookies.set(name, value);
-      response = NextResponse.next({ request });
+      response = forward();
       for (const { name, value, options } of values) response.cookies.set(name, value, options);
     },
   });

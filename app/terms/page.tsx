@@ -36,7 +36,6 @@ export default function TermsPage() {
             <strong>Pro</strong> includes everything in Premium, {LIMITS.pro.swing} swing analyses a month, unlimited rounds
             and {LIMITS.pro.drill} personal drills a month. Each new personal drill, and each change you ask for to one,
             uses one. Personal drills are written by AI from your data: use your judgment, and stop any drill that hurts.
-            On-course GPS will be part of Pro when it is ready.
           </li>
           <li>Every plan includes a daily number of AI coach answers, shown under Plan in your profile.</li>
           <li>

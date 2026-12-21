@@ -1,6 +1,10 @@
 /* eslint-disable @next/next/no-img-element -- the landing art is static, pre-sized PNGs in /public/landing */
 import Link from "next/link";
 
+import { ASK_PER_DAY } from "@/lib/billing/plans";
+import { PRACTICE_TESTS } from "@/lib/practice/tests";
+import { SG_CATEGORIES } from "@/types/golf";
+
 import { serif } from "./fonts";
 import "./landing.css";
 
@@ -19,10 +23,11 @@ const POSES = [
   ["finish", "Finish", "w-[84px]"],
 ] as const;
 
+// What a new player gets, counted from the app itself so it stays true.
 const STATS = [
-  ["2", "ways to log a round"],
-  ["10", "recent rounds read"],
-  ["1", "priority, worst first"],
+  [String(SG_CATEGORIES.length), "parts of your game measured"],
+  [String(PRACTICE_TESTS.length), "practice tests to fix them"],
+  [String(ASK_PER_DAY.free), "free coach answers a day"],
 ] as const;
 
 const em = "font-[family-name:var(--font-serif)] italic";

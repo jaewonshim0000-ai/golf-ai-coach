@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
+import { AuthHeading } from "@/components/auth/heading";
 import { SignupForm } from "@/components/auth/signup-form";
 import { serif } from "@/components/landing/fonts";
 import "@/components/landing/landing.css";
@@ -67,10 +68,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
 
         <main className="flex items-center justify-center rounded-[32px] bg-white px-5 py-8 text-[#141612] lg:rounded-[40px] lg:p-12">
           <div className="su-sheet flex w-full max-w-[440px] flex-col gap-3.5">
-            <h2 className="mb-2.5 flex flex-col font-normal">
-              <span className="text-[34px] leading-[1.05] tracking-[-0.025em] lg:text-[40px]">Create your</span>
-              <span className={`${em} text-[48px] leading-[0.95] lg:text-[56px]`}>account</span>
-            </h2>
+            <AuthHeading plain="Create your" accent="account" />
             {plan ? (
               <p className="flex items-center gap-3 rounded-[20px] bg-[#23271F] px-4 py-3.5 text-[14px] leading-[1.45] text-[#DADDD2]">
                 <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#E8C547]" />

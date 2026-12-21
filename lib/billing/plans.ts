@@ -19,7 +19,7 @@ export const PLAN_NAMES: Record<Plan, string> = { free: "Free", premium: "Premiu
 
 /** Strokes gained comes with every paid plan. */
 export const hasStrokesGained = (plan: Plan) => plan !== "free";
-/** Personal drills, and on-course GPS when it ships, are Pro's own. */
+/** Personal drills are Pro's own. */
 export const isPro = (plan: Plan) => plan === "pro";
 
 /** SQLSTATE the usage trigger raises; its message is written for the player. */
@@ -132,7 +132,6 @@ export const FEATURES: ({ label: string } & Record<Plan, string | null>)[] = [
   { label: "Strokes-gained breakdown", free: null, premium: "Included", pro: "Included" },
   { label: "Practice plans and tests", free: "Unlimited", premium: "Unlimited", pro: "Unlimited" },
   { label: "Personal drills, made for you", free: null, premium: null, pro: perMonth(LIMITS.pro.drill) },
-  { label: "On-course GPS", free: null, premium: null, pro: "Coming soon" },
 ];
 
 /** A plan's price as Stripe charges it, ready to show: amount "$9.99", interval "month". */

@@ -54,8 +54,8 @@ export const viewport: Viewport = {
 
 /**
  * Flags the store apps before first paint, so `.web-only` purchase buttons
- * never flash. Android's TWA opens with an android-app:// referrer, the iOS
- * shell injects window.Capacitor; sessionStorage keeps the flag for the rest
+ * never flash. Both Capacitor shells inject window.Capacitor (the old
+ * Android TWA opened with an android-app:// referrer); sessionStorage keeps the flag for the rest
  * of the app's session, which the website in a browser tab never shares.
  *
  * The iPhone app sells with Apple In-App Purchase once it has the purchases

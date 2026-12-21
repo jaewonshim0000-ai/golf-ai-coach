@@ -1,5 +1,3 @@
-import { cookies } from "next/headers";
-import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { HandicapEntry, PlayerProfile, User } from "../../types/player";
@@ -15,7 +13,8 @@ import type {
 } from "../../types/practice";
 import { DRILLS } from "../seed/drills";
 import { cleanDrillPriorities } from "../practice/drill-priorities";
-import { serverClient, serviceClient, supabaseConfigured } from "./supabase";
+import { serviceClient, supabaseConfigured } from "./supabase";
+import { dbClient } from "./client";
 import { isOwner, type Feedback } from "../feedback";
 import { privateVideoPath } from "../video-upload";
 import type { PoseModel } from "../golf/pose";
@@ -48,8 +47,7 @@ async function client(): Promise<SupabaseClient | null> {
     if (mode() !== "demo") throw new Error("Connect Supabase before saving player data.");
     return null;
   }
-  const cookieStore = await cookies();
-  return serverClient(cookieStore);
+  return dbClient();
 }
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null; status?: number }, what: string): T {
@@ -958,7 +956,7 @@ export async function saveSwingModel(
   keepRevision = false,
 ): Promise<void> {
   const sb = await client();
-  const stored = compactMotionModel(keepRevision ? model : { ...model, revision: randomUUID() });
+  const stored = compactMotionModel(keepRevision ? model : { ...model, revision: crypto.randomUUID() });
   // The view is detected from the video, so the swing row follows its review.
   const view = model.cameraAngle === "face_on" || model.cameraAngle === "down_the_line" ? { camera_angle: model.cameraAngle } : {};
   if (!sb) {

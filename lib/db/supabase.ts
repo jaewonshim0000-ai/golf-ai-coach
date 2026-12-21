@@ -25,8 +25,17 @@ export function serviceClient(): SupabaseClient | null {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+let appClient: SupabaseClient | undefined;
+
 export function browserClient(): SupabaseClient | null {
   if (!url || !anonKey) return null;
+  // The phone app has no server to share cookies with (and capacitor:// pages
+  // keep none), so it holds its session in local storage and refreshes it itself.
+  if (process.env.NEXT_PUBLIC_APP_BUNDLE === "1") {
+    return (appClient ??= createClient(url, anonKey, {
+      auth: { storage: localStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    }));
+  }
   return createBrowserClient(url, anonKey);
 }
 

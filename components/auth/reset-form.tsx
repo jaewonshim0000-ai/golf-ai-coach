@@ -41,7 +41,8 @@ export function ResetForm({ mode }: { mode: "request" | "confirm" }) {
       if (mode === "request") {
         const email = String(data.get("email") ?? "").trim();
         const { error: sendError } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/auth/callback?next=/reset/confirm`,
+          // The phone app has no address of its own for the email link; the website takes it.
+          redirectTo: `${process.env.NEXT_PUBLIC_APP_BUNDLE === "1" ? process.env.NEXT_PUBLIC_APP_SERVER || "https://www.golfdoc.golf" : window.location.origin}/auth/callback?next=/reset/confirm`,
         });
         if (sendError) throw sendError;
         setNotice("If that address has an account, a reset link is on its way.");

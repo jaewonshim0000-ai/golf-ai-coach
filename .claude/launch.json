@@ -4,11 +4,21 @@
     {
       "name": "golf-ai-coach",
       "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "run",
-        "dev"
-      ],
+      "runtimeArgs": ["run", "dev"],
       "port": 3000
+    },
+    {
+      "name": "golf-demo-server",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000,
+      "env": { "NEXT_PUBLIC_SUPABASE_URL": "", "NEXT_PUBLIC_SUPABASE_ANON_KEY": "", "ENABLE_DEMO_MODE": "true" }
+    },
+    {
+      "name": "phone-app",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/serve-app.mjs", "4100"],
+      "port": 4100
     }
   ]
 }

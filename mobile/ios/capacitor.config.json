@@ -1,11 +1,6 @@
 {
   "appId": "com.golfaicoach.app",
   "appName": "GolfDoc",
-  "webDir": "www",
-  "backgroundColor": "#141612",
-  "server": {
-    "url": "https://www.golfdoc.golf/home",
-    "errorPath": "index.html",
-    "allowNavigation": ["golfdoc.golf", "*.golfdoc.golf"]
-  }
+  "webDir": "../www",
+  "backgroundColor": "#141612"
 }

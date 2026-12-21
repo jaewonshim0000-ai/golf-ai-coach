@@ -4,8 +4,7 @@ import { buildPlan } from "@/lib/practice/plan";
 import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
 import { asDrill, isPersonalDrillId } from "@/lib/practice/personal-drill";
 import { PRACTICE_TEST_IDS, practiceTest, scoreTest, testItem } from "@/lib/practice/tests";
-import { cookies } from "next/headers";
-import { serverClient } from "@/lib/db/supabase";
+import { dbClient } from "@/lib/db/client";
 import { privateVideoPath } from "@/lib/video-upload";
 
 import { revalidatePath } from "next/cache";
@@ -729,7 +728,7 @@ export async function createSwingSessionAction(
     if (repo.mode() === "supabase") {
       const path = privateVideoPath(parsed.data.video_url ?? "", user.id);
       if (!path) return { ok: false, message: "Upload a video to your account before saving." };
-      const sb = serverClient(await cookies())!;
+      const sb = (await dbClient())!;
       const { error } = await sb.storage.from("swing-videos").createSignedUrl(path, 60);
       if (error) return { ok: false, message: "The video upload could not be verified. Please try again." };
     }

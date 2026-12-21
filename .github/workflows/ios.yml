@@ -1,12 +1,12 @@
 name: iOS shell
 
 # Builds the Capacitor iOS project in mobile/ios for real iPhones, unsigned,
-# and keeps it as a downloadable .ipa. Sideloadly (free Apple ID) or Xcode
+# with the app's screens bundled in, and keeps it as a downloadable .ipa. Sideloadly (free Apple ID) or Xcode
 # signs it at install time; see mobile/README.md. Runs when mobile/ios
 # changes, or by hand from Actions.
 on:
   pull_request:
-    paths: ["mobile/ios/**", ".github/workflows/ios.yml"]
+    paths: ["mobile/ios/**", "scripts/build-app.ts", "lib/app-bundle/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
 
 jobs:
@@ -20,6 +20,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The app's screens: the website's pages built as static files into mobile/www
+      # (scripts/build-app.ts). The public keys come from the repository's Actions variables.
+      - name: Build the app's screens
+        working-directory: .
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_REVENUECAT_IOS_KEY: ${{ vars.NEXT_PUBLIC_REVENUECAT_IOS_KEY }}
+          NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          NEXT_PUBLIC_AI_MODEL: ${{ vars.NEXT_PUBLIC_AI_MODEL }}
+        run: |
+          [ -n "$NEXT_PUBLIC_SUPABASE_URL" ] && [ -n "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ] || { echo "::error::Add the NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY Actions variables first (mobile/README.md)"; exit 1; }
+          npm ci
+          npm run build:app
       - run: npm ci
       - run: npx cap sync ios
       - run: >

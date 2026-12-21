@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ArrowLeft, ChevronDown, Pencil } from "lucide-react";
 
-import { ReadoutSkeleton, SourceBadge } from "@/components/dashboard/sections";
+import { ReadoutSkeleton } from "@/components/dashboard/sections";
+import { RoundReadout } from "@/components/readouts";
 import { DeleteRoundButton } from "@/components/rounds/delete-round";
 import { RoundAnalysisToggle } from "@/components/rounds/round-analysis-toggle";
 import { DrillPicks } from "@/components/practice/drill-picks";
@@ -33,9 +33,6 @@ import { baselineForHandicap, getBaseline, rebaseRound } from "@/lib/golf/baseli
 import { BaselinePicker } from "@/components/stats/baseline-picker";
 import { UpgradePrompt } from "@/components/billing/plan";
 import { hasStrokesGained } from "@/lib/billing/plans";
-import { summarizeRound as narrateRound } from "@/lib/ai/insights";
-import { getProvider } from "@/lib/ai/provider";
-import { cachedCoach } from "@/lib/ai/reconstruction-coach";
 import * as repo from "@/lib/db/repo";
 import { plainStrokes, simpleView } from "@/lib/simple-view";
 import { cn, formatDate, signed, toParLabel } from "@/lib/utils";
@@ -236,7 +233,7 @@ export default async function RoundDetailPage({
             ) : null}
 
             <Suspense fallback={<ReadoutSkeleton title="Round read-out" />}>
-              <RoundReadout owner={user.id} stats={tourStats} holes={holes} />
+              <RoundReadout owner={user.id} roundId={round.id} stats={tourStats} holes={holes} />
             </Suspense>
           </div>
 
@@ -412,54 +409,6 @@ export default async function RoundDetailPage({
         </Card>
       ) : null}
     </div>
-  );
-}
-
-/** Streamed, so the round's numbers never wait for Claude; the same round reads the same until it changes. */
-async function RoundReadout({ owner, stats, holes }: {
-  owner: string;
-  stats: Parameters<typeof narrateRound>[0];
-  holes: Parameters<typeof narrateRound>[1];
-}) {
-  const fingerprint = createHash("sha256").update(JSON.stringify(["round_summary", getProvider().model, stats, holes])).digest("hex");
-  const narrative = await cachedCoach(owner, fingerprint, () => narrateRound(stats, holes));
-  return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between gap-3">
-        <CardTitle>Round read-out</CardTitle>
-        <SourceBadge source={narrative.source} note={narrative.note} />
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <p className="text-sm font-medium">{narrative.data.headline}</p>
-        {narrative.data.what_went_well.length > 0 ? (
-          <div>
-            <p className="dsp text-[10px] font-medium tracking-[0.17em] text-good">
-              What went well
-            </p>
-            <ul className="mt-1 space-y-1 text-sm text-fg-muted">
-              {narrative.data.what_went_well.map((line, index) => (
-                <li key={index}>{line}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        {narrative.data.what_cost_you.length > 0 ? (
-          <div>
-            <p className="dsp text-[10px] font-medium tracking-[0.17em] text-bad">
-              What cost you
-            </p>
-            <ul className="mt-1 space-y-1 text-sm text-fg-muted">
-              {narrative.data.what_cost_you.map((line, index) => (
-                <li key={index}>{line}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        <p className="border-t border-border pt-3 text-sm leading-relaxed text-fg-muted">
-          {narrative.data.takeaway}
-        </p>
-      </CardContent>
-    </Card>
   );
 }
 

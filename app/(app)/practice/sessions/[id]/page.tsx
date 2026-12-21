@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ArrowLeft } from "lucide-react";
 
-import { ReadoutSkeleton, SourceBadge } from "@/components/dashboard/sections";
+import { ReadoutSkeleton } from "@/components/dashboard/sections";
+import { SessionReadout } from "@/components/readouts";
 import { DispersionSummary } from "@/components/practice/dispersion-summary";
 import { SessionRunner } from "@/components/practice/session-runner";
 import { DeletePracticeSessionButton } from "@/components/practice/delete-session";
@@ -18,13 +18,9 @@ import {
   HeroPill,
   PageHero,
 } from "@/components/ui/primitives";
-import { summarizePracticeSession } from "@/lib/ai/insights";
-import { getProvider } from "@/lib/ai/provider";
-import { cachedCoach } from "@/lib/ai/reconstruction-coach";
+import { practiceContext, practiceReadoutInput } from "@/lib/practice/readout-input";
 import * as repo from "@/lib/db/repo";
-import { practiceTrends } from "@/lib/analytics/practice-progress";
 import { loadPlayerState } from "@/lib/player-state";
-import { asDrill } from "@/lib/practice/personal-drill";
 import { formatDate } from "@/lib/utils";
 import { labelize } from "@/types/golf";
 
@@ -47,9 +43,8 @@ export default async function PracticeSessionPage({
   ]);
   if (!bundle) notFound();
   // The player's own drills run and read out like library drills.
-  const mine = personal.map(asDrill);
-  const drills = [...state.drills, ...mine];
-  const trends = [...state.practiceTrends, ...practiceTrends(state.drillAttempts, mine)];
+  const context = practiceContext(state, personal);
+  const { drills, trends } = context;
 
   return (
     <div className="space-y-5">
@@ -84,18 +79,7 @@ export default async function PracticeSessionPage({
           reflection, and never redraws above the drill while balls are logged. */}
       {bundle.session.status === "complete" ? (
         <Suspense fallback={<ReadoutSkeleton title="Session read-out" />}>
-          <SessionReadout
-            owner={user.id}
-            input={{
-              session: bundle.session,
-              attempts: bundle.attempts,
-              drills,
-              trends,
-              earlierSessions: state.practiceSessions.filter((session) =>
-                session.status === "complete" && session.id !== bundle.session.id &&
-                (session.completed_at ?? "") < (bundle.session.completed_at ?? "")).length,
-            }}
-          />
+          <SessionReadout owner={user.id} sessionId={bundle.session.id} input={practiceReadoutInput(bundle, state, context)} />
         </Suspense>
       ) : null}
 
@@ -121,51 +105,5 @@ export default async function PracticeSessionPage({
         </Card>
       ) : null}
     </div>
-  );
-}
-
-/** Streamed, so the drills never wait for Claude; the same session reads the same until it changes. */
-async function SessionReadout({ owner, input }: {
-  owner: string;
-  input: Parameters<typeof summarizePracticeSession>[0];
-}) {
-  // Drills are reference data shipped with the app, so they stay out of the key.
-  const fingerprint = createHash("sha256")
-    .update(JSON.stringify(["practice_summary", getProvider().model, input.session, input.attempts, input.trends, input.earlierSessions]))
-    .digest("hex");
-  const summary = await cachedCoach(owner, fingerprint, () => summarizePracticeSession(input));
-  return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between gap-3">
-        <CardTitle>Session read-out</CardTitle>
-        <SourceBadge source={summary.source} note={summary.note} />
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <p className="text-sm font-medium">{summary.data.headline}</p>
-        {summary.data.results.length > 0 ? (
-          <ul className="space-y-1 text-sm text-fg-muted">
-            {summary.data.results.map((line, index) => (
-              <li key={index}>{line}</li>
-            ))}
-          </ul>
-        ) : null}
-        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-          <Badge
-            tone={
-              summary.data.verdict === "improving"
-                ? "good"
-                : summary.data.verdict === "not_transferring"
-                  ? "bad"
-                  : summary.data.verdict === "holding"
-                    ? "warn"
-                    : "neutral"
-            }
-          >
-            {summary.data.verdict.replace(/_/g, " ")}
-          </Badge>
-          <p className="text-sm text-fg-muted">{summary.data.next_step}</p>
-        </div>
-      </CardContent>
-    </Card>
   );
 }

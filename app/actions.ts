@@ -8,6 +8,7 @@ import { dbClient } from "@/lib/db/client";
 import { privateVideoPath } from "@/lib/video-upload";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
@@ -17,7 +18,7 @@ import type { Club } from "@/types/golf";
 import type { HoleStat } from "@/types/rounds";
 import { ASK_IDLE, askCoach, type AskState } from "@/lib/ai/ask";
 import { askLimitMessage, isPro, NEXT_PLAN } from "@/lib/billing/plans";
-import { feedbackSchema } from "@/lib/feedback";
+import { emailOwner, feedbackSchema } from "@/lib/feedback";
 import { METRICS_BY_ID } from "@/lib/golf/swing-metrics";
 import { reviewFaceOn } from "@/lib/golf/face-on-review";
 import { buildVideoModel } from "@/lib/golf/video-review";
@@ -1013,6 +1014,8 @@ export async function sendFeedbackAction(_prev: ActionState, formData: FormData)
   } catch (error) {
     return asError(error);
   }
+  // Once the player has their answer: the email is a nudge, the inbox is the record.
+  after(() => emailOwner(parsed.data, user));
   revalidatePath("/feedback");
   return { ok: true, message: "Thanks. It's in our inbox, and we read every message." };
 }

@@ -92,6 +92,10 @@ export default function PrivacyPage() {
             Your browser downloads these files from them, so they see your IP address. Your video is never sent to them.
           </li>
           <li>
+            <strong>Resend</strong> delivers an email to us when you send feedback, with your message, your name and email,
+            and which app you used, so we can read it and reply.
+          </li>
+          <li>
             <strong>Sentry</strong>, when switched on, receives error reports (what failed, on which page, in which browser)
             so we can fix problems. We set it not to collect your name or email.
           </li>

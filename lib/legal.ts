@@ -8,7 +8,7 @@ export const LEGAL = {
   // The owner is moving in early 2027; update the address then.
   address: "198 Crescent Moon, California, USA",
   contact: "jaewonshim0000@gmail.com",
-  updated: "December 10, 2026",
+  updated: "December 20, 2026",
   /** Players younger than this may not create an account. */
   minAge: 16,
   jurisdiction: "the laws of the State of California, USA, and any dispute goes to the state or federal courts in California",

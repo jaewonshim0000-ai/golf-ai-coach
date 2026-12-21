@@ -45,8 +45,53 @@ export const feedbackSchema = z.object({
   platform: z.enum(["web", "ios", "android"]).catch("web"),
 });
 
-/** The owner's address(es) from ADMIN_EMAILS (comma-separated): only they open /inbox. */
+/** The owner's address(es) from ADMIN_EMAILS (comma-separated). */
+function owners(): string[] {
+  return (process.env.ADMIN_EMAILS ?? "").split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean);
+}
+
+/** Only the owner opens /inbox. */
 export function isOwner(email: string | null | undefined): boolean {
-  const owners = (process.env.ADMIN_EMAILS ?? "").split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean);
-  return Boolean(email) && owners.includes(email!.toLowerCase());
+  return Boolean(email) && owners().includes(email!.toLowerCase());
+}
+
+const PLATFORMS: Record<FeedbackPlatform, string> = { web: "the website", ios: "the iPhone app", android: "the Android app" };
+
+/**
+ * Email the owner about new feedback through Resend (RESEND_API_KEY). Plain
+ * text, so nothing a player types can become markup; Reply goes to the
+ * player. Skips without a key or ADMIN_EMAILS, and never throws: the message
+ * is already saved in the inbox either way.
+ */
+export async function emailOwner(
+  item: Pick<Feedback, "area" | "kind" | "message" | "platform">,
+  sender: { email: string; name: string | null },
+): Promise<void> {
+  const key = process.env.RESEND_API_KEY;
+  const to = owners();
+  if (!key || to.length === 0) return;
+  const site = process.env.NEXT_PUBLIC_APP_SERVER || "https://www.golfdoc.golf";
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        // Until golfdoc.golf is verified in Resend, its test sender reaches only the Resend account's own address.
+        from: process.env.FEEDBACK_EMAIL_FROM || "GolfDoc <onboarding@resend.dev>",
+        to,
+        reply_to: sender.email,
+        subject: `Feedback: ${FEEDBACK_KINDS[item.kind]} (${FEEDBACK_AREAS[item.area]})`,
+        text: [
+          item.message,
+          "",
+          `From ${sender.name ? `${sender.name} <${sender.email}>` : sender.email} on ${PLATFORMS[item.platform]}.`,
+          `Reply to this email to answer them, or mark it done in the inbox: ${site}/inbox`,
+        ].join("\n"),
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) console.error("emailOwner", response.status, await response.text());
+  } catch (error) {
+    console.error("emailOwner", error);
+  }
 }

@@ -46,7 +46,8 @@ public values that the website already ships:
 
 - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (required)
 - `NEXT_PUBLIC_REVENUECAT_IOS_KEY` (App Store purchases)
-- `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_AI_MODEL` (optional; the model defaults to the server's default)
+- `NEXT_PUBLIC_AI_MODEL` (must equal `AI_MODEL` in Vercel, or the app misses saved coaching)
+- `NEXT_PUBLIC_SENTRY_DSN` (optional)
 
 | | How | Why |
 |---|---|---|

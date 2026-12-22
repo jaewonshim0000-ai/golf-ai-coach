@@ -21,6 +21,11 @@ golf,swing,analyzer,handicap,strokes gained,scorecard,practice,drills,coach,trac
 
 **Description (4000 max):** the same text as Google Play's full description in `mobile/android/store/listing.md`.
 
+**What's New in 1.0.1** (required for every update):
+- GolfDoc's screens are now built into the app instead of loading from the web.
+- Lose signal on the course? Holes you enter are saved on your phone and upload when you're back online.
+- Refreshed sign-in and password reset screens.
+
 **Support URL:** `https://<domain>/support` (the Help page: the support email from `lib/legal.ts`, plus answers on swings, passwords, AI coaching, data export and account deletion).
 **Privacy Policy URL:** `https://<domain>/privacy`
 **Copyright:** 2026 [Company legal name]

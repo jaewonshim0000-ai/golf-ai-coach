@@ -2,8 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
+import { AuthHeading } from "@/components/auth/heading";
 import { ResetForm } from "@/components/auth/reset-form";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/primitives";
+import { authLink } from "@/components/auth/styles";
 import { mode } from "@/lib/db/repo";
 
 export const metadata: Metadata = { title: "Reset password" };
@@ -14,21 +15,15 @@ export default function ResetPage() {
   if (mode() === "demo") redirect("/home");
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Reset your password</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-xs leading-relaxed text-fg-muted">
-          We will email you a link. Open it on this device and you can set a new password.
-        </p>
-        <ResetForm mode="request" />
-        <p className="text-center text-xs text-fg-muted">
-          <Link href="/login" className="text-accent hover:underline">
-            Back to sign in
-          </Link>
-        </p>
-      </CardContent>
-    </Card>
+    <>
+      <AuthHeading plain="Reset your" accent="password" />
+      <p className="text-[15px] leading-relaxed text-[#62665E]">
+        We will email you a link. Open it on this device and you can set a new password.
+      </p>
+      <ResetForm mode="request" />
+      <p className="text-center text-[14px] text-[#62665E]">
+        <Link href="/login" className={authLink}>Back to sign in</Link>
+      </p>
+    </>
   );
 }

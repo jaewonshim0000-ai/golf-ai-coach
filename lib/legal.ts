@@ -7,7 +7,11 @@ export const LEGAL = {
   company: "GolfDoc",
   // The owner is moving in early 2027; update the address then.
   address: "198 Crescent Moon, California, USA",
-  contact: "jaewonshim0000@gmail.com",
+  /*
+    Where players write to. Set NEXT_PUBLIC_SUPPORT_EMAIL (for example
+    support@golfdoc.golf) to keep the owner's personal address off the site.
+  */
+  contact: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "jaewonshim0000@gmail.com",
   updated: "December 10, 2026",
   /** Players younger than this may not create an account. */
   minAge: 16,

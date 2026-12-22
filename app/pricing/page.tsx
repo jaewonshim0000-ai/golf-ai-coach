@@ -185,7 +185,6 @@ function PlanCard({ plan, price, billing }: { plan: Plan; price: Price | null; b
           </li>
         ))}
       </ul>
-      {plan === "pro" ? <p className={`-mt-3 text-[13px] ${look.muted}`}>On-course GPS is coming soon to Pro.</p> : null}
       <Action plan={plan} billing={billing} />
     </article>
   );

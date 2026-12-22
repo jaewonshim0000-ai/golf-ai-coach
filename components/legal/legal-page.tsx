@@ -30,7 +30,7 @@ export function LegalPage({ title, legal = true, children }: { title: string; le
         {children}
       </div>
       <p className="border-t border-border pt-4 text-[13px] text-fg-muted">
-        Questions? Write to <a href={`mailto:${LEGAL.contact}`}>{LEGAL.contact}</a>. See also the{" "}
+        Questions? See <Link href="/support#contact" className="font-semibold text-accent underline underline-offset-2">Help</Link>. See also the{" "}
         <Link href="/privacy" className="font-semibold text-accent underline underline-offset-2">Privacy policy</Link> and the{" "}
         <Link href="/terms" className="font-semibold text-accent underline underline-offset-2">Terms of service</Link>.
       </p>

@@ -7,10 +7,7 @@ import { ArrowRight, Loader2 } from "lucide-react";
 
 import { browserClient } from "@/lib/db/supabase";
 import { LEGAL } from "@/lib/legal";
-
-const field =
-  "h-[58px] w-full rounded-[20px] border-[1.5px] border-transparent bg-[#F4F3EF] px-5 text-[17px] text-[#141612] focus:border-[#141612] focus:bg-white";
-const label = "text-[13px] font-medium text-[#62665E]";
+import { authError, authField as field, authLabel as label, authNotice } from "./styles";
 
 /** Email + password sign-up against Supabase, in the create-account design. */
 export function SignupForm({ wantsPremium = false }: { wantsPremium?: boolean }) {
@@ -124,8 +121,8 @@ export function SignupForm({ wantsPremium = false }: { wantsPremium?: boolean })
         </span>
       </label>
 
-      {error ? <p role="alert" className="rounded-[16px] bg-[#FBE9E5] px-4 py-3 text-[14px] text-[#9A2B1B]">{error}</p> : null}
-      {notice ? <p role="status" className="rounded-[16px] bg-[#EEF3E4] px-4 py-3 text-[14px] text-[#3F5A1A]">{notice}</p> : null}
+      {error ? <p role="alert" className={authError}>{error}</p> : null}
+      {notice ? <p role="status" className={authNotice}>{notice}</p> : null}
 
       <button
         type="submit"

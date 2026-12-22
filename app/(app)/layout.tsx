@@ -8,10 +8,15 @@ import { getProvider } from "@/lib/ai/provider";
 import { planPrices } from "@/lib/billing/stripe";
 import * as repo from "@/lib/db/repo";
 import { simpleView } from "@/lib/simple-view";
+import { wantedPage } from "@/lib/wanted-page";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await repo.currentUser();
-  if (!user) redirect("/login");
+  if (!user) {
+    // Back to the page they asked for once they have signed in.
+    const wanted = await wantedPage();
+    redirect(wanted && wanted !== "/home" ? `/login?next=${encodeURIComponent(wanted)}` : "/login");
+  }
 
   const [profile, prices] = await Promise.all([repo.getProfile(user.id), planPrices()]);
   if (!profile) redirect("/onboarding");

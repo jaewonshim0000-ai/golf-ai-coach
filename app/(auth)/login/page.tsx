@@ -3,13 +3,15 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
 import { AuthForm } from "@/components/auth/auth-form";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/primitives";
+import { AuthHeading } from "@/components/auth/heading";
+import { authLink } from "@/components/auth/styles";
 import { mode } from "@/lib/db/repo";
+import { safeNext } from "@/lib/safe-next";
 
 export const metadata: Metadata = { title: "Sign in" };
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
   if (mode() === "setup") redirect("/setup");
   if (mode() === "demo") redirect("/home");
   const search = await searchParams;
@@ -18,24 +20,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     : null;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Sign in</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <AuthForm initialError={initialError} />
-        <p className="text-center text-xs text-fg-muted">
-          No account yet?{" "}
-          <Link href="/signup" className="text-accent hover:underline">
-            Create one
-          </Link>
-        </p>
-        <p className="text-center text-xs text-fg-muted">
-          <Link href="/reset" className="text-accent hover:underline">
-            Forgot your password?
-          </Link>
-        </p>
-      </CardContent>
-    </Card>
+    <>
+      <AuthHeading plain="Sign in to" accent="GolfDoc" />
+      <AuthForm initialError={initialError} next={safeNext(search.next)} />
+      <p className="text-center text-[14px] text-[#62665E]">
+        <Link href="/reset" className={authLink}>Forgot your password?</Link>
+      </p>
+      <p className="text-center text-[14px] text-[#62665E]">
+        No account yet? <Link href="/signup" className={authLink}>Create one</Link>
+      </p>
+    </>
   );
 }

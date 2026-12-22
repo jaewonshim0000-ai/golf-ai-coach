@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, Minus, Plus } from "lucide-react";
 
 import { clearHoleAction, finishScorecardAction, saveHoleAction } from "@/app/actions";
-import { IDLE } from "@/lib/action-state";
+import { IDLE, type ActionState } from "@/lib/action-state";
+import { NO_SIGNAL_NOTE, dropPending, keepPending, offlineOr, phoneStorage, readPending, sendPending } from "@/lib/rounds/pending-holes";
 import { canFinishScorecard, lineFromStat } from "@/lib/analytics/classic";
 import type { HoleSpec, HoleStat, Round } from "@/types/rounds";
 import { cn, signed } from "@/lib/utils";
@@ -39,6 +40,9 @@ function toParTone(toPar: number): string {
   return "text-fg";
 }
 
+/** Holes saved on the phone without signal live under this name. */
+const PENDING = "card";
+
 type Draft = { score: number; putts: number; fairway: HoleStat["fairway"]; penalties: number; sand: boolean };
 
 function draftFor(stat: HoleStat | null | undefined, hole: HoleSpec): Draft {
@@ -62,7 +66,38 @@ export function ScorecardEntry({ round, holes }: { round: Round; holes: HoleSpec
   const [draft, setDraft] = useState<Draft>(() => draftFor(stats[index], hole));
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
-  const [finishState, finishAction, finishing] = useActionState(finishScorecardAction, IDLE);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(0);
+  const [finishState, finishAction, finishing] = useActionState(async (previous: ActionState, form: FormData) => {
+    const result = await offlineOr(finishScorecardAction(previous, form));
+    return result === "offline" ? { ok: false, message: "No signal. Finish the round once you're back online." } : result;
+  }, IDLE);
+
+  const send = (holeNumber: number, stat: HoleStat) =>
+    saveHoleAction({ round_id: round.id, hole_number: holeNumber, ...stat, putts: stat.putts, sand: stat.sand ?? false });
+
+  /** Upload holes kept on the phone without signal. */
+  async function upload() {
+    const { refused, left } = await sendPending<HoleStat>(phoneStorage(), PENDING, round.id, send);
+    setWaiting(left);
+    if (left === 0) setNotice(null);
+    if (refused[0]) setError(`Hole ${refused[0].hole}: ${refused[0].message}`);
+  }
+
+  // Holes kept without signal last time show on the card, and go up as soon as there is signal.
+  useEffect(() => {
+    const kept = readPending<HoleStat>(phoneStorage(), PENDING, round.id);
+    if (kept.size) {
+      setStats((now) => now.map((stat, i) => kept.get(holes[i]!.hole_number) ?? stat));
+      setWaiting(kept.size);
+      setNotice(NO_SIGNAL_NOTE);
+      void upload();
+    }
+    const online = () => void upload();
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per round screen
+  }, [round.id]);
 
   const played = stats.flatMap((stat, i) => (stat ? [{ stat, hole: holes[i]! }] : []));
   const total = played.reduce((sum, { stat }) => sum + stat.score, 0);
@@ -89,36 +124,52 @@ export function ScorecardEntry({ round, holes }: { round: Round; holes: HoleSpec
 
   const save = () =>
     startSaving(async () => {
-      const result = await saveHoleAction({
-        round_id: round.id,
-        hole_number: hole.hole_number,
+      const stat: HoleStat = {
         score: draft.score,
         putts: draft.putts,
         fairway: hole.par >= 4 ? draft.fairway : null,
         penalties: draft.penalties,
         sand: draft.sand,
-      });
-      if (!result.ok || !result.hole_stats) {
+      };
+      const result = await offlineOr(send(hole.hole_number, stat));
+      let next: (HoleStat | null)[];
+      if (result === "offline") {
+        // No signal: keep it on the phone and let the player play on.
+        keepPending(phoneStorage(), PENDING, round.id, hole.hole_number, stat);
+        setWaiting(readPending(phoneStorage(), PENDING, round.id).size);
+        setNotice(NO_SIGNAL_NOTE);
+        next = stats.map((current, i) => (i === index ? stat : current));
+      } else if (!result.ok || !result.hole_stats) {
         setError(result.message ?? "Could not save this hole. Check your signal and try again.");
         return;
+      } else {
+        // An older copy kept without signal must not overwrite this one later.
+        dropPending(phoneStorage(), PENDING, round.id, hole.hole_number);
+        next = result.hole_stats;
       }
-      setStats(result.hole_stats);
+      setStats(next);
       setError(null);
-      const nextOpen = result.hole_stats.findIndex((stat, i) => !stat && i > index);
-      const anyOpen = result.hole_stats.findIndex((stat) => !stat);
+      const nextOpen = next.findIndex((stat, i) => !stat && i > index);
+      const anyOpen = next.findIndex((stat) => !stat);
       const target = nextOpen !== -1 ? nextOpen : anyOpen !== -1 ? anyOpen : index;
       setIndex(target);
-      setDraft(draftFor(result.hole_stats[target], holes[target]!));
+      setDraft(draftFor(next[target], holes[target]!));
     });
 
   const clear = () => {
     if (!window.confirm(`Clear hole ${hole.hole_number}? Its score comes off the card.`)) return;
     startSaving(async () => {
-      const result = await clearHoleAction({ round_id: round.id, hole_number: hole.hole_number });
+      const result = await offlineOr(clearHoleAction({ round_id: round.id, hole_number: hole.hole_number }));
+      if (result === "offline") {
+        setError("No signal. Clear this hole once you're back online.");
+        return;
+      }
       if (!result.ok) {
         setError(result.message ?? "Could not clear this hole. Check your signal and try again.");
         return;
       }
+      dropPending(phoneStorage(), PENDING, round.id, hole.hole_number);
+      setWaiting(readPending(phoneStorage(), PENDING, round.id).size);
       setStats((now) => now.map((stat, i) => (i === index ? null : stat)));
       setDraft(draftFor(null, hole));
       setError(null);
@@ -310,7 +361,12 @@ export function ScorecardEntry({ round, holes }: { round: Round; holes: HoleSpec
         <form action={finishAction} className="space-y-2">
           <input type="hidden" name="round_id" value={round.id} />
           {finishState.message ? <p role="alert" className="text-sm text-bad">{finishState.message}</p> : null}
-          <Button type="submit" variant={finishable ? "primary" : "secondary"} className="w-full" disabled={!finishable || finishing}>
+          {waiting > 0 ? (
+            <p role="status" className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
+              {notice ?? NO_SIGNAL_NOTE} ({waiting} hole{waiting === 1 ? "" : "s"} waiting; you can finish once they&apos;re up)
+            </p>
+          ) : null}
+          <Button type="submit" variant={finishable ? "primary" : "secondary"} className="w-full" disabled={!finishable || finishing || waiting > 0}>
             {finishing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {complete
               ? "Finish round"

@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function SupportPage() {
   return (
     <LegalPage title="Help" legal={false}>
-      <Section title="Contact us">
+      <Section title="Contact us" id="contact">
         <p>
           In the app, go to Profile → <Link href="/feedback">Send feedback</Link>: it reaches us directly. Or write to{" "}
           <a href={`mailto:${LEGAL.contact}`}>{LEGAL.contact}</a>. Tell us which screen you were on, what you tapped and what
@@ -68,8 +68,8 @@ export default function SupportPage() {
             and type &ldquo;delete&rdquo; to confirm.
           </li>
           <li>
-            Can&apos;t sign in? Write to <a href={`mailto:${LEGAL.contact}`}>{LEGAL.contact}</a> from the address you signed
-            up with, and we will delete it for you.
+            Can&apos;t sign in? Write to us (see <a href="#contact">Contact us</a>) from the address you signed up with,
+            and we will delete it for you.
           </li>
         </ul>
         <p>

@@ -46,3 +46,18 @@ test("a corrupt entry reads as nothing waiting", () => {
   store.setItem("golfdoc-pending-holes:shots:r1", "{not json");
   assert.equal(readPending(store, "shots", "r1").size, 0);
 });
+
+test("a hole kept while an upload is running is not lost", async () => {
+  const store = memory();
+  keepPending(store, "shots", "r1", 1, { par: 4 });
+  keepPending(store, "shots", "r1", 2, { par: 4 });
+  const result = await sendPending<{ par: number }>(store, "shots", "r1", async (hole) => {
+    if (hole === 1) {
+      keepPending(store, "shots", "r1", 1, { par: 5 }); // edited after it was sent
+      keepPending(store, "shots", "r1", 7, { par: 3 }); // a new hole
+    }
+    return { ok: true };
+  });
+  assert.deepEqual(readPending(store, "shots", "r1"), new Map([[1, { par: 5 }], [7, { par: 3 }]]));
+  assert.equal(result.left, 2);
+});

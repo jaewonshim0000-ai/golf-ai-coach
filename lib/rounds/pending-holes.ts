@@ -63,14 +63,15 @@ export async function sendPending<T>(
       break; // Still no signal: try the rest next time.
     }
     if (result.ok) {
-      holes.delete(hole);
       sent.push(hole);
+      // The player may have saved this hole again while it was uploading: that newer copy stays.
+      const now = readPending<T>(storage, kind, roundId).get(hole);
+      if (JSON.stringify(now) === JSON.stringify(payload)) dropPending(storage, kind, roundId, hole);
     } else {
       refused.push({ hole, message: result.message ?? `Hole ${hole} could not be saved.` });
     }
   }
-  write(storage, kind, roundId, holes);
-  return { sent, refused, left: holes.size };
+  return { sent, refused, left: readPending(storage, kind, roundId).size };
 }
 
 /**

@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Space_Mono } from "next/font/google";
 
+import { APP_STORE_URL } from "@/lib/billing/plans";
+
 import { CHAPTERS, type Chapter as ChapterCopy } from "./copy";
 import "./landing.css";
 
@@ -61,6 +63,8 @@ export function DesktopLanding() {
 
       <aside className="hud hud-right">
         <nav className="account mono" aria-label="Account">
+          {/* Both classes: hidden in either store app, which already is the app. */}
+          <a className="chip web-only stripe-only" href={APP_STORE_URL}>Get the iPhone app</a>
           <Link className="chip web-only" href="/pricing">Pricing</Link>
           <Link className="chip" href="/login">Sign in</Link>
           <Link className="chip join" href="/signup">Get started</Link>

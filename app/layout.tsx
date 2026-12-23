@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anton, Inter_Tight } from "next/font/google";
 
 import { RESUME } from "@/lib/app-bundle/routes";
+import { APP_STORE_ID } from "@/lib/billing/plans";
 import { THEME_COLOR, THEME_KEY } from "@/lib/theme";
 import "./globals.css";
 
@@ -40,6 +41,8 @@ export const metadata: Metadata = {
   applicationName: "GolfDoc",
   appleWebApp: { capable: true, title: "GolfDoc", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
+  // Safari on iPhone shows its own "GolfDoc on the App Store" banner; no other browser, nor the app itself, does.
+  itunes: { appId: APP_STORE_ID },
   // Next only emits mobile-web-app-capable; older iOS needs Apple's name for
   // Add to Home Screen to open full screen with the status bar style above.
   other: { "apple-mobile-web-app-capable": "yes" },

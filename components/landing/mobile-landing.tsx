@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- the landing art is static, pre-sized PNGs in /public/landing */
 import Link from "next/link";
 
-import { ASK_PER_DAY } from "@/lib/billing/plans";
+import { APP_STORE_URL, ASK_PER_DAY } from "@/lib/billing/plans";
 import { PRACTICE_TESTS } from "@/lib/practice/tests";
 import { SG_CATEGORIES } from "@/types/golf";
 
@@ -62,6 +62,13 @@ export function MobileLanding() {
           <p className="mt-1.5 max-w-[300px] text-[15px] leading-[1.5] text-white/75">
             Know what to work on next. It reads your swings, practice and rounds, and names the one thing to fix first.
           </p>
+          {/* Both classes: hidden in either store app, which already is the app. */}
+          <a
+            href={APP_STORE_URL}
+            className="web-only stripe-only mt-2 flex h-12 items-center self-start rounded-full bg-white px-6 text-[15px] font-semibold text-[#141612]"
+          >
+            Get the iPhone app
+          </a>
           <span aria-hidden className="mt-3.5 h-1 w-[120px] rounded-full bg-white/85" />
         </div>
       </header>

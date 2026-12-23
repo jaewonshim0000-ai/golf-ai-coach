@@ -52,6 +52,10 @@ export const APP_STORE_PRODUCTS: Record<"premium" | "pro", string> = {
   pro: "com.golfaicoach.pro.monthly",
 };
 
+/** GolfDoc's own App Store listing; the link without a country opens the visitor's own store. */
+export const APP_STORE_ID = "6847488028";
+export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+
 /** Where an iPhone player changes or cancels an App Store subscription. */
 export const APP_STORE_MANAGE_URL = "https://apps.apple.com/account/subscriptions";
 

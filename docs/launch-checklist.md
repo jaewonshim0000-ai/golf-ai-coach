@@ -177,7 +177,10 @@ Supabase's built-in mailer only sends to your project's team members. Strangers 
 4. In **Supabase → Authentication → Sign In / Providers → Email**:
    - Turn **Confirm email** back on. It is off for now, so sign-up works without SMTP, and the app no longer offers to resend a confirmation email.
    - Set the minimum password length to **8**, to match the sign-up form.
-5. **Check:** sign up with an address that is not on your Supabase team, such as a second Gmail. Confirm it, then try **Forgot password**.
+5. In **Supabase → Authentication → Emails → Templates**, the links must be these, so they open in any browser (a reset asked for in the phone app is finished on the website):
+   - Confirm sign up: `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email`
+   - Reset password: `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=/reset/confirm`
+6. **Check:** sign up with an address that is not on your Supabase team, such as a second Gmail. Confirm it, then try **Forgot password**.
 
 **Do not** turn on Supabase's CAPTCHA option yet. The app's forms don't send a CAPTCHA token, so every sign-in would fail. If you want bot protection, Claude can add Cloudflare Turnstile to the forms first.
 

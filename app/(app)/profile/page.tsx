@@ -21,6 +21,7 @@ import {
   Trophy,
   Type,
   User as UserIcon,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 
@@ -194,6 +195,7 @@ export default async function ProfilePage({
         <Card className="divide-y divide-border p-0">
           <LinkRow href="/feedback" icon={MessageSquare} title="Send feedback" />
           {repo.ownsInbox(user) ? <LinkRow href="/inbox" icon={Inbox} title="Inbox" /> : null}
+          {repo.ownsInbox(user) ? <LinkRow href="/usage" icon={Users} title="App usage" /> : null}
           <LinkRow href="/support" icon={LifeBuoy} title="Help" />
           <LinkRow href="/privacy" icon={Shield} title="Privacy policy" />
           <LinkRow href="/terms" icon={FileText} title="Terms of service" />

@@ -15,7 +15,7 @@ import { DRILLS } from "../seed/drills";
 import { cleanDrillPriorities } from "../practice/drill-priorities";
 import { serviceClient, supabaseConfigured } from "./supabase";
 import { dbClient } from "./client";
-import { isOwner, type Feedback } from "../feedback";
+import { isOwner, ownerEmails, type Feedback } from "../feedback";
 import { privateVideoPath } from "../video-upload";
 import type { PoseModel } from "../golf/pose";
 import { compactMotionModel, expandMotionModel } from "../golf/motion-storage";
@@ -210,7 +210,7 @@ export async function aiAnswersLeft(userId: string, plan: Plan): Promise<number 
 
 // -------------------------------------------------------------- feedback
 
-/** Whether this player may open the owner's inbox: an ADMIN_EMAILS address, or anyone in local demo mode. */
+/** Whether this player may open the owner's pages, /inbox and /usage: an ADMIN_EMAILS address, or anyone in local demo mode. */
 export function ownsInbox(user: SessionUser): boolean {
   return mode() === "demo" || isOwner(user.email);
 }
@@ -250,6 +250,36 @@ export async function getInbox(): Promise<Feedback[]> {
   if (error) throw new Error(`getInbox: ${error.message}`);
   return (data as unknown as (Feedback & { users: { email: string; name: string | null } | null })[])
     .map(({ users, ...item }) => ({ ...item, email: users?.email ?? null, name: users?.name ?? null }));
+}
+
+export type OwnerStats = {
+  accounts: number;
+  premium: number;
+  pro: number;
+  /** The last 1, 7 and 30 days, in that order. */
+  periods: { days: number; joined: number; opened: number; active: number; swings: number; rounds: number; practice: number }[];
+};
+
+/**
+ * How many people use the app, without the owner or testers (0018_owner_stats.sql).
+ * Reads with the service-role key, so callers check ownsInbox() first.
+ */
+export async function getOwnerStats(): Promise<OwnerStats> {
+  if (mode() === "demo") {
+    return {
+      accounts: 48, premium: 5, pro: 2,
+      periods: [
+        { days: 1, joined: 2, opened: 9, active: 6, swings: 11, rounds: 2, practice: 8 },
+        { days: 7, joined: 12, opened: 27, active: 19, swings: 64, rounds: 15, practice: 41 },
+        { days: 30, joined: 48, opened: 41, active: 33, swings: 187, rounds: 52, practice: 120 },
+      ],
+    };
+  }
+  const admin = serviceClient();
+  if (!admin) throw new Error("Set SUPABASE_SERVICE_ROLE_KEY to read the numbers.");
+  const { data, error } = await admin.rpc("owner_stats", { excluded: ownerEmails() });
+  if (error) throw new Error(`getOwnerStats: ${error.message}`);
+  return data as OwnerStats;
 }
 
 /** The owner marks a message done, or opens it again. Callers check isOwner() first. */

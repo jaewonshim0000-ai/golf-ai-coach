@@ -97,7 +97,7 @@ An audit for the first App Store submission. Fixed in code:
 
 Still yours, in order:
 
-0. **Feedback inbox:** in the Supabase SQL editor, run `supabase/migrations/0014_feedback.sql`. In Vercel, set `ADMIN_EMAILS` to the email you sign in with, then redeploy. `SUPABASE_SERVICE_ROLE_KEY` is already set for Stripe; the inbox reads with it.
+0. **Feedback inbox:** in the Supabase SQL editor, run `supabase/migrations/0014_feedback.sql`. In Vercel, set `ADMIN_EMAILS` to the email you sign in with, then redeploy. `SUPABASE_SERVICE_ROLE_KEY` is already set for Stripe; the inbox reads with it. The **App usage** page (`/usage`, linked under Inbox on Profile) uses the same two settings, plus `supabase/migrations/0018_owner_stats.sql`.
 1. **Fill in `lib/legal.ts`** (step 5). The privacy, terms and Help pages show `[bracketed]` placeholders, and App Review rejects incomplete legal and support pages.
 2. **Apply migration 0013** (step 1). It was still missing on 2026-12-05.
 3. **Custom SMTP, then turn Confirm email back on** (step 4). With confirmation off, anyone can sign up with someone else's email address, and bots can create free accounts to use up the AI allowance.

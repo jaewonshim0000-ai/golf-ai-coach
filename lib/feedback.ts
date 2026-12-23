@@ -45,8 +45,12 @@ export const feedbackSchema = z.object({
   platform: z.enum(["web", "ios", "android"]).catch("web"),
 });
 
-/** The owner's address(es) from ADMIN_EMAILS (comma-separated): only they open /inbox. */
+/** The owner's address(es) from ADMIN_EMAILS (comma-separated), in lower case. */
+export function ownerEmails(): string[] {
+  return (process.env.ADMIN_EMAILS ?? "").split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean);
+}
+
+/** Only the owner opens /inbox and /usage. */
 export function isOwner(email: string | null | undefined): boolean {
-  const owners = (process.env.ADMIN_EMAILS ?? "").split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean);
-  return Boolean(email) && owners.includes(email!.toLowerCase());
+  return Boolean(email) && ownerEmails().includes(email!.toLowerCase());
 }

@@ -5,6 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { compactMotionModel, expandMotionModel } from "../golf/motion-storage";
 import { denseMotionModel } from "../golf/__fixtures__/motion";
 import type { PoseModel } from "../golf/pose";
+import type { OwnerStats } from "./repo";
 import { ASK_PER_DAY, LIMIT_ERROR, LIMITS, limitMessage, type Metered, type Plan } from "../billing/plans";
 
 test("live schema: atomic practice, persistent results, and cross-user isolation", async () => {
@@ -12,16 +13,17 @@ test("live schema: atomic practice, persistent results, and cross-user isolation
   try {
     // Minimal Supabase-owned schemas; execute the app's actual migrations and seed.
     await db.exec(`
-      create role authenticated;
+      create role authenticated; create role anon; create role service_role;
       create schema auth; create schema storage;
-      create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb);
+      create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb, created_at timestamptz default now(), last_sign_in_at timestamptz);
+      create table auth.sessions(user_id uuid references auth.users (id) on delete cascade, created_at timestamptz, refreshed_at timestamp);
       create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
       create function auth.role() returns text language sql stable as $$ select 'authenticated'::text $$;
       create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
       create table storage.objects(id text primary key, bucket_id text, name text);
       create function storage.foldername(text) returns text[] language sql as $$ select string_to_array($1, '/') $$;
     `);
-    for (const path of ["supabase/migrations/0001_init.sql", "supabase/migrations/0002_live_practice.sql", "supabase/migrations/0003_swing_vision.sql", "supabase/migrations/0004_swing_clips.sql", "supabase/migrations/0005_delete_account.sql", "supabase/migrations/0006_pose_source.sql", "supabase/migrations/0007_scorecards.sql", "supabase/migrations/0008_swing_model.sql", "supabase/migrations/0009_plans_plots_scorecards.sql", "supabase/migrations/0010_round_type.sql", "supabase/migrations/0011_practice_tests.sql", "supabase/migrations/0012_subscriptions.sql", "supabase/migrations/0013_ask_limit.sql", "supabase/migrations/0014_feedback.sql", "supabase/migrations/0015_pro_plan.sql", "supabase/migrations/0016_personal_drill_practice.sql", "supabase/migrations/0017_round_exclusion.sql", "supabase/seed/seed.sql"]) {
+    for (const path of ["supabase/migrations/0001_init.sql", "supabase/migrations/0002_live_practice.sql", "supabase/migrations/0003_swing_vision.sql", "supabase/migrations/0004_swing_clips.sql", "supabase/migrations/0005_delete_account.sql", "supabase/migrations/0006_pose_source.sql", "supabase/migrations/0007_scorecards.sql", "supabase/migrations/0008_swing_model.sql", "supabase/migrations/0009_plans_plots_scorecards.sql", "supabase/migrations/0010_round_type.sql", "supabase/migrations/0011_practice_tests.sql", "supabase/migrations/0012_subscriptions.sql", "supabase/migrations/0013_ask_limit.sql", "supabase/migrations/0014_feedback.sql", "supabase/migrations/0015_pro_plan.sql", "supabase/migrations/0016_personal_drill_practice.sql", "supabase/migrations/0017_round_exclusion.sql", "supabase/migrations/0018_owner_stats.sql", "supabase/seed/seed.sql"]) {
       const sql = (await readFile(path, "utf8")).replace('create extension if not exists "pgcrypto";', "");
       await db.exec(sql);
     }
@@ -249,6 +251,35 @@ test("live schema: atomic practice, persistent results, and cross-user isolation
     await db.exec(`set request.jwt.claim.sub = '${other}'`);
     assert.equal((await db.query("select * from feedback")).rows.length, 0);
     await db.exec(`set request.jwt.claim.sub = '${user}'`);
+
+    // The owner's totals: no player may ask for them, and the service key may.
+    await assert.rejects(db.query("select owner_stats()"), /permission denied/);
+    await db.exec("reset role; set role service_role");
+    const totals = async (excluded: string[] = []) =>
+      (await db.query<{ stats: OwnerStats }>("select public.owner_stats($1) as stats", [excluded])).rows[0]!.stats;
+    const before = await totals();
+    assert.equal(before.accounts, 2);
+    assert.deepEqual(before.periods.map((p) => [p.days, p.joined, p.opened]), [[1, 2, 0], [7, 2, 0], [30, 2, 0]]);
+    assert.equal(before.periods[0]!.active, 1); // Only the first player logged anything, several times over.
+    assert.ok(before.periods[0]!.swings > 0 && before.periods[0]!.practice > 0);
+    assert.equal((await totals(["a@example.test"])).periods[2]!.active, 0); // The owner's own golf is left out.
+    await db.exec(`reset role;
+      insert into auth.users(id, email, created_at, last_sign_in_at) values
+        ('00000000-0000-0000-0000-000000000003', 'stays@example.test', now() - interval '60 days', now() - interval '60 days'),
+        ('00000000-0000-0000-0000-000000000004', 'me+tester01@example.test', now(), now()),
+        ('00000000-0000-0000-0000-000000000005', 'gift@example.test', now(), now()),
+        ('00000000-0000-0000-0000-000000000006', 'left@example.test', now() - interval '60 days', now() - interval '20 days');
+      -- Signed in once, 60 days ago, and still using the app: only the renewal shows it.
+      insert into auth.sessions values ('00000000-0000-0000-0000-000000000003', now() - interval '60 days', (now() at time zone 'utc') - interval '2 days');
+      insert into subscriptions(user_id, stripe_customer_id, status, plan) values
+        ('00000000-0000-0000-0000-000000000003', 'appstore_3', 'active', 'pro'),
+        ('00000000-0000-0000-0000-000000000005', 'comp_5', 'active', 'premium'),
+        ('00000000-0000-0000-0000-000000000006', 'cus_6', 'canceled', 'premium');
+      set role service_role;`);
+    const after = await totals();
+    assert.deepEqual([after.accounts, after.premium, after.pro], [4, before.premium, 1]);
+    assert.deepEqual(after.periods.map((p) => p.opened), [0, 1, 2]);
+    await db.exec("reset role; set role authenticated");
 
     // Leaving takes everything with it, and only ever the caller's own row.
     await db.query("select delete_my_account()");

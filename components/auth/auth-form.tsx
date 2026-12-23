@@ -36,6 +36,16 @@ export function AuthForm({ initialError = null, next = "/home" }: { initialError
     setPending(true);
     try {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      if (signInError?.code === "email_not_confirmed") {
+        // Supabase checks the password first, so only the account's owner gets here.
+        const { error: resendError } = await supabase.auth.resend({ type: "signup", email });
+        setError(
+          resendError
+            ? "Confirm your email first: open the link we emailed you, then sign in."
+            : "Confirm your email first. We just sent you a new link; open it, then sign in.",
+        );
+        return;
+      }
       if (signInError) throw signInError;
       router.push(next);
       router.refresh();

@@ -46,8 +46,8 @@ export function SignupForm({ wantsPremium = false }: { wantsPremium?: boolean })
       });
       if (signUpError) throw signUpError;
       if (!data.session) {
-        // Only when Supabase still has "Confirm email" on; it is off for now.
-        setNotice("Your account needs email confirmation before you can sign in. Please contact support.");
+        // Supabase's "Confirm email" is on: no session until they open the link.
+        setNotice("Check your email and open the link to confirm your account, then come back and sign in. If it isn't there, look in spam.");
         return;
       }
       router.push("/home");

@@ -23,6 +23,8 @@ golf,swing,analyzer,handicap,strokes gained,scorecard,practice,drills,coach,trac
 
 **What's New in 1.0.2** (required for every update):
 - Premium and Pro are now available in the app.
+- Your round summary now compares you with players at your own level.
+- Practice test buttons fit properly on smaller phones.
 - Clearer steps for confirming your email and signing in.
 - Fixed a few golfer pictures.
 

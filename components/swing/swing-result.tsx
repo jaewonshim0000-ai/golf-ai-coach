@@ -31,7 +31,7 @@ export function SwingResultCard({ result, coach = null, writing = false, simple 
       {score !== null
         ? <p className="font-display tabular mt-2 text-[56px] leading-none">{score.toFixed(1)}<span className="text-[20px] text-ink-fg/60"> / 10</span></p>
         : <p className="mt-2 text-[18px] font-semibold">No score for this video</p>}
-      <p className="mt-3 text-[12px] leading-relaxed text-ink-fg/70">{reason ?? `From ${list.format(checks.map((check) => check.toLowerCase()))}.`}</p>
+      {reason ? <p className="mt-3 text-[12px] leading-relaxed text-ink-fg/70">{reason}</p> : null}
     </InkCard>
 
     {writing ? <p role="status" className="flex items-center gap-2 text-[12.5px] text-fg-subtle">
@@ -47,7 +47,6 @@ export function SwingResultCard({ result, coach = null, writing = false, simple 
       {first ? <Card className="p-5">
         <h2 className="text-[15px] font-semibold">Work on this first</h2>
         <p className="mt-2 text-[14px] font-medium leading-snug">{first.title}</p>
-        <p className="mt-2 text-[13px] leading-relaxed">{first.why}</p>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-[13px] leading-relaxed">{first.fix.map((step) => <li key={step}>{step}</li>)}</ol>
       </Card> : !coach && weaknesses[0] ? <Card className="p-5">
         <h2 className="text-[15px] font-semibold">Work on this first</h2>
@@ -57,7 +56,7 @@ export function SwingResultCard({ result, coach = null, writing = false, simple 
         <h2 className="text-[15px] font-semibold">{faults ? "A drill to fix it" : "A drill to keep it sharp"}</h2>
         <DrillList drills={drills.slice(0, 1)} />
       </Card> : null}
-      <Disclosure title="Details" description="Everything the review measured, and more drills.">
+      <Disclosure title="Details">
         <div className="space-y-5">
           <Faults result={result} coach={coach} />
           {drills.length > 1 ? <div><h2 className="text-[15px] font-semibold">More drills</h2><DrillList drills={drills.slice(1)} /></div> : null}
@@ -73,21 +72,22 @@ export function SwingResultCard({ result, coach = null, writing = false, simple 
   </section>;
 }
 
-/** Each fault with its evidence, and what is working. */
+/** What to fix: the first fault open, the others and the reasons a tap away; then what is working. */
 function Faults({ result, coach }: { result: SwingResult; coach: SwingFeedbackView | null }): ReactNode {
   const { weaknesses } = result;
   if (coach) return <>
     <h2 className="text-[15px] font-semibold">{coach.priorities.length > 1 ? "What to fix" : "What to fix first"}</h2>
-    <ol className="mt-3 space-y-4">{coach.priorities.map((item) => <li key={item.title} className="border-t border-border pt-4 first:border-0 first:pt-0">
-      <p className="text-[14px] font-medium leading-snug">{item.title}</p>
-      <p className="mt-1 text-[12px] leading-relaxed text-fg-muted">{item.evidence}</p>
-      <p className="mt-2 text-[13px] leading-relaxed">{item.why}</p>
-      <ol className="mt-2 list-decimal space-y-1 pl-5 text-[13px] leading-relaxed">{item.fix.map((step) => <li key={step}>{step}</li>)}</ol>
+    <ol className="mt-3 space-y-2">{coach.priorities.map((item, index) => <li key={item.title} className="border-t border-border pt-2 first:border-0 first:pt-0">
+      <details open={index === 0}>
+        <summary className="min-h-9 cursor-pointer py-1.5 text-[14px] font-medium leading-snug">{item.title}</summary>
+        <ol className="mt-1 list-decimal space-y-1 pl-5 text-[13px] leading-relaxed">{item.fix.map((step) => <li key={step}>{step}</li>)}</ol>
+        <Why>{item.why} {item.evidence}</Why>
+      </details>
     </li>)}</ol>
-    {coach.strengths.length ? <>
-      <h3 className="mt-5 text-[14px] font-semibold">What is working</h3>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-fg-muted">{coach.strengths.map((strength) => <li key={strength}>{strength}</li>)}</ul>
-    </> : null}
+    {coach.strengths.length ? <details className="mt-3 border-t border-border pt-2">
+      <summary className="min-h-9 cursor-pointer py-1.5 text-[14px] font-medium">What is working</summary>
+      <ul className="mt-1 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-fg-muted">{coach.strengths.map((strength) => <li key={strength}>{strength}</li>)}</ul>
+    </details> : null}
   </>;
   if (!result.checks.length) return null;
   return <>
@@ -99,15 +99,24 @@ function Faults({ result, coach }: { result: SwingResult; coach: SwingFeedbackVi
   </>;
 }
 
+/** The reasoning behind a line, folded under it. */
+function Why({ children }: { children: ReactNode }) {
+  return <details className="mt-1 text-[12px] leading-relaxed text-fg-muted">
+    <summary className="min-h-9 cursor-pointer py-2 font-medium text-accent">Why</summary>
+    {children}
+  </details>;
+}
 function DrillList({ drills }: { drills: DrillPick[] }) {
   return <ol className="mt-3 space-y-4">{drills.map(({ drill, why, dose }, index) => <li key={drill.id} className="border-t border-border pt-4 first:border-0 first:pt-0">
     <p className="text-[14px] font-semibold leading-snug">{drills.length > 1 ? <span className="text-fg-subtle">{index + 1}. </span> : null}{drill.name}</p>
-    {why ? <p className="mt-1 text-[13px] leading-relaxed">{why}</p> : null}
-    <p className="mt-1 text-[13px] leading-relaxed text-fg-muted">{drill.description}</p>
-    <ol className="mt-2 list-decimal space-y-1 pl-5 text-[13px] leading-relaxed">{drill.instructions.map((step) => <li key={step}>{step}</li>)}</ol>
-    <p className="mt-2 text-[12px] text-fg-subtle">{dose ?? `${drill.recommended_reps} reps · ${drill.recommended_duration} min`}
+    <p className="mt-1 text-[12px] text-fg-subtle">{dose ?? `${drill.recommended_reps} reps · ${drill.recommended_duration} min`}
       {drill.equipment_required.length ? ` · needs ${list.format(drill.equipment_required)}` : ""}</p>
-    <Link href={drillHref(drill.id)} className="mt-2 inline-flex min-h-11 items-center text-[13px] font-semibold text-accent underline underline-offset-2">
+    <details className="mt-1 text-[13px] leading-relaxed">
+      <summary className="min-h-9 cursor-pointer py-2 font-medium text-accent">How to do it</summary>
+      <p className="text-fg-muted">{why ?? drill.description}</p>
+      <ol className="mt-2 list-decimal space-y-1 pl-5">{drill.instructions.map((step) => <li key={step}>{step}</li>)}</ol>
+    </details>
+    <Link href={drillHref(drill.id)} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-accent underline underline-offset-2">
       Practice this drill
     </Link>
   </li>)}</ol>;

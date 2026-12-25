@@ -12,9 +12,9 @@ import { labelize } from "@/types/golf";
 const GROUP_LABELS: Record<TestGroup, string> = { range: "Range", chipping: "Chipping", putting: "Putting" };
 
 /** The 30 tests by area, then the drills that train the swing itself; the ones your last swing picked say so. */
-export function DrillLibrary({ drills, swingDrills = [], forYou = [] }: { drills: Drill[]; swingDrills?: Drill[]; forYou?: string[] }) {
+export function DrillLibrary({ drills, swingDrills = [], forYou = [], startArea = "" }: { drills: Drill[]; swingDrills?: Drill[]; forYou?: string[]; startArea?: "swing" | "" }) {
   const [query, setQuery] = useState("");
-  const [area, setArea] = useState<TestGroup | "swing" | "">("");
+  const [area, setArea] = useState<TestGroup | "swing" | "">(startArea);
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return drills.filter((drill) => {
@@ -50,7 +50,7 @@ export function DrillLibrary({ drills, swingDrills = [], forYou = [] }: { drills
           </button>
         ) : null}
       </div>
-      <p role="status" className="text-[13px] text-fg-subtle">
+      <p role="status" className={query.trim() || area ? "text-[13px] text-fg-subtle" : "sr-only"}>
         {area === "swing" ? `${swing.length} of ${swingDrills.length} swing drills` : `${filtered.length} of 30 tests${swing.length ? ` · ${swing.length} swing drills` : ""}`}
       </p>
       {filtered.length === 0 && swing.length === 0 ? <EmptyState title="Nothing matches" message="Try another distance or choose all areas." /> : null}
@@ -58,8 +58,7 @@ export function DrillLibrary({ drills, swingDrills = [], forYou = [] }: { drills
         const groupDrills = filtered.filter((drill) => practiceTest(drill.id)!.group === group);
         if (!groupDrills.length) return null;
         return (
-          <Disclosure key={group} title={`${GROUP_LABELS[group]} practice tests`} count={groupDrills.length} defaultOpen={Boolean(query.trim() || area)}
-            description={group === "putting" ? "9 ten-putt tests + spiral" : group === "chipping" ? "10 tests · 100 attempts" : "10 tests · 100 shots"}>
+          <Disclosure key={group} title={`${GROUP_LABELS[group]} practice tests`} count={groupDrills.length} defaultOpen={Boolean(query.trim() || area)}>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {groupDrills.map((drill) => <DrillCard key={drill.id} drill={drill} />)}
             </div>
@@ -67,8 +66,7 @@ export function DrillLibrary({ drills, swingDrills = [], forYou = [] }: { drills
         );
       })}
       {swing.length ? (
-        <Disclosure title="Swing drills" count={swing.length} defaultOpen={Boolean(query.trim() || area === "swing" || swing.some((drill) => forYou.includes(drill.id)))}
-          description="Technique drills for contact, face, tempo and transition. Your swing review picks from these.">
+        <Disclosure title="Swing drills" count={swing.length} defaultOpen={Boolean(query.trim() || area === "swing" || swing.some((drill) => forYou.includes(drill.id)))}>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {swing.map((drill) => (
               <Card key={drill.id}>
@@ -78,7 +76,7 @@ export function DrillLibrary({ drills, swingDrills = [], forYou = [] }: { drills
                     {forYou.includes(drill.id) ? <Badge tone="info">From your swing</Badge> : <Badge tone="neutral">{drill.recommended_duration} min</Badge>}
                   </div>
                   <p className="text-xs font-medium text-accent">{labelize(drill.skill_trained)}</p>
-                  <p className="text-xs leading-relaxed text-fg-muted">{drill.description}</p>
+                  <p className="line-clamp-2 text-xs leading-relaxed text-fg-muted">{drill.description}</p>
                   <ButtonLink href={`/practice/drills/${drill.id}`} size="sm" variant="secondary" className="mt-auto">Open drill</ButtonLink>
                 </CardContent>
               </Card>

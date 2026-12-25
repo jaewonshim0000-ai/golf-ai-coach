@@ -2,12 +2,12 @@ import Link from "next/link";
 import { ChevronRight, Sparkles } from "lucide-react";
 
 import { UpgradePrompt } from "@/components/billing/plan";
-import { ButtonLink, EmptyState, MiniCard, SectionHeading } from "@/components/ui/primitives";
+import { ButtonLink, MiniCard, SectionHeading } from "@/components/ui/primitives";
 import { isPro, type Plan } from "@/lib/billing/plans";
 import { PLACE_LABELS, type PersonalDrill } from "@/lib/practice/personal-drill";
 
 export const PRO_DRILLS_PITCH =
-  "In Pro, your coach designs new drills just for you from your rounds, swings and practice, and changes them until they fit.";
+  "Your coach designs new drills just for you.";
 
 /** Pro's own drills on the practice screens, with the button to make another; a Pro prompt for everyone else. */
 export function PersonalDrills({ plan, drills, limit = 3 }: { plan: Plan; drills: PersonalDrill[]; limit?: number }) {
@@ -18,20 +18,13 @@ export function PersonalDrills({ plan, drills, limit = 3 }: { plan: Plan; drills
       <SectionHeading
         title="Your personal drills"
         count={drills.length}
-        description="Designed by your coach from your own data and what you asked for."
         action={
           <ButtonLink href="/practice/drills/mine/new" size="sm">
             <Sparkles className="h-3.5 w-3.5" aria-hidden /> Make my own drill
           </ButtonLink>
         }
       />
-      {shown.length === 0 ? (
-        <EmptyState
-          title="No personal drills yet"
-          message="Tell your coach what you want to work on, or let it choose from your data, and it designs a drill that isn't in any library."
-          action={<ButtonLink href="/practice/drills/mine/new" size="sm">Make my own drill</ButtonLink>}
-        />
-      ) : (
+      {shown.length === 0 ? null : (
         <div className="grid gap-2.5 md:grid-cols-2">
           {shown.map(({ id, drill }) => (
             <Link key={id} href={`/practice/drills/mine/${id}`} className="press block rounded-[var(--radius-card)]">

@@ -1,24 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  Briefcase,
-  CalendarDays,
   ChevronDown,
   ChevronRight,
-  Clock,
-  Crosshair,
   Download,
   FileText,
   Inbox,
   LifeBuoy,
   LogOut,
   MessageSquare,
-  MoveUpRight,
   Pencil,
   Shield,
   Sparkles,
   Trash2,
-  Trophy,
   Type,
   User as UserIcon,
   Users,
@@ -30,11 +24,13 @@ import { DeleteAccountButton } from "@/components/auth/delete-account";
 import { PlanCard } from "@/components/billing/plan";
 import { ProfileForm } from "@/components/forms/profile-form";
 import { ThemeChoice } from "@/components/layout/theme-choice";
+import { EditButton } from "@/components/profile/edit-button";
+import { HandicapMap } from "@/components/profile/handicap-map";
 import { TrendLine } from "@/components/charts";
-import { Button, ButtonLink, Card, HeroPill, InkCard, PageHero } from "@/components/ui/primitives";
+import { Button, ButtonLink, Card, HeroPill, PageHero, SectionHeading } from "@/components/ui/primitives";
+import { Disclosure } from "@/components/ui/disclosure";
 import { getProvider } from "@/lib/ai/provider";
 import * as repo from "@/lib/db/repo";
-import { AI_SHARED } from "@/lib/legal";
 import { billingConfigured, syncCheckout, syncUser } from "@/lib/billing/stripe";
 import { PLAN_NAMES } from "@/lib/billing/plans";
 import { loadPlayerState } from "@/lib/player-state";
@@ -88,17 +84,13 @@ export default async function ProfilePage({
   const supabase = repo.mode() === "supabase";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-10">
       <PageHero
         art="profile"
-        eyebrow="Your profile"
         title={name || "Profile"}
-        description={profile ? `${labelize(profile.experience_level)} golfer · ${labelize(profile.dominant_hand)}-handed` : "Your details, goals and settings."}
+        description={profile ? `${labelize(profile.experience_level)} golfer · ${labelize(profile.dominant_hand)}-handed` : undefined}
         pills={
           <>
-            {profile?.handicap_index !== null && profile?.handicap_index !== undefined ? (
-              <HeroPill tone="solid">{simple ? "Handicap" : "HCP"} {profile.handicap_index.toFixed(1)}</HeroPill>
-            ) : null}
             {supabase ? <HeroPill>{PLAN_NAMES[billing.plan]} plan</HeroPill> : null}
           </>
         }
@@ -114,61 +106,60 @@ export default async function ProfilePage({
         }
       />
 
-      <InkCard className="grid grid-cols-2 gap-px overflow-hidden bg-white/10 p-0 sm:grid-cols-4">
-        {[
-          { label: "Handicap", value: profile?.handicap_index?.toFixed(1) ?? "—", sub: "index" },
-          { label: "Rounds", value: state.rounds.filter((round) => round.status === "complete").length, sub: "logged" },
-          { label: "Practice", value: state.volume.sessions_completed, sub: `${state.volume.total_minutes} min` },
-          { label: "Swings", value: state.swingSessions.length, sub: "filmed" },
-        ].map((stat) => (
-          <div key={stat.label} className="bg-ink p-4">
-            <p className="dsp text-[11px] tracking-[0.1em] text-gold">{stat.label}</p>
-            <p className="dsp tabular mt-1.5 text-[34px] leading-none">{stat.value}</p>
-            <p className="mt-1 text-[12px] text-ink-fg/65">{stat.sub}</p>
-          </div>
-        ))}
-      </InkCard>
+      <HandicapMap
+        handicap={profile?.handicap_index ?? null}
+        history={state.handicapHistory.map((entry) => entry.handicap_index)}
+        action={<EditButton field="handicap_index">{profile?.handicap_index == null ? "Add my handicap" : "Update my handicap"}</EditButton>}
+      />
+
+      <nav aria-label="Your golf so far" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Total href="/rounds" art="course" bg="#5c7a2a" value={state.rounds.filter((round) => round.status === "complete").length} one="round" many="rounds" />
+        <Total href="/practice" art="cones" bg="#4f6b2b" value={state.volume.sessions_completed} one="practice" many="practices" />
+        <Total href="/swing" art="ob-radar" bg="#3e5426" value={state.swingSessions.length} one="swing" many="swings" />
+        <Total href="/practice" art="ob-medal" bg="#465e1f" value={state.volume.streak_weeks} one="week streak" many="week streak" />
+      </nav>
+
+      <section className="space-y-4">
+        <SectionHeading title="Your game" />
+        <Card className="space-y-5 p-4">
+          {profile ? (
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <Fact art="ob-trophy" label="Goal" value={GOAL_LABELS[profile.primary_goal]} />
+              <Fact art="ob-shoe" label="Practice" value={`${profile.practice_days_per_week} day${profile.practice_days_per_week === 1 ? "" : "s"} a week`} />
+              <Fact art="ob-timer" label="Each time" value={`${profile.typical_practice_duration} min`} />
+              <Fact art="iron" label="Bag" value={`${profile.bag.length} club${profile.bag.length === 1 ? "" : "s"}`} />
+              {profile.average_driver_distance ? <Fact art="ob-driver" label="Driver" value={`${profile.average_driver_distance} yd`} /> : null}
+              {profile.common_miss ? <Fact art="arc" label="Usual miss" value={labelize(profile.common_miss)} /> : null}
+            </dl>
+          ) : null}
+          <details id="edit-profile" className="group/edit scroll-mt-6">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-center gap-2 rounded-full border-[1.5px] border-fg px-4 text-[14px] font-semibold [&::-webkit-details-marker]:hidden">
+              <Pencil className="h-4 w-4" aria-hidden /> Edit your details
+              <ChevronDown className="h-4 w-4 transition-transform group-open/edit:rotate-180" aria-hidden />
+            </summary>
+            <div className="mt-3">
+              <ProfileForm profile={profile} action={saveProfileAction} />
+            </div>
+          </details>
+        </Card>
+      </section>
 
       {handicapPoints.length > 1 ? (
-        <Card className="p-5">
-          <h2 className="mb-3 text-[15px] font-semibold">Handicap trend</h2>
+        <Disclosure title="Handicap history">
           <TrendLine points={handicapPoints} height={170} invert />
-        </Card>
+        </Disclosure>
       ) : null}
-
-      <Card className="space-y-4 p-5">
-        <h2 className="dsp text-[22px] leading-none">About your game</h2>
-        {profile ? (
-          <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            <Fact icon={Trophy} label="Main goal" value={GOAL_LABELS[profile.primary_goal]} />
-            <Fact icon={CalendarDays} label="Practice" value={`${profile.practice_days_per_week} day${profile.practice_days_per_week === 1 ? "" : "s"} a week`} />
-            <Fact icon={Clock} label="A session" value={`${profile.typical_practice_duration} min`} />
-            <Fact icon={Briefcase} label="In the bag" value={`${profile.bag.length} club${profile.bag.length === 1 ? "" : "s"}`} />
-            {profile.average_driver_distance ? <Fact icon={MoveUpRight} label="Driver" value={`${profile.average_driver_distance} yd`} /> : null}
-            {profile.common_miss ? <Fact icon={Crosshair} label="Usual miss" value={labelize(profile.common_miss)} /> : null}
-          </dl>
-        ) : null}
-        <details className="group/edit border-t border-border pt-3">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[14px] font-semibold text-accent [&::-webkit-details-marker]:hidden">
-            <span className="inline-flex items-center gap-2"><Pencil className="h-4 w-4" aria-hidden /> Edit your details</span>
-            <ChevronDown className="h-4 w-4 transition-transform group-open/edit:rotate-180" aria-hidden />
-          </summary>
-          <div className="mt-3">
-            <ProfileForm profile={profile} action={saveProfileAction} />
-          </div>
-        </details>
-      </Card>
 
       {supabase ? <PlanCard billing={billing} notice={notice} /> : null}
 
-      <section aria-labelledby="settings" className="space-y-2">
+      <section aria-labelledby="settings" className="space-y-4">
         <h2 id="settings" className="dsp px-1 text-[22px] leading-none">Settings</h2>
         <Card className="divide-y divide-border p-0">
           <ThemeChoice />
           <SwitchRow
             icon={Type}
             title="Simple view"
-            text={`Bigger text and plain sentences instead of golf statistics.${user.simpleView !== null ? "" : simple ? " On because your experience is set to beginner." : ""}`}
+            text="Bigger text, plain words"
             on={simple}
             action={setSimpleViewAction}
             name="on"
@@ -178,32 +169,32 @@ export default async function ProfilePage({
               icon={Sparkles}
               title="AI coaching"
               text={user.aiConsent
-                ? `Claude, Anthropic's AI model, writes your coaching from ${AI_SHARED}.`
-                : "Coaching is written by the app's own rules. Turn on to have Claude write it from your data."}
+                ? "Written by Claude, Anthropic's AI model. The privacy policy lists what it reads."
+                : "Off: the app's own rules coach you."}
               on={Boolean(user.aiConsent)}
               action={setAiConsentAction}
               name="allow"
             />
           ) : null}
           {/* The download is a signed-in website request; the phone app has no cookie to send. */}
-          {supabase && process.env.NEXT_PUBLIC_APP_BUNDLE !== "1" ? <LinkRow href="/api/export" icon={Download} title="Download your data" text="A copy of your profile and golf records." prefetch={false} /> : null}
+          {supabase && process.env.NEXT_PUBLIC_APP_BUNDLE !== "1" ? <LinkRow href="/api/export" icon={Download} title="Download your data" prefetch={false} /> : null}
         </Card>
       </section>
 
-      <section aria-labelledby="help" className="space-y-2">
+      <section aria-labelledby="help" className="space-y-4">
         <h2 id="help" className="dsp px-1 text-[22px] leading-none">Help</h2>
-        <Card className="divide-y divide-border p-0">
-          <LinkRow href="/feedback" icon={MessageSquare} title="Send feedback" />
-          {repo.ownsInbox(user) ? <LinkRow href="/inbox" icon={Inbox} title="Inbox" /> : null}
-          {repo.ownsInbox(user) ? <LinkRow href="/usage" icon={Users} title="App usage" /> : null}
-          <LinkRow href="/support" icon={LifeBuoy} title="Help" />
-          <LinkRow href="/privacy" icon={Shield} title="Privacy policy" />
-          <LinkRow href="/terms" icon={FileText} title="Terms of service" />
+        <Card className="grid grid-cols-4 gap-y-5 p-5">
+          <IconLink href="/support" icon={LifeBuoy} title="Help" />
+          <IconLink href="/feedback" icon={MessageSquare} title="Feedback" />
+          <IconLink href="/privacy" icon={Shield} title="Privacy" />
+          <IconLink href="/terms" icon={FileText} title="Terms" />
+          {repo.ownsInbox(user) ? <IconLink href="/inbox" icon={Inbox} title="Inbox" /> : null}
+          {repo.ownsInbox(user) ? <IconLink href="/usage" icon={Users} title="App usage" /> : null}
         </Card>
       </section>
 
       {supabase ? (
-        <section aria-labelledby="account" className="space-y-2">
+        <section aria-labelledby="account" className="space-y-4">
           <h2 id="account" className="dsp px-1 text-[22px] leading-none">Account</h2>
           <Card className="divide-y divide-border p-0">
             <form action={signOutAction} className="flex items-center gap-3 p-4">
@@ -237,14 +228,35 @@ function RowIcon({ icon: Icon }: { icon: LucideIcon }) {
   );
 }
 
-function Fact({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
+/** A picture, a number and what it counts: the way into that part of the app. */
+function Total({ href, art, bg, value, one, many }: { href: string; art: string; bg: string; value: number; one: string; many: string }) {
   return (
-    <div className="rounded-2xl bg-surface-2 p-3">
-      <dt className="flex items-center gap-1.5 text-[11.5px] font-semibold text-fg-subtle">
-        <Icon className="h-3.5 w-3.5" aria-hidden /> {label}
-      </dt>
-      <dd className="mt-1 text-[14px] font-semibold leading-snug">{value}</dd>
+    <Link href={href} className="press relative flex min-h-[108px] flex-col justify-end overflow-hidden rounded-[var(--radius-card)] p-4 text-white" style={{ background: bg }}>
+      <img src={`/landing/${art}.png`} alt="" aria-hidden className="absolute right-3 top-1/2 h-[76px] w-[76px] -translate-y-1/2 object-contain" />
+      <span className="font-display tabular relative text-[40px] leading-none">{value}</span>
+      <span className="relative mt-1 text-[13px] font-semibold">{value === 1 ? one : many}</span>
+    </Link>
+  );
+}
+
+function Fact({ art, label, value }: { art: string; label: string; value: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-surface-2 p-3 max-sm:last:odd:col-span-2">
+      <img src={`/landing/${art}.png`} alt="" aria-hidden className="h-11 w-9 shrink-0 object-contain" />
+      <div className="min-w-0">
+        <dt className="text-[12px] text-fg-muted">{label}</dt>
+        <dd className="mt-0.5 text-[14px] font-semibold leading-tight">{value}</dd>
+      </div>
     </div>
+  );
+}
+
+function IconLink({ href, icon: Icon, title }: { href: string; icon: LucideIcon; title: string }) {
+  return (
+    <Link href={href} className="press flex flex-col items-center gap-2 rounded-xl py-1 text-center text-[12px] font-semibold">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent-strong"><Icon className="h-5 w-5" aria-hidden /></span>
+      {title}
+    </Link>
   );
 }
 

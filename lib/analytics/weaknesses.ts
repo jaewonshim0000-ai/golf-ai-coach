@@ -198,8 +198,8 @@ export function identifyWeaknesses({
       {
         source: "course",
         statement: sufficient
-          ? `Losing ${lostPerRound.toFixed(2)} strokes per round from ${segment.label.toLowerCase()} across ${segment.shots} shots in ${segment.rounds} round${segment.rounds === 1 ? "" : "s"}.`
-          : `Early signal: ${lostPerRound.toFixed(2)} strokes per round from ${segment.label.toLowerCase()}, but only ${segment.shots} shots recorded (${MIN_SAMPLE[segment.kind]} needed to confirm).`,
+          ? `Losing ${lostPerRound.toFixed(2)} strokes per round from ${segment.label.toLowerCase()} (${segment.shots} shots, ${segment.rounds} round${segment.rounds === 1 ? "" : "s"}).`
+          : `Early signal: ${lostPerRound.toFixed(2)} strokes per round from ${segment.label.toLowerCase()} (${segment.shots} of ${MIN_SAMPLE[segment.kind]} shots needed).`,
         value: lostPerRound,
         unit: "strokes/round",
         sample_size: segment.shots,
@@ -278,7 +278,7 @@ function buildPracticeEvidence(skills: Skill[], trends: PracticeMetricTrend[]): 
     .slice(0, 2)
     .map((t) => ({
       source: "practice" as const,
-      statement: `${t.drill_name}: ${t.metric} is ${formatMetric(t.latest!, t.unit)} against a ${formatMetric(t.target, t.unit)} target across ${t.sessions} session${t.sessions === 1 ? "" : "s"}.`,
+      statement: `${t.drill_name}: ${t.metric} is ${formatMetric(t.latest!, t.unit)}, target ${formatMetric(t.target, t.unit)}.`,
       value: t.latest,
       unit: t.unit,
       sample_size: t.sessions,
@@ -318,14 +318,14 @@ function formatMetric(value: number, unit: string): string {
 function recommendAction(segment: Segment, skills: Skill[], sufficient: boolean): string {
   const primary = (skills[0] ?? "strike_quality").replace(/_/g, " ");
   if (!sufficient) {
-    return `Keep logging shots from ${segment.label.toLowerCase()}. Once there are ${MIN_SAMPLE[segment.kind]} we can tell whether this is a real pattern or variance.`;
+    return `Early signal. Log ${MIN_SAMPLE[segment.kind]} shots from ${segment.label.toLowerCase()} to confirm it.`;
   }
   // Named, so two priorities never read the same.
   const subject = segment.kind === "club" ? `your ${segment.label}` : segment.label.replace(/^From /, "shots from ").toLowerCase();
   if (segment.trend !== null && segment.trend > 0.04) {
-    return `${segment.label} is already trending the right way. Keep up the ${primary} work for ${subject} and add variety rather than changing the drill.`;
+    return `Improving. Keep up the ${primary} work for ${subject} and add variety.`;
   }
-  return `Work on ${primary} for ${subject}, then test it with random targets and under pressure before moving on.`;
+  return `Work on ${primary} for ${subject}, then test it under pressure.`;
 }
 
 /** The single item the dashboard leads with. Null when there is nothing solid to say. */

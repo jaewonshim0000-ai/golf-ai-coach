@@ -18,8 +18,8 @@ const fingerprint = (parts: unknown[]) => createHash("sha256").update(JSON.strin
 
 /**
  * `tourStats` as summarizeRound scores them. The read-out compares with the
- * player's own level, like the page's numbers do by default, and stays there
- * when the page's "Compare to" is changed, so a tap never asks Claude again.
+ * player's exact handicap, like the page beside it, so a new handicap means a
+ * new read-out the next time the round is opened.
  */
 export function roundReadout(owner: string, tourStats: Parameters<typeof summarizeRound>[0], holes: Parameters<typeof summarizeRound>[1], handicap: number | null) {
   const baseline = baselineForHandicap(handicap);

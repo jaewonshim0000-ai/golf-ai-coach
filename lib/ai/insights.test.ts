@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import type { RoundSummaryStats } from "../../types/analytics";
 import type { HoleResult } from "../../types/rounds";
-import { baselineForHandicap, getBaseline, rebaseRound } from "../golf/baselines";
+import { TOUR, baselineForHandicap, rebaseRound } from "../golf/baselines";
 import { ruleBasedRoundSummary } from "./insights";
 import { roundReadout } from "./readouts";
 
@@ -73,7 +73,7 @@ describe("round read-out", () => {
 
   it("names the most expensive shot when there is one", () => {
     const summary = ruleBasedRoundSummary(stats(), [hole(-0.8)]);
-    assert.match(summary.takeaway, /most expensive shot was on hole 1 from 150 yards/);
+    assert.match(summary.takeaway, /Costliest shot: hole 1 from 150 yards/);
   });
 
   it("compares with the player's own level, like the numbers above it, and says who with", async () => {
@@ -84,14 +84,14 @@ describe("round read-out", () => {
     const card = rebaseRound(tour, baselineForHandicap(10));
     const { data } = await roundReadout("player", tour, [hole(-1.1)], 10);
     const total = `${card.sg_total >= 0 ? "+" : ""}${card.sg_total.toFixed(1)}`;
-    assert.ok(data.headline.endsWith(`${total} strokes gained vs a 10 handicap`), data.headline);
+    assert.ok(data.headline.endsWith(`${total} strokes gained vs a 10-handicap golfer`), data.headline);
     assert.ok(data.what_cost_you.includes(`Approach cost you ${Math.abs(card.sg_by_category.approach).toFixed(2)} strokes.`), data.what_cost_you.join(" "));
     assert.ok(data.what_cost_you.includes("Hole 15 cost you 2.35 strokes against tour players."));
     assert.match(data.takeaway, /-1\.10 strokes against tour players/);
   });
 
   it("names tour players once when they are the comparison", () => {
-    const summary = ruleBasedRoundSummary(stats({ worst_hole: { hole_number: 7, strokes_gained: -2.3 } }), [hole(-1.1)], getBaseline("tour"));
+    const summary = ruleBasedRoundSummary(stats({ worst_hole: { hole_number: 7, strokes_gained: -2.3 } }), [hole(-1.1)], TOUR);
     assert.match(summary.headline, /strokes gained vs tour players$/);
     assert.ok(summary.what_cost_you.includes("Hole 7 cost you 2.30 strokes."));
   });

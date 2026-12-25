@@ -23,7 +23,7 @@ export function canRecordInApp(): boolean {
 /** Where to put the phone and yourself. Shown before recording or uploading. */
 export function FilmingGuide() {
   return <div className="space-y-3 rounded-xl bg-info-soft p-3.5 text-[12px] leading-relaxed text-fg-muted">
-    <p className="text-[13px] font-semibold text-fg">How to film for the best analysis</p>
+    <p className="text-[13px] font-semibold text-fg">How to film it</p>
     <svg viewBox="0 0 300 120" role="img" aria-label="Seen from above: the face-on phone faces your chest from across the ball; the down-the-line phone stands behind you on the target line." className="w-full text-fg-muted">
       <defs><marker id="guide-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="currentColor" /></marker></defs>
       <line x1="150" y1="64" x2="282" y2="64" stroke="currentColor" strokeDasharray="4 4" markerEnd="url(#guide-arrow)" />
@@ -41,12 +41,10 @@ export function FilmingGuide() {
       </g>
     </svg>
     <ul className="list-disc space-y-1.5 pl-4">
-      <li><b className="text-fg">Slow motion.</b> Record here, or use your camera app&apos;s Slo-mo (120 or 240 fps) and upload. The speed is detected for you.</li>
-      <li><b className="text-fg">Phone on a stand</b> or propped up, held upright and level at hip height, 3–4 m (10–13 ft) away.</li>
-      <li><b className="text-fg">Angle.</b> Face on: across the ball, facing your chest. Down the line: behind your hands, along the target line.</li>
-      <li><b className="text-fg">Stand in the middle</b> with your whole body in view and space above your head for the club.</li>
-      <li><b className="text-fg">One swing.</b> Start 2 seconds before you swing and stop after your finish.</li>
-      <li><b className="text-fg">Bright, even light</b> with the sun behind the phone, and only you in the picture.</li>
+      <li><b className="text-fg">Slow motion</b> if you can.</li>
+      <li><b className="text-fg">Phone upright on a stand,</b> hip height, 3–4 m (10–13 ft) away.</li>
+      <li><b className="text-fg">Whole body in view,</b> with room above for the club.</li>
+      <li><b className="text-fg">One swing,</b> bright light, only you.</li>
     </ul>
   </div>;
 }
@@ -356,8 +354,8 @@ export function SwingCamera({ open, onUse, onClose, onUpload }: {
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-3.5 bg-gradient-to-t [&>*]:pointer-events-auto from-black/75 via-black/45 to-transparent px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-12">
           {/* Where to put the phone is in the filming guide before the camera opens; here, only what the tap does. */}
-          {stage === "ready" ? <p className="text-center text-[12px] leading-relaxed text-white/80">Tap record, walk to the ball and swing. It stops after {MAX_SECONDS} seconds.</p> : null}
-          {stage === "review" ? <p className="text-center text-[12px] text-white/80">Playing at quarter speed. Check the whole swing is in the clip.</p> : null}
+          {stage === "ready" ? <p className="text-center text-[12px] leading-relaxed text-white/80">Tap record, then swing. Stops after {MAX_SECONDS} seconds.</p> : null}
+          {stage === "review" ? <p className="text-center text-[12px] text-white/80">Is the whole swing in the clip?</p> : null}
 
           {aiming && stage !== "starting" ? (
             <div role="radiogroup" aria-label="Crop" className="flex self-center rounded-full bg-black/40 p-1 backdrop-blur-sm">

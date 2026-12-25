@@ -118,7 +118,7 @@ export function rankPracticeDrills(
       const candidate = weakness.priority * (clubMatch ? 1.3 : skillMatch ? 1.15 : 1) * bandFit * (test?.kind === "carry" ? 0.9 : 1);
       if (candidate <= score) continue;
       score = candidate;
-      reason = `${weakness.title}: ${weakness.strokes_lost_per_round.toFixed(2)} strokes lost per round across ${weakness.sample_size} recorded shots.`;
+      reason = `${weakness.title}: ${weakness.strokes_lost_per_round.toFixed(2)} strokes lost per round.`;
       signal = weakness.sufficient_sample ? "rounds" : "early";
       lost = weakness.strokes_lost_per_round;
     }
@@ -126,7 +126,7 @@ export function rankPracticeDrills(
       const candidate = missed / (cards.length || 1) * Math.min(1, fairways.length / 14) * 0.1;
       if (candidate > score) {
         score = candidate;
-        reason = `${missed} of ${fairways.length} recorded fairways missed in recent scorecards.`;
+        reason = `${missed} of ${fairways.length} fairways missed.`;
         signal = fairways.length >= 14 ? "rounds" : "early";
       }
     }
@@ -137,7 +137,7 @@ export function rankPracticeDrills(
         (["lag_putting", "speed_control"].includes(drill.skill_trained) ? 1.15 : 1);
       if (candidate > score) {
         score = candidate;
-        reason = `${threePutts} three-putt hole${threePutts === 1 ? "" : "s"} in ${countedPutts.length} holes with putts recorded.`;
+        reason = `${threePutts} three-putt hole${threePutts === 1 ? "" : "s"} in ${countedPutts.length} holes.`;
         signal = countedPutts.length >= 18 ? "rounds" : "early";
       }
     }

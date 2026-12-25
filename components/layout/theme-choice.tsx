@@ -37,7 +37,6 @@ export function ThemeChoice() {
       </span>
       <div className="min-w-0 flex-1">
         <p id="theme-label" className="text-[14px] font-semibold">Colors</p>
-        <p className="mt-0.5 text-[12.5px] leading-relaxed text-fg-muted">Dark or light, on this device.</p>
       </div>
       <div role="group" aria-labelledby="theme-label" className="flex shrink-0 rounded-full bg-track p-1">
         {OPTIONS.map(([value, label, Icon]) => (

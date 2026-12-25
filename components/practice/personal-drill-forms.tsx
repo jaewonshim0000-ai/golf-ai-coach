@@ -81,7 +81,7 @@ export function MakeDrillForm({ suggestions, left, difficulty = null }: { sugges
   const ask = useRef<HTMLTextAreaElement>(null);
   return (
     <form action={action} className="space-y-4">
-      <Field label="What do you want to work on?" hint="Anything: a miss you keep hitting, a shot you fear, a goal, how you like to practice. Or leave it empty and the coach picks from your data.">
+      <Field label="What do you want to work on?" hint="Leave it empty and the coach picks.">
         <Textarea ref={ask} name="ask" maxLength={500} rows={3} placeholder="My chips from tight lies keep coming out thin" />
       </Field>
       {suggestions.length ? <Suggestions items={suggestions} into={ask} /> : null}
@@ -107,11 +107,11 @@ export function MakeDrillForm({ suggestions, left, difficulty = null }: { sugges
         </Field>
       </div>
       <Problem state={state} />
-      <Submit working="Your coach is reading your rounds, swings and practice and designing a drill just for you. This takes about a minute; keep this page open.">
+      <Submit working="About a minute. Keep this page open.">
         Make my drill
       </Submit>
       {left !== null ? (
-        <p className="text-[12px] text-fg-subtle">Uses 1 of the {left} personal drill{left === 1 ? "" : "s"} you have left this month.</p>
+        <p className="text-[12px] text-fg-subtle">{left} left this month</p>
       ) : null}
     </form>
   );
@@ -131,11 +131,11 @@ export function ChangeDrillForm({ id, left }: { id: string; left: number | null 
       </Field>
       <Suggestions items={CHANGES} into={change} />
       <Problem state={state} />
-      <Submit working="Your coach is rewriting this drill with your change. This takes about a minute; keep this page open.">
+      <Submit working="About a minute. Keep this page open.">
         Change my drill
       </Submit>
       {left !== null ? (
-        <p className="text-[12px] text-fg-subtle">A change uses 1 of the {left} personal drill{left === 1 ? "" : "s"} you have left this month.</p>
+        <p className="text-[12px] text-fg-subtle">Uses 1 of your {left} drill{left === 1 ? "" : "s"} left this month</p>
       ) : null}
     </form>
   );

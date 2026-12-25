@@ -7,6 +7,7 @@ import { PlanMessage, UpgradePrompt } from "@/components/billing/plan";
 import { DrillMap, DrillRunner } from "@/components/practice/drill-runner";
 import { ChangeDrillForm } from "@/components/practice/personal-drill-forms";
 import { PRO_DRILLS_PITCH } from "@/components/practice/personal-drills";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Badge, Button, ButtonLink, Card, InkCard, PageHero } from "@/components/ui/primitives";
 import { isPro, limitMessage, remaining } from "@/lib/billing/plans";
 import * as repo from "@/lib/db/repo";
@@ -63,7 +64,7 @@ export default async function PersonalDrillPage({ params, searchParams }: {
 
       {made || changed ? (
         <p role="status" className="rounded-lg bg-surface-2 p-3 text-sm">
-          {changed ? "Your coach changed this drill the way you asked." : "Your coach designed this drill for you. It's saved here and on the Practice tab."}
+          {changed ? "Drill updated." : "Saved here and on the Practice tab."}
         </p>
       ) : null}
 
@@ -75,11 +76,7 @@ export default async function PersonalDrillPage({ params, searchParams }: {
       </InkCard>
 
       <Card className="space-y-5 p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="accent">{DIFFICULTY_LABELS[drill.difficulty].name}</Badge>
-          <Badge>{PLACE_LABELS[drill.where]}</Badge>
-          <Badge>{drill.minutes} min</Badge>
-        </div>
+        <Badge tone="accent">{DIFFICULTY_LABELS[drill.difficulty].name}</Badge>
         <p className="text-[14px] leading-relaxed">{drill.summary}</p>
         {drill.layout ? <DrillMap layout={drill.layout} /> : null}
         <dl className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
@@ -90,21 +87,19 @@ export default async function PersonalDrillPage({ params, searchParams }: {
 
       <DrillRunner id={saved.id} drill={drill} kit={kit} />
 
-      <Card className="space-y-4 p-5">
-        <section aria-labelledby="mistakes" className="space-y-2">
-          <h2 id="mistakes" className="text-[15px] font-semibold">If it goes wrong</h2>
+      <Disclosure title="If it goes wrong">
+        <div className="space-y-4">
           <ul className="space-y-2 text-[14px] leading-relaxed">
             {drill.mistakes.map(({ mistake, fix }, index) => (
               <li key={index}><strong className="font-semibold">{mistake}</strong> {fix}</li>
             ))}
           </ul>
-        </section>
-
-        <dl className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
-          <Fact label="Too hard?">{drill.easier}</Fact>
-          <Fact label="Too easy?">{drill.harder}</Fact>
-        </dl>
-      </Card>
+          <dl className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
+            <Fact label="Too hard?">{drill.easier}</Fact>
+            <Fact label="Too easy?">{drill.harder}</Fact>
+          </dl>
+        </div>
+      </Disclosure>
 
       {isPro(billing.plan) || retest ? (
         <div className="flex flex-wrap gap-2">
@@ -123,8 +118,8 @@ export default async function PersonalDrillPage({ params, searchParams }: {
         </div>
       ) : null}
 
-      <Card className="space-y-3 p-5">
-        <h2 className="text-[15px] font-semibold">Change this drill</h2>
+      <Disclosure title="Change this drill">
+        <div className="space-y-3">
         {!isPro(billing.plan) ? (
           <UpgradePrompt title="Change your drills" message={PRO_DRILLS_PITCH} plan="pro" />
         ) : left === 0 ? (
@@ -140,7 +135,8 @@ export default async function PersonalDrillPage({ params, searchParams }: {
             </ol>
           </details>
         ) : null}
-      </Card>
+        </div>
+      </Disclosure>
 
       <details className="text-[13px] text-fg-muted">
         <summary className="cursor-pointer">Delete this drill</summary>

@@ -9,7 +9,7 @@ describe("swing drill picks", () => {
   const result: SwingResult = {
     score: 6.2,
     reason: null,
-    checks: ["Head", "Tempo"],
+    measured: [], checks: ["Head", "Tempo"],
     weaknesses: [
       { id: "tempo", issue: "Your downswing is rushed.", evidence: "" },
       { id: "head", issue: "Your head shifts sideways.", evidence: "" },

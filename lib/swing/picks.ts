@@ -21,7 +21,7 @@ export function swingPicksFrom(result: SwingResult, coach: SwingFeedbackView | n
     drill,
     source: "swing",
     reason: result.weaknesses.find((weakness) => DRILLS_FOR[weakness.id as SwingFocusId]?.includes(drill.id))?.issue ??
-      "Your swing checks are in band. This keeps it that way.",
+      "Keeps your swing sharp.",
   }));
 }
 

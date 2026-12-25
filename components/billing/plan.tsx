@@ -210,7 +210,7 @@ export function UpgradePrompt({ title, message, plan = "premium" }: UpgradeReaso
       <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="min-w-0 flex-1 basis-60">
           <p className="flex items-center gap-2 text-[15px] font-semibold">
-            {title} <Badge tone="accent" className="web-only">{PLAN_NAMES[plan]}</Badge>
+            {title}
           </p>
           <p className="mt-1 text-[13px] leading-relaxed text-fg-muted"><PlanMessage text={message} /></p>
         </div>
@@ -230,8 +230,8 @@ const METERS: { kind: Metered; label: string }[] = [
 
 /** What the next plan up adds, for the plan card. */
 const PITCH: Record<PaidPlan, string> = {
-  premium: `Premium gives you ${LIMITS.premium.swing} swing analyses and ${LIMITS.premium.round} rounds a month, the full strokes-gained breakdown and ${ASK_PER_DAY.premium} AI coach answers a day.`,
-  pro: `Pro gives you ${LIMITS.pro.swing} swing analyses a month, unlimited rounds, ${ASK_PER_DAY.pro} AI coach answers a day, and drills the coach designs just for you from your own rounds, swings and practice.`,
+  premium: `Premium: ${LIMITS.premium.swing} swings and ${LIMITS.premium.round} rounds a month, strokes gained, ${ASK_PER_DAY.premium} coach answers a day.`,
+  pro: `Pro: ${LIMITS.pro.swing} swings a month, unlimited rounds, ${ASK_PER_DAY.pro} coach answers a day, drills made for you.`,
 };
 
 export function PlanCard({ billing, notice }: { billing: Billing; notice: string | null }) {
@@ -272,7 +272,7 @@ export function PlanCard({ billing, notice }: { billing: Billing; notice: string
               </div>
             );
           })}
-          <p className="text-[11px] text-fg-subtle">Allowances reset on the 1st of each month (UTC).</p>
+          <p className="text-[11px] text-fg-subtle">Resets on the 1st (UTC).</p>
         </div>
         {paid ? (
           <>

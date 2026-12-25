@@ -302,7 +302,7 @@ export function EmptyState({
   icon,
 }: {
   title: string;
-  message: string;
+  message?: string;
   action?: ReactNode;
   icon?: ReactNode;
 }) {
@@ -310,7 +310,7 @@ export function EmptyState({
     <div className="relative flex flex-col items-center gap-3 rounded-[var(--radius-card)] border-[1.5px] border-dashed border-border-strong px-6 py-10 text-center">
       {icon ? <div className="text-fg-subtle">{icon}</div> : null}
       <h3 className="dsp text-[22px] leading-none">{title}</h3>
-      <p className="max-w-sm text-[14px] leading-relaxed text-fg-muted">{message}</p>
+      {message ? <p className="max-w-sm text-[14px] leading-relaxed text-fg-muted">{message}</p> : null}
       {action}
     </div>
   );
@@ -458,7 +458,7 @@ export function PageHero({
           the source order, so the hero stays `relative` and every card is
           `relative` too - see `.page-hero` in globals.css.
         */
-        "page-hero relative isolate -mx-4 -mt-[calc(1.25rem+env(safe-area-inset-top))] -mb-11 flex flex-col justify-between overflow-hidden rounded-b-[32px] md:-mx-8 md:-mt-8",
+        "page-hero relative isolate -mx-4 -mt-[calc(1.25rem+env(safe-area-inset-top))] -mb-6 flex flex-col justify-between overflow-hidden rounded-b-[32px] md:-mx-8 md:-mt-8",
         HERO_HEIGHT[size],
         HERO_ART[art],
         className,
@@ -475,7 +475,7 @@ export function PageHero({
         <div>{topRight}</div>
       </div>
 
-      <div className="relative z-10 flex items-end justify-between gap-3 p-5 pb-12 pt-0">
+      <div className="relative z-10 flex items-end justify-between gap-3 p-5 pb-14 pt-0">
         <div className="min-w-0">
           {eyebrow ? (
             <p className="dsp text-[11px] tracking-[0.1em] text-white/85">{eyebrow}</p>

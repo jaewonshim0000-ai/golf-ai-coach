@@ -96,12 +96,7 @@ export function AskAgent() {
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink text-gold" aria-hidden>
               <Sparkles className="h-4 w-4" fill="currentColor" />
             </span>
-            <div>
             <h2 className="dsp text-[26px] leading-none">Ask your coach</h2>
-            <p className="mt-1 text-[12px] text-fg-muted">
-              Searches what the app has actually computed for you.
-            </p>
-            </div>
           </div>
           <button
             type="button"

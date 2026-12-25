@@ -24,13 +24,11 @@ import type { CategorySG, RoundSummaryStats, SGSummary, Segment } from "../../ty
  * enough to pretend to be anything more. The UI says "approx." for that reason.
  */
 
-export type BaselineId = "tour" | "scratch" | "hcp_5" | "hcp_10" | "hcp_15" | "hcp_20";
-
 export type Baseline = {
-  id: BaselineId;
+  id: string;
   label: string;
   short: string;
-  /** Representative handicap index, used to pick a default. Null for Tour. */
+  /** The handicap index it stands for. Null for Tour. */
   handicap: number | null;
   /** Strokes gained per round this level averages against the Tour baseline. */
   gap: Record<SGCategory, number>;
@@ -81,31 +79,39 @@ export const BASELINES: Baseline[] = [
   },
 ];
 
-const BY_ID = new Map(BASELINES.map((baseline) => [baseline.id, baseline]));
-
 export const TOUR = BASELINES[0]!;
 
-export function getBaseline(id: string | undefined | null): Baseline {
-  return (id && BY_ID.get(id as BaselineId)) || TOUR;
-}
+const round2 = (value: number) => Math.round(value * 100) / 100;
 
-/** The listed level closest to a player's handicap, so the default is useful. */
+/** The levels with a handicap, lowest first. */
+const LEVELS = BASELINES.filter((baseline): baseline is Baseline & { handicap: number } => baseline.handicap !== null);
+
+/**
+ * The player's exact handicap as a level: between two listed levels, the point
+ * between their gaps.
+ *
+ * ponytail: above 20 and below scratch there are no published gaps here, so the
+ * nearest pair's slope carries on (about 0.8 strokes a round per handicap
+ * stroke above 20), never better than Tour. Add listed levels if figures for
+ * higher handicaps turn up.
+ */
 export function baselineForHandicap(handicap: number | null | undefined): Baseline {
   if (handicap === null || handicap === undefined) return TOUR;
-  let best = TOUR;
-  let bestGap = Infinity;
-  for (const baseline of BASELINES) {
-    if (baseline.handicap === null) continue;
-    const distance = Math.abs(baseline.handicap - handicap);
-    if (distance < bestGap) {
-      bestGap = distance;
-      best = baseline;
-    }
+  const listed = LEVELS.find((level) => level.handicap === handicap);
+  if (listed) return listed;
+  const above = LEVELS.findIndex((level) => level.handicap > handicap);
+  const index = above === -1 ? LEVELS.length - 1 : Math.max(1, above);
+  const low = LEVELS[index - 1]!;
+  const high = LEVELS[index]!;
+  const share = (handicap - low.handicap) / (high.handicap - low.handicap);
+  const gap = {} as Record<SGCategory, number>;
+  for (const category of SG_CATEGORIES) {
+    gap[category] = Math.min(0, round2(low.gap[category] + (high.gap[category] - low.gap[category]) * share));
   }
-  return best;
+  // Better than scratch is written with a plus.
+  const written = handicap < 0 ? `+${-handicap}` : `${handicap}`;
+  return { id: `hcp_${handicap}`, label: `${written} handicap`, short: `${written} hcp`, handicap, gap };
 }
-
-const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /**
  * Re-express a summary against another level. Totals are recomputed from the

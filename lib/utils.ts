@@ -47,6 +47,13 @@ export function relativeDays(iso: string, today = new Date()): string {
 
 export const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
+const NAMES: Record<number, string> = { [-3]: "Albatross", [-2]: "Eagle", [-1]: "Birdie", 0: "Par", 1: "Bogey", 2: "Double bogey", 3: "Triple bogey" };
+
+/** A hole's result against par, in golf's own words. */
+export function scoreName(toPar: number): string {
+  return NAMES[toPar] ?? (toPar < 0 ? `${-toPar} under` : `${toPar} over`);
+}
+
 export function toParLabel(toPar: number | null): string {
   if (toPar === null) return "—";
   if (toPar === 0) return "E";

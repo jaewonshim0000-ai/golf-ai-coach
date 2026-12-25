@@ -20,6 +20,8 @@ export type SwingResult = {
   reason: string | null;
   /** The checks the score is made of. */
   checks: string[];
+  /** The same checks by id. */
+  measured: SwingFocusId[];
   /** Up to three, the largest weighted deduction first. Empty when no check is below 85 across its whole range. */
   weaknesses: { id: string; issue: string; evidence: string }[];
   drills: Drill[];
@@ -59,6 +61,7 @@ export function swingResult(model: PoseModel): SwingResult {
     score: blocks.length || score.total === null ? null : score.total / 10,
     reason: blocks[0] ?? score.reason,
     checks: checks.map((check) => check.label),
+    measured: checks.map((check) => check.id as SwingFocusId),
     weaknesses: weak.map((check) => ({ id: check.id, issue: focusIssue(check, report), evidence: check.evidence })),
     drills: [...new Set(ids)].flatMap((id) => (id && DRILLS_BY_ID.get(id)) || []).slice(0, 3),
   };

@@ -5,14 +5,41 @@ import { useActionState, useCallback, useEffect, useRef, useState, type PointerE
 import { Loader2, MoreHorizontal, Trash2 } from "lucide-react";
 import { deletePracticeSessionFromListAction } from "@/app/actions";
 import { IDLE } from "@/lib/action-state";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, localDay } from "@/lib/utils";
 import { SWIPE_REVEAL, swipeIntent, swipeOffset } from "@/lib/practice/swipe";
 import type { PracticeSession } from "@/types/practice";
-import { Badge, Button, Card, EmptyState, SectionHeading } from "@/components/ui/primitives";
+import { Badge, Button, Card, SectionHeading } from "@/components/ui/primitives";
 import { ShowMore } from "@/components/ui/show-more";
 import { RelativeDay } from "@/components/ui/local-date";
 
-export function PracticeHistory({ sessions }: { sessions: PracticeSession[] }) {
+/**
+ * The last seven days as balls: a day you practiced has one, any other is
+ * empty. The days fill in once the phone's own date is known, since the
+ * server's can be a day ahead of the player's.
+ */
+function WeekStrip({ days }: { days: Set<string> }) {
+  const [today, setToday] = useState<string | null>(null);
+  useEffect(() => setToday(localDay()), []);
+  const week = Array.from({ length: 7 }, (_, index) => {
+    if (!today) return null;
+    const date = new Date(`${today}T12:00:00.000Z`);
+    date.setUTCDate(date.getUTCDate() - 6 + index);
+    return { practiced: days.has(date.toISOString().slice(0, 10)), name: date.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }) };
+  });
+  return <div role="img" aria-label={`Practiced on ${week.filter((day) => day?.practiced).length} of the last 7 days`} className="grid grid-cols-7 gap-1 px-1 py-1.5">
+    {week.map((day, index) => {
+      const last = index === 6;
+      return <span key={index} className="flex flex-col items-center gap-2">
+        {day?.practiced
+          ? <img src="/landing/ball.png" alt="" className="h-9 w-9 object-contain" />
+          : <span className={cn("h-9 w-9 rounded-full border-2 border-dashed", last ? "border-accent" : "border-border-strong")} />}
+        <span className={cn("text-[11px] font-semibold", last ? "text-accent" : "text-fg-subtle")}>{last ? "Today" : day?.name ?? "\u00a0"}</span>
+      </span>;
+    })}
+  </div>;
+}
+
+export function PracticeHistory({ sessions, streakWeeks = 0 }: { sessions: PracticeSession[]; streakWeeks?: number }) {
   const [removed, setRemoved] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const onDeleted = useCallback((id: string) => {
@@ -22,15 +49,16 @@ export function PracticeHistory({ sessions }: { sessions: PracticeSession[] }) {
   const visible = sessions.filter((session) => !removed.includes(session.id));
   const active = visible.filter((session) => session.status !== "complete");
   const completed = visible.filter((session) => session.status === "complete");
-  return <div className="space-y-5">
+  return <div className="space-y-10">
     <p role="status" className={message ? "text-[12px] text-good" : "sr-only"}>{message}</p>
-    {[{ title: "Saved practices", rows: active, empty: "No practices in progress" },
-      { title: "Recent sessions", rows: completed, empty: "No completed sessions yet" }].map(({ title, rows, empty }) =>
-      <section key={title} className="space-y-3">
-        <SectionHeading title={title} count={rows.length} description={rows.length ? <span className="[@media(pointer:fine)]:hidden">Swipe right for Delete, or use the row’s action button.</span> : undefined} />
-        {rows.length ? <Card className="space-y-3 p-3.5">
-          <ShowMore as="ul" limit={5} className="space-y-2">{rows.map((session) => <SwipePracticeRow key={session.id} session={session} onDeleted={onDeleted} />)}</ShowMore>
-        </Card> : <EmptyState title={empty} message="Your saved sessions will appear here." />}
+    {[{ title: "Keep going", rows: active },
+      { title: "Your sessions", rows: completed }].map(({ title, rows }) => rows === active && !rows.length ? null :
+      <section key={title} className="space-y-4">
+        <SectionHeading title={title} action={rows === completed && streakWeeks > 1 ? <Badge tone="accent">{streakWeeks}-week streak</Badge> : undefined} />
+        <Card className="space-y-5 p-4">
+          {rows === completed ? <WeekStrip days={new Set(completed.map((session) => session.scheduled_for.slice(0, 10)))} /> : null}
+          {rows.length ? <ShowMore as="ul" limit={3} className="space-y-3">{rows.map((session) => <SwipePracticeRow key={session.id} session={session} onDeleted={onDeleted} />)}</ShowMore> : null}
+        </Card>
       </section>)}
   </div>;
 }
@@ -105,9 +133,9 @@ function SwipePracticeRow({ session, onDeleted }: { session: PracticeSession; on
         }}>
         <Link href={`/practice/sessions/${session.id}`} className="min-w-0 flex-1 px-3.5 py-3" draggable={false}>
           <span className="block truncate text-[13px] font-medium">{session.title}</span>
-          <span className="mt-0.5 block text-[11px] text-fg-subtle">{formatDate(session.scheduled_for)} · <RelativeDay day={session.scheduled_for} /></span>
+          <span className="mt-0.5 block text-[11px] text-fg-subtle"><RelativeDay day={session.scheduled_for} /></span>
         </Link>
-        <Badge tone={session.status === "complete" ? "good" : "warn"}>{session.status === "complete" ? "done" : session.status === "planned" ? "planned" : "open"}</Badge>
+        {session.status === "complete" ? null : <Badge tone="warn">{session.status === "planned" ? "planned" : "open"}</Badge>}
         <button ref={actions} type="button" aria-label={`Session actions for ${session.title}`} aria-expanded={revealed}
           disabled={pending} onClick={() => { setOffset(revealed ? 0 : SWIPE_REVEAL); requestAnimationFrame(() => revealed ? actions.current?.focus() : deleteTrigger.current?.focus()); }} className="mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-track">
           <MoreHorizontal className="h-4 w-4" aria-hidden />

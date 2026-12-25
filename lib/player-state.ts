@@ -38,7 +38,7 @@ export type PlayerState = {
   /** Shots from finished rounds. */
   shots: ScoredShot[];
   shotsByRound: Map<string, ScoredShot[]>;
-  /** The level every strokes-gained figure below is measured against: the one nearest the player's handicap. */
+  /** The level every strokes-gained figure below is measured against: the player's exact handicap, or the Tour without one. */
   baseline: Baseline;
   summary: SGSummary;
   segments: Segment[];

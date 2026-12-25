@@ -64,9 +64,8 @@ export default async function SwingPage({ params, searchParams }: {
       {editingReference && current ? <SwingReferenceEditor sessionId={id} saved={current.reference} handedness={current.handedness} initiallyOpen /> : <AnalysisProgress id={id} hasResult={Boolean(result)}>
         {result ? <SwingCoach key={key} sessionId={id} result={result} moments={moments}
           halfFrame={0.5 / gpp!.fps} initial={coach} pending={!coach && Boolean(provider.model)} simple={simple} /> : <div className="rounded-2xl border border-border bg-surface p-5">
-          <h2 className="text-[18px] font-semibold">Analyze your swing video</h2>
-          <p className="mt-3 text-[13px] leading-relaxed text-fg-muted">We read every frame of your video, then give your swing a score out of 10, your main weakness and drills to fix it.</p>
-          <p className="mt-3 text-[12px] leading-relaxed text-fg-muted">The review starts as soon as the video loads.</p>
+          <h2 className="text-[18px] font-semibold">Swing review</h2>
+          <p className="mt-2 text-[13px] leading-relaxed text-fg-muted">Your score, main weakness and drills appear here.</p>
         </div>}
       </AnalysisProgress>}
     </div>

@@ -9,6 +9,15 @@ export const metadata: Metadata = {
   description: "How to reach GolfDoc, and answers to common questions about your account, swings and data.",
 };
 
+/** One answer, folded under its question. */
+function Question({ title, className = "", children }: { title: string; className?: string; children: React.ReactNode }) {
+  return (
+    <details className={`border-b border-border pb-2 ${className}`}>
+      <summary className="min-h-11 cursor-pointer py-2 font-semibold">{title}</summary>
+      <p>{children}</p>
+    </details>
+  );
+}
 /** The App Store's Support URL: a way to reach a person, then the answers players ask for most. */
 export default function SupportPage() {
   return (
@@ -16,47 +25,37 @@ export default function SupportPage() {
       <Section title="Contact us" id="contact">
         <p>
           In the app, go to Profile → <Link href="/feedback">Send feedback</Link>: it reaches us directly. Or write to{" "}
-          <a href={`mailto:${LEGAL.contact}`}>{LEGAL.contact}</a>. Tell us which screen you were on, what you tapped and what
-          happened; a screenshot helps.
+          <a href={`mailto:${LEGAL.contact}`}>{LEGAL.contact}</a>.
         </p>
       </Section>
 
-      <Section title="Swings">
-        <ul>
-          <li>
-            <strong>For the best analysis</strong>, film one swing in slow motion with the phone on a stand at hip height,
-            3–4 m (10–13 ft) away, either facing your chest or behind your hands along the target line. Keep your whole body
-            in view, with space above your head for the club, in bright, even light.
-          </li>
-          <li>
-            <strong>Scores are a guide.</strong> They are worked out from ordinary video, so camera angle, light and frame
-            rate change them. See &ldquo;What the coaching is, and is not&rdquo; in the <Link href="/terms">Terms</Link>.
-          </li>
-        </ul>
-      </Section>
-
-      <Section title="Your account">
-        <ul>
-          <li>
-            <strong>Forgot your password?</strong> Tap <Link href="/reset">Forgot your password?</Link> on the sign-in screen and we&apos;ll email you a link to set a new one.
-          </li>
-          <li>
-            <strong>AI coaching:</strong> turn it on or off in Profile → AI coaching. Off, the app writes your coaching from
-            its own rules and sends nothing to the AI provider.
-          </li>
-          <li>
-            <strong>Your data:</strong> Profile → Download my data gives you your profile, rounds, practice and swing records as a file. Video files are not part of it; to get a copy of those, write to us.
-          </li>
-          <li>
-            <strong>Bought in the iPhone app:</strong> change or cancel Premium and Pro in Settings → your name →
-            Subscriptions. Deleting your account doesn&apos;t cancel them. On a new phone, Profile → Plan → Restore purchases
-            brings your plan back.
-          </li>
-          <li className="web-only stripe-only">
-            <strong>Bought on this website:</strong> Profile → Manage billing changes your card or
-            cancels, and Profile → Upgrade to Pro moves you up. You keep your plan until the end of the month you paid for.
-          </li>
-        </ul>
+      <Section title="Common questions">
+        <Question title="How do I film my swing?">
+          One swing, in slow motion, with the phone on a stand at hip height, 3–4 m (10–13 ft) away, facing your chest or
+          behind your hands along the target line. Keep your whole body in view, with room above for the club, in bright light.
+        </Question>
+        <Question title="How exact are swing scores?">
+          They are a guide. Camera angle, light and frame rate change them. See &ldquo;What the coaching is, and is not&rdquo;
+          in the <Link href="/terms">Terms</Link>.
+        </Question>
+        <Question title="I forgot my password">
+          Tap <Link href="/reset">Forgot your password?</Link> on the sign-in screen and we&apos;ll email you a link.
+        </Question>
+        <Question title="How do I turn AI coaching off?">
+          Profile → AI coaching. The app then writes your coaching from its own rules and sends nothing to the AI provider.
+        </Question>
+        <Question title="How do I get my data?">
+          Profile → Download your data gives you your profile, rounds, practice and swing records as a file. To get a copy of
+          your videos, write to us.
+        </Question>
+        <Question title="How do I change or cancel an iPhone plan?">
+          Settings → your name → Subscriptions. Deleting your account doesn&apos;t cancel it. On a new phone, Profile → Plan →
+          Restore purchases brings your plan back.
+        </Question>
+        <Question title="How do I change or cancel a website plan?" className="web-only stripe-only">
+          Profile → Manage billing changes your card or cancels, and Profile → Upgrade to Pro moves you up. You keep your plan
+          until the end of the month you paid for.
+        </Question>
       </Section>
 
       {/* Google Play's account-deletion link points here: it must work without the app installed. */}

@@ -9,9 +9,8 @@ import { useEffect, useRef } from "react";
  * slower than the page while a compact header takes over at the top.
  * Styles are in app/(app)/home/home.css.
  */
-export function HomeHero({ firstName, description, initials, pills }: {
+export function HomeHero({ firstName, initials, pills }: {
   firstName: string;
-  description: string;
   initials: string;
   pills: { label: string; solid?: boolean }[];
 }) {
@@ -41,7 +40,7 @@ export function HomeHero({ firstName, description, initials, pills }: {
 
   return (
     <>
-      <header className="home-hero page-hero relative isolate -mx-4 -mb-11 -mt-[calc(1.25rem+env(safe-area-inset-top))] flex min-h-[320px] flex-col justify-end overflow-hidden rounded-b-[32px] text-white md:-mx-8 md:-mt-8 md:min-h-[340px]">
+      <header className="home-hero page-hero relative isolate -mx-4 -mb-6 -mt-[calc(1.25rem+env(safe-area-inset-top))] flex min-h-[320px] flex-col justify-end overflow-hidden rounded-b-[32px] text-white md:-mx-8 md:-mt-8 md:min-h-[340px]">
         <div className="hh-parallax absolute inset-0" aria-hidden>
           <svg ref={svg} className="hh-settle" viewBox="0 0 1088 340" preserveAspectRatio="xMidYMid slice">
             <g transform="scale(2.79 1.03)">
@@ -78,7 +77,6 @@ export function HomeHero({ firstName, description, initials, pills }: {
         <div className="hh-copy relative z-10 px-5 pb-14 [text-shadow:0_1px_12px_rgb(10_14_6_/_0.45)] md:px-8">
           <p className="hh-eyebrow dsp text-[12px] tracking-[0.1em]">GolfDoc</p>
           <h1 className="dsp mt-1.5 text-[48px] leading-[0.98] md:text-[64px]">{title}</h1>
-          <p className="hh-desc mt-2.5 max-w-[420px] text-[14px] font-semibold leading-[1.45] text-white/90">{description}</p>
           {pills.length ? (
             <div className="mt-3 flex flex-wrap gap-2">
               {pills.map(({ label, solid }) => (

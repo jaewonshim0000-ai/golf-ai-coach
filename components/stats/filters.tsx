@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { useTransition } from "react";
+import { useEffect, useTransition } from "react";
 import { RotateCcw } from "lucide-react";
 
 import { CLUBS, CLUB_LABELS, LIES, SG_CATEGORIES, SG_CATEGORY_LABELS, SHOT_TYPES, labelize, type Club } from "@/types/golf";
@@ -26,14 +26,19 @@ export function StatsFilters({ clubs = CLUBS }: { clubs?: readonly Club[] }) {
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
 
+  // "See shots" links here, but the page streams in after the browser has looked for the hash.
+  useEffect(() => {
+    if (window.location.hash === "#breakdown") document.getElementById("breakdown")?.scrollIntoView();
+  }, []);
+
   function set(key: string, value: string) {
     const next = new URLSearchParams(params.toString());
-    if (value) next.set(key, value);
-    else next.delete(key);
+    // Cleared filters stay in the address, empty: any key there keeps Detailed stats open on the Play page.
+    next.set(key, value);
     startTransition(() => router.push(`${pathname}?${next.toString()}`, { scroll: false }));
   }
 
-  const active = [...params.keys()].length > 0;
+  const active = [...params.values()].some(Boolean);
 
   return (
     <div className="no-bar -mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
@@ -99,7 +104,7 @@ export function StatsFilters({ clubs = CLUBS }: { clubs?: readonly Club[] }) {
       {active ? (
         <button
           type="button"
-          onClick={() => startTransition(() => router.push(pathname, { scroll: false }))}
+          onClick={() => startTransition(() => router.push(`${pathname}?range=`, { scroll: false }))}
           aria-label="Clear filters"
           disabled={pending}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-strong bg-surface text-fg-muted disabled:opacity-50"

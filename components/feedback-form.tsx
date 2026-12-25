@@ -51,7 +51,7 @@ export function FeedbackForm({ area }: { area?: FeedbackArea }) {
       </Field>
       <Field
         label={kind === "broken" ? "What happened?" : "What would make it better?"}
-        hint={kind === "broken" ? "What you tapped, what you expected, and what you saw instead." : "The more specific, the more useful."}
+        hint={kind === "broken" ? "What you tapped, and what you saw." : undefined}
       >
         <Textarea name="message" required minLength={3} maxLength={2000} rows={5} />
       </Field>
@@ -62,7 +62,7 @@ export function FeedbackForm({ area }: { area?: FeedbackArea }) {
       ) : null}
       <Button type="submit" size="lg" disabled={pending} className="shadow-[var(--shadow-accent)]">
         {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-        Send to the team
+        Send
       </Button>
     </form>
   );

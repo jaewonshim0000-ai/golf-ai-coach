@@ -8,13 +8,14 @@ import { RoundReadoutCard, SessionReadoutCard } from "./readout-cards";
  * readouts.app.tsx, which asks the server for the same by id.
  */
 
-export async function RoundReadout({ owner, stats, holes }: {
+export async function RoundReadout({ owner, stats, holes, handicap }: {
   owner: string;
   roundId: string;
   stats: Parameters<typeof roundReadout>[1];
   holes: Parameters<typeof roundReadout>[2];
+  handicap: number | null;
 }) {
-  return <RoundReadoutCard narrative={await roundReadout(owner, stats, holes)} />;
+  return <RoundReadoutCard narrative={await roundReadout(owner, stats, holes, handicap)} />;
 }
 
 export async function SessionReadout({ owner, input }: { owner: string; sessionId: string; input: PracticeReadoutInput }) {

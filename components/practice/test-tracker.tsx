@@ -40,6 +40,8 @@ export function TestTracker({ test, item, attempt, history, readOnly, onDirty }:
   useEffect(() => { onDirty(item.id, dirty); }, [item.id, dirty, onDirty]);
   const goal = PRACTICE_GOALS.find((goal) => goal.id === (test.group === "range" ? "iron_accuracy" : "chip_accuracy"))!;
   const label = test.kind === "fairway" ? ["Fairway", "Missed"] : test.kind === "up_down" ? ["2 strokes or fewer", "More than 2"] : test.kind === "gate" ? ["Through gate", "Touched / missed gate"] : ["Made", "Missed"];
+  // "Touched / missed gate" is wider than half a phone: these two wrap instead of spilling out.
+  const answer = "h-auto min-h-11 whitespace-normal px-3 py-2 leading-tight";
   const full = spiral ? progress.complete || samples.length >= 500 : samples.length >= 10;
   const disabled = readOnly || pending;
   const previous = history.filter((entry) => entry.id !== attempt?.id).sort((a, b) => a.completed_at.localeCompare(b.completed_at)).at(-1);
@@ -88,8 +90,8 @@ export function TestTracker({ test, item, attempt, history, readOnly, onDirty }:
                 </div>
               ) : <p className="tabular text-sm font-medium" aria-live="polite">{samples.length === 10 ? "All 10 attempts logged" : `Attempt ${samples.length + 1} of 10`} · {samples.filter((v) => v === 1).length} successful</p>}
               {!readOnly ? <div className="grid grid-cols-2 gap-2">
-                <Button type="button" disabled={disabled || full} onClick={() => setSamples([...samples, 1])}>{label[0]}</Button>
-                <Button type="button" variant="secondary" disabled={disabled || full} onClick={() => setSamples([...samples, 0])}>{label[1]}</Button>
+                <Button type="button" className={answer} disabled={disabled || full} onClick={() => setSamples([...samples, 1])}>{label[0]}</Button>
+                <Button type="button" variant="secondary" className={answer} disabled={disabled || full} onClick={() => setSamples([...samples, 0])}>{label[1]}</Button>
               </div> : null}
               {!spiral ? <div className="flex flex-wrap gap-2" aria-label="Attempt results">{samples.map((value, i) => <span key={i} className={cn("flex h-7 w-7 items-center justify-center rounded-full text-xs", value ? "bg-good-soft text-good" : "bg-bad-soft text-bad")}>{i + 1}</span>)}</div> : null}
               {!readOnly ? <Button type="button" size="sm" variant="ghost" disabled={disabled || !samples.length} onClick={() => setSamples(samples.slice(0, -1))}><Undo2 className="h-3.5 w-3.5" /> Undo last attempt</Button> : null}

@@ -9,7 +9,7 @@ import { RoundReadoutCard, SessionReadoutCard } from "./readout-cards";
 
 /** The phone app's components/readouts.tsx: the server writes the read-out from the saved round or session. */
 
-export function RoundReadout({ roundId }: { owner: string; roundId: string; stats: unknown; holes: unknown }) {
+export function RoundReadout({ roundId }: { owner: string; roundId: string; stats: unknown; holes: unknown; handicap: number | null }) {
   const narrative = useServerValue(() => roundReadoutAction(roundId), roundId);
   if (narrative === undefined) return <ReadoutSkeleton title="Round read-out" />;
   return narrative ? <RoundReadoutCard narrative={narrative} /> : null;

@@ -233,7 +233,7 @@ export default async function RoundDetailPage({
             ) : null}
 
             <Suspense fallback={<ReadoutSkeleton title="Round read-out" />}>
-              <RoundReadout owner={user.id} roundId={round.id} stats={tourStats} holes={holes} />
+              <RoundReadout owner={user.id} roundId={round.id} stats={tourStats} holes={holes} handicap={profile?.handicap_index ?? null} />
             </Suspense>
           </div>
 

@@ -24,9 +24,9 @@ const id = (value: unknown) => (typeof value === "string" && value.length > 0 &&
 export async function roundReadoutAction(roundId: string) {
   const user = await repo.currentUser();
   if (!user || !id(roundId)) return null;
-  const [round, shots] = await Promise.all([repo.getRound(user.id, roundId), repo.getShots(user.id, roundId)]);
+  const [round, shots, profile] = await Promise.all([repo.getRound(user.id, roundId), repo.getShots(user.id, roundId), repo.getProfile(user.id)]);
   if (!round) return null;
-  return roundReadout(user.id, summarizeRound(round, shots), buildHoleResults(shots));
+  return roundReadout(user.id, summarizeRound(round, shots), buildHoleResults(shots), profile?.handicap_index ?? null);
 }
 
 export async function practiceReadoutAction(sessionId: string) {

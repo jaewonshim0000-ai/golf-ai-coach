@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { baselineForHandicap, rebaseRound } from "../golf/baselines";
 import type { SwingComparison } from "../golf/swing-comparison";
 import { coachComparison, comparisonFingerprint } from "./comparison-coach";
 import { summarizePracticeSession, summarizeRound } from "./insights";
@@ -15,8 +16,15 @@ import { cachedCoach } from "./reconstruction-coach";
 
 const fingerprint = (parts: unknown[]) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 
-export function roundReadout(owner: string, stats: Parameters<typeof summarizeRound>[0], holes: Parameters<typeof summarizeRound>[1]) {
-  return cachedCoach(owner, fingerprint(["round_summary", getProvider().model, stats, holes]), () => summarizeRound(stats, holes));
+/**
+ * `tourStats` as summarizeRound scores them. The read-out compares with the
+ * player's own level, like the page's numbers do by default, and stays there
+ * when the page's "Compare to" is changed, so a tap never asks Claude again.
+ */
+export function roundReadout(owner: string, tourStats: Parameters<typeof summarizeRound>[0], holes: Parameters<typeof summarizeRound>[1], handicap: number | null) {
+  const baseline = baselineForHandicap(handicap);
+  const stats = rebaseRound(tourStats, baseline);
+  return cachedCoach(owner, fingerprint(["round_summary", getProvider().model, baseline.id, stats, holes]), () => summarizeRound(stats, holes, baseline));
 }
 
 export type PracticeReadoutInput = Parameters<typeof summarizePracticeSession>[0];

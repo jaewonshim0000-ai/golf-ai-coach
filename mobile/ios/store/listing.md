@@ -21,10 +21,12 @@ golf,swing,analyzer,handicap,strokes gained,scorecard,practice,drills,coach,trac
 
 **Description (4000 max):** the same text as Google Play's full description in `mobile/android/store/listing.md`.
 
-**What's New in 1.0.1** (required for every update):
-- GolfDoc's screens are now built into the app instead of loading from the web.
-- Lose signal on the course? Holes you enter are saved on your phone and upload when you're back online.
-- Refreshed sign-in and password reset screens.
+**What's New in 1.0.2** (required for every update):
+- Premium and Pro are now available in the app.
+- Your round summary now compares you with players at your own level.
+- Practice test buttons fit properly on smaller phones.
+- Clearer steps for confirming your email and signing in.
+- Fixed a few golfer pictures.
 
 **Support URL:** `https://<domain>/support` (the Help page: the support email from `lib/legal.ts`, plus answers on swings, passwords, AI coaching, data export and account deletion).
 **Privacy Policy URL:** `https://<domain>/privacy`
@@ -48,7 +50,7 @@ Data is collected and linked to the player's identity. None of it is used for tr
 ## App Review information
 
 - **Sign-in:** the email and password of a working **Free** account with a few rounds, a practice session and a swing in it, and allowance left. Apple rejects apps it can't sign in to, and a Free account lets the reviewer buy Premium or Pro with their sandbox Apple ID.
-- **In-App Purchases:** on the version page, under **In-App Purchases and Subscriptions**, add both subscriptions so they are reviewed with 1.0.0. Each needs a display name, a description and a review screenshot (the Plans screen in the app).
+- **In-App Purchases:** on the version page, under **In-App Purchases and Subscriptions**, add both subscriptions so they are reviewed with the app. Apple only takes an app's first subscriptions together with a new app version, so one submission must hold four items: the version, Premium Monthly, Pro Monthly and the GolfDoc subscription group. 1.0 and 1.0.1 went in with the app alone, so neither plan could be bought. Each needs a display name, a description and a review screenshot (the Plans screen in the app).
 - **Notes for the reviewer (paste):**
 
   GolfDoc analyses golf swings and rounds. To see the main feature, tap the camera tab and record or choose a swing video. The app tracks the golfer's body frame by frame on the device, scores the swing out of 10, and an AI coach writes what to fix first with drills. The camera, microphone and photo library are used only for swing videos. Rounds can be logged shot by shot or as a scorecard, and the practice tab builds sessions from the player's weakest area.

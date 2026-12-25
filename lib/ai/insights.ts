@@ -2,6 +2,7 @@ import type { PracticeMetricTrend, RoundSummaryStats, TrendPoint } from "../../t
 import type { HoleResult } from "../../types/rounds";
 import type { Drill, DrillAttempt, PracticeSession } from "../../types/practice";
 import { SG_CATEGORY_LABELS } from "../../types/golf";
+import { TOUR, type Baseline } from "../golf/baselines";
 import { measuredTest, practiceTest, testResultLabel } from "../practice/tests";
 import { COACH_SYSTEM_PROMPT, getProvider, type AIResult } from "./provider";
 import {
@@ -15,63 +16,74 @@ import {
 
 /** Per-round, per-session and trend narration. Each is an independent service. */
 
+/** `stats` are against `baseline`; every hole and shot figure stays against tour players, as strokes gained scores them. */
 export async function summarizeRound(
   stats: RoundSummaryStats,
   holes: HoleResult[],
+  baseline: Baseline = TOUR,
 ): Promise<AIResult<RoundSummaryOutput>> {
   const provider = getProvider();
-  const facts = roundFacts(stats, holes);
+  const facts = roundFacts(stats, holes, baseline);
 
   return provider.generate({
     name: "round_summary",
     system: COACH_SYSTEM_PROMPT,
     maxTokens: 900,
-    prompt: `Summarise this round for the player. Every number below is already computed - use these and nothing else.
+    prompt: `Summarise this round for the player. Every number below is already computed - use these and nothing else. strokesGained compares with ${versus(baseline)}; holeAndShotStrokesGained compares with tour players. Say which one whenever you give a strokes figure, and never set one against the other.
 
 ${JSON.stringify(facts, null, 1)}
 
 Return JSON matching:
 { "headline": string, "what_went_well": string[], "what_cost_you": string[], "takeaway": string }`,
     schema: roundSummarySchema,
-    fallback: () => ruleBasedRoundSummary(stats, holes),
+    fallback: () => ruleBasedRoundSummary(stats, holes, baseline),
   });
 }
 
-function roundFacts(stats: RoundSummaryStats, holes: HoleResult[]) {
+/** "a 10 handicap" or "tour players": who the numbers compare with, mid-sentence. */
+const versus = (baseline: Baseline) =>
+  baseline.id === "tour" ? "tour players" : baseline.id === "scratch" ? "a scratch golfer" : `a ${baseline.handicap} handicap`;
+
+function roundFacts(stats: RoundSummaryStats, holes: HoleResult[], baseline: Baseline) {
   return {
     course: stats.course_name,
     date: stats.played_on,
     score: stats.score,
     toPar: stats.to_par,
     holesPlayed: stats.holes_played,
-    strokesGainedTotal: stats.sg_total,
-    strokesGainedByCategory: stats.sg_by_category,
+    strokesGained: { comparedWith: versus(baseline), total: stats.sg_total, byCategory: stats.sg_by_category },
     fairways: `${stats.fairways_hit}/${stats.fairway_opportunities}`,
     greensInRegulation: `${stats.greens_in_regulation}/${stats.holes_played}`,
     putts: stats.putts,
     penalties: stats.penalties,
     upAndDowns: `${stats.up_and_downs}/${stats.up_and_down_opportunities}`,
     sandSaves: `${stats.sand_saves}/${stats.sand_save_opportunities}`,
-    biggestGain: stats.best_hole,
-    biggestLoss: stats.worst_hole,
-    worstShots: holes
-      .flatMap((h) => h.shots)
-      .sort((a, b) => a.strokes_gained - b.strokes_gained)
-      .slice(0, 3)
-      .map((s) => ({
-        hole: s.hole_number,
-        club: s.club,
-        from: `${Math.round(s.starting_distance)} ${s.starting_unit} ${s.starting_location}`,
-        to: s.ending_location,
-        strokesGained: s.strokes_gained,
-      })),
+    holeAndShotStrokesGained: {
+      comparedWith: versus(TOUR),
+      biggestGain: stats.best_hole,
+      biggestLoss: stats.worst_hole,
+      worstShots: holes
+        .flatMap((h) => h.shots)
+        .sort((a, b) => a.strokes_gained - b.strokes_gained)
+        .slice(0, 3)
+        .map((s) => ({
+          hole: s.hole_number,
+          club: s.club,
+          from: `${Math.round(s.starting_distance)} ${s.starting_unit} ${s.starting_location}`,
+          to: s.ending_location,
+          strokesGained: s.strokes_gained,
+        })),
+    },
   };
 }
 
 export function ruleBasedRoundSummary(
   stats: RoundSummaryStats,
   holes: HoleResult[],
+  baseline: Baseline = TOUR,
 ): RoundSummaryOutput {
+  // The headline names the comparison; hole and shot figures say so when theirs is a different one.
+  const tour = baseline.id === "tour" ? "" : " against tour players";
   if (stats.holes_played === 0) {
     return {
       headline: "No shots recorded for this round yet",
@@ -114,7 +126,7 @@ export function ruleBasedRoundSummary(
   */
   if (stats.worst_hole && stats.worst_hole.strokes_gained < 0) {
     costYou.push(
-      `Hole ${stats.worst_hole.hole_number} cost you ${Math.abs(stats.worst_hole.strokes_gained).toFixed(2)} strokes.`,
+      `Hole ${stats.worst_hole.hole_number} cost you ${Math.abs(stats.worst_hole.strokes_gained).toFixed(2)} strokes${tour}.`,
     );
   }
 
@@ -127,12 +139,12 @@ export function ruleBasedRoundSummary(
   return {
     headline:
       stats.to_par !== null
-        ? `${stats.score} at ${stats.course_name} (${stats.to_par >= 0 ? "+" : ""}${stats.to_par}), ${stats.sg_total >= 0 ? "+" : ""}${stats.sg_total.toFixed(1)} strokes gained`
+        ? `${stats.score} at ${stats.course_name} (${stats.to_par >= 0 ? "+" : ""}${stats.to_par}), ${stats.sg_total >= 0 ? "+" : ""}${stats.sg_total.toFixed(1)} strokes gained vs ${versus(baseline)}`
         : `${stats.holes_played} holes at ${stats.course_name}`,
     what_went_well: wentWell.slice(0, 3),
     what_cost_you: costYou.slice(0, 3),
     takeaway: biggestMiss
-      ? `The single most expensive shot was on hole ${biggestMiss.hole_number} from ${Math.round(biggestMiss.starting_distance)} ${biggestMiss.starting_unit} (${biggestMiss.strokes_gained.toFixed(2)} strokes). One round is a small sample, so treat this as one data point rather than a verdict.`
+      ? `The single most expensive shot was on hole ${biggestMiss.hole_number} from ${Math.round(biggestMiss.starting_distance)} ${biggestMiss.starting_unit} (${biggestMiss.strokes_gained.toFixed(2)} strokes${tour}). One round is a small sample, so treat this as one data point rather than a verdict.`
       : "No single shot stood out as costly. One round is a small sample, so treat this as one data point rather than a verdict.",
   };
 }

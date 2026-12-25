@@ -59,10 +59,7 @@ export default async function DrillPage({ params }: { params: Promise<{ id: stri
         ) : null}
 
         <Card className="space-y-4 p-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="accent">{labelize(drill.difficulty)}</Badge>
-            <Badge>{AREA_LABELS[area]}</Badge>
-          </div>
+          <Badge tone="accent">{labelize(drill.difficulty)}</Badge>
           <p className="text-[14px] leading-relaxed">{drill.description}</p>
 
           <section aria-labelledby="how" className="space-y-2">

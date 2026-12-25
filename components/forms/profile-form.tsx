@@ -96,7 +96,7 @@ export function ProfileForm({
     >
       <Card className="sticky top-3 z-20">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <div><CardTitle>Profile settings</CardTitle><p className="mt-1 text-[12px] text-fg-muted">{pending ? "Saving your changes…" : dirty ? "You have unsaved changes." : "Edit any field, then save."}</p></div>
+          <div><CardTitle>Profile settings</CardTitle>{dirty && !pending ? <p className="mt-1 text-[12px] text-fg-muted">Unsaved changes</p> : null}</div>
           <Button type="submit" size="sm" disabled={pending || (!dirty && Boolean(profile))}>{pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}{pending ? "Saving…" : submitLabel}</Button>
         </CardContent>
         {state.message && (!state.ok || !dirty) ? <p role="status" className={cn("px-4 pb-3 text-[12px]", state.ok ? "text-good" : "text-bad")}>{state.message}</p> : null}
@@ -145,7 +145,7 @@ export function ProfileForm({
         </CardContent>
       </ProfileSection>
 
-      <ProfileSection title="Your golf game" uses={USES.game} disabled={pending}>
+      <ProfileSection title="Your golf game" disabled={pending}>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <Field label="Typical score" hint="18 holes" error={errors.typical_score}>
             <Input
@@ -220,7 +220,7 @@ export function ProfileForm({
         </CardContent>
       </ProfileSection>
 
-      <ProfileSection title="Practice preferences" uses={USES.practice} disabled={pending}>
+      <ProfileSection title="Practice preferences" disabled={pending}>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Practice days per week" error={errors.practice_days_per_week}>
@@ -284,18 +284,16 @@ export function ProfileForm({
   );
 }
 
-/** Each section says what it changes in the app. */
+/** What a section changes in the app, where that isn't plain. */
 const USES = {
-  player: "Your handicap sets the benchmark your stats and strokes gained are compared with. Ask coach reads the rest.",
-  game: "Ask coach reads these to fit its answers to your game.",
-  goals: "Your goals decide which weaknesses rise to the top of your priorities.",
-  practice: "Session length is where Build a session starts, and days a week is your practice target. Recording a swing offers just the clubs in your bag. Ask coach knows where you can practice and what you carry.",
+  player: "Your stats are compared with your handicap.",
+  goals: "Goals decide which weaknesses come first.",
 };
 
 function ProfileSection({ title, uses, disabled, children }: {
-  title: string; uses: string; disabled: boolean; children: ReactNode;
+  title: string; uses?: string; disabled: boolean; children: ReactNode;
 }) {
-  return <Card><CardHeader><CardTitle>{title}</CardTitle><p className="mt-1 text-[12px] leading-relaxed text-fg-muted">{uses}</p></CardHeader>
+  return <Card><CardHeader><CardTitle>{title}</CardTitle>{uses ? <p className="mt-1 text-[12px] leading-relaxed text-fg-muted">{uses}</p> : null}</CardHeader>
     <fieldset disabled={disabled} className="min-w-0 border-0 p-0">{children}</fieldset></Card>;
 }
 

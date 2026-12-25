@@ -286,6 +286,10 @@ body {
   :where(.page-hero) ~ :where(*) {
     position: relative;
   }
+  /* A card rides up over the hero; a section opens with a heading, which has to clear it. */
+  :where(.page-hero) + :where(section) {
+    padding-top: 3.5rem; /* the 1.5rem overlap, then 2rem of air */
+  }
 }
 
 .hero-scrim {
@@ -427,6 +431,34 @@ body {
     rgb(244 242 233 / 0.24) 42%,
     transparent 58%
   );
+}
+
+/* The Practice map (components/practice/game-map.tsx): the starred spot breathes, the flag waves, the panel fades in on each tap. */
+@keyframes map-pulse {
+  70%, 100% { opacity: 0; transform: scale(1.7); }
+}
+
+.map-pulse {
+  opacity: 0.65;
+  animation: map-pulse 2s var(--ease) infinite;
+}
+
+@keyframes map-flag {
+  50% { transform: skewY(-9deg) scaleX(0.84); }
+}
+
+.map-flag {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: map-flag 2.6s ease-in-out infinite;
+}
+
+@keyframes map-panel {
+  from { opacity: 0; transform: translateX(10px); }
+}
+
+.map-panel {
+  animation: map-panel 260ms var(--ease);
 }
 
 @media (prefers-reduced-motion: reduce) {

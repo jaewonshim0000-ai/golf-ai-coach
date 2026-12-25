@@ -16,10 +16,11 @@ export const PLAIN_CATEGORY: Record<SGCategory, string> = {
   putting: "putting",
 };
 
-/** "a 10-handicap golfer", "a scratch golfer", "a PGA Tour player". */
+/** "a 10-handicap golfer", "an 11.8-handicap golfer", "a scratch golfer", "a PGA Tour player". */
 export function golferLike(baselineLabel: string): string {
-  const handicap = /^(\d+) handicap$/i.exec(baselineLabel);
-  if (handicap) return `a ${handicap[1]}-handicap golfer`;
+  const handicap = /^(\+?[\d.]+) handicap$/i.exec(baselineLabel)?.[1];
+  // Said aloud, eight, eleven and eighteen start with a vowel.
+  if (handicap) return `${/^(8|11|18)(\.|$)/.test(handicap) ? "an" : "a"} ${handicap}-handicap golfer`;
   return /golfer$/i.test(baselineLabel) ? `a ${baselineLabel.toLowerCase()}` : `a ${baselineLabel} player`;
 }
 
@@ -31,11 +32,9 @@ export function aboutShots(value: number): string | null {
   return `about ${halves} shot${halves === 1 ? "" : "s"}`;
 }
 
-/** One sentence for one strokes-gained number: "Your putting cost you about 1 shot compared with a 10-handicap golfer." */
-export function plainStrokes(category: SGCategory, value: number, baselineLabel: string): string {
-  const what = PLAIN_CATEGORY[category];
+/** One line for one strokes-gained number: "Putting cost you about 1 shot". The screen says who it compares with. */
+export function plainStrokes(category: SGCategory, value: number): string {
+  const what = PLAIN_CATEGORY[category].replace(/^./, (letter) => letter.toUpperCase());
   const amount = aboutShots(value);
-  const who = golferLike(baselineLabel);
-  if (!amount) return `Your ${what} ${category === "putting" ? "was" : "were"} about the same as ${who}'s.`;
-  return `Your ${what} ${value > 0 ? "gained" : "cost"} you ${amount} compared with ${who}.`;
+  return amount ? `${what} ${value > 0 ? "gained" : "cost"} you ${amount}` : `${what}: about the same`;
 }

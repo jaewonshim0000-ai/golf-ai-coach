@@ -8,7 +8,7 @@ import { IDLE, type ActionState } from "@/lib/action-state";
 import { NO_SIGNAL_NOTE, dropPending, keepPending, offlineOr, phoneStorage, readPending, sendPending } from "@/lib/rounds/pending-holes";
 import { canFinishScorecard, lineFromStat } from "@/lib/analytics/classic";
 import type { HoleSpec, HoleStat, Round } from "@/types/rounds";
-import { cn, signed } from "@/lib/utils";
+import { cn, scoreName, signed } from "@/lib/utils";
 import {
   Button,
   ButtonLink,
@@ -26,12 +26,6 @@ import {
  * everything starts at the likely answer (par, two putts, no penalties), so a
  * routine hole is one tap on Save. Each hole is stored the moment it is saved.
  */
-
-const NAMES: Record<number, string> = { [-3]: "Albatross", [-2]: "Eagle", [-1]: "Birdie", 0: "Par", 1: "Bogey", 2: "Double bogey", 3: "Triple bogey" };
-
-function scoreName(toPar: number): string {
-  return NAMES[toPar] ?? (toPar < 0 ? `${-toPar} under` : `${toPar} over`);
-}
 
 function toParTone(toPar: number): string {
   if (toPar < 0) return "bg-good text-white";

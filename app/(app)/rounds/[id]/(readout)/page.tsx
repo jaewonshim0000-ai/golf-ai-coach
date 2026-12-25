@@ -29,25 +29,19 @@ import {
 } from "@/components/ui/primitives";
 import { CLUB_LABELS, SG_CATEGORIES, SG_CATEGORY_LABELS, labelize } from "@/types/golf";
 import { buildHoleResults, scoreShots, summarizeRound } from "@/lib/golf/strokes-gained";
-import { baselineForHandicap, getBaseline, rebaseRound } from "@/lib/golf/baselines";
-import { BaselinePicker } from "@/components/stats/baseline-picker";
+import { baselineForHandicap, rebaseRound } from "@/lib/golf/baselines";
+import { AddHandicap } from "@/components/stats/add-handicap";
 import { UpgradePrompt } from "@/components/billing/plan";
 import { hasStrokesGained } from "@/lib/billing/plans";
 import * as repo from "@/lib/db/repo";
-import { plainStrokes, simpleView } from "@/lib/simple-view";
+import { golferLike, plainStrokes, simpleView } from "@/lib/simple-view";
 import { cn, formatDate, signed, toParLabel } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Round detail" };
 export const dynamic = "force-dynamic";
 
-export default async function RoundDetailPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ baseline?: string }>;
-}) {
-  const [{ id }, search] = await Promise.all([params, searchParams]);
+export default async function RoundDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const user = await repo.currentUser();
   if (!user) return null;
 
@@ -62,10 +56,8 @@ export default async function RoundDetailPage({
   // Strokes gained is in every paid plan; score, fairways, greens and the read-out stay free.
   const premium = hasStrokesGained(billing.plan);
   const simple = simpleView(user, profile);
-  // Strokes gained against the level the player picks, their own by default.
-  const baseline = search.baseline
-    ? getBaseline(search.baseline)
-    : baselineForHandicap(profile?.handicap_index ?? null);
+  // Strokes gained against the player's own level, from the handicap on their profile.
+  const baseline = baselineForHandicap(profile?.handicap_index ?? null);
   const course = courses.find((item) => item.id === round.course_id);
   // A scorecard round is one with holes on its card and no shots behind them.
   const lines = shots.length === 0 ? holeLines(round, course?.holes ?? [], []) : [];
@@ -79,7 +71,7 @@ export default async function RoundDetailPage({
   const biggestLosses = scored.filter((s) => s.strokes_gained < 0).sort((a, b) => a.strokes_gained - b.strokes_gained).slice(0, 3);
   const biggestGains = scored.filter((s) => s.strokes_gained > 0).sort((a, b) => b.strokes_gained - a.strokes_gained).slice(0, 3);
   // Shot and hole figures are scored against the Tour; only the round totals are rebased.
-  const tourNote = baseline.id === "tour" ? "" : " Shot and hole figures are against tour players; the totals above are against your comparison.";
+  const tourNote = premium && !simple && baseline.id !== "tour" ? "Shots and holes are compared with tour players." : undefined;
   // What this round alone says to practise: its shots, or its scorecard's fairways and putts.
   const picks = roundPicks(rankPracticeDrills(repo.getDrills(), { rounds: [round], shots: scoreShots(shots), profile }), 3, "round");
 
@@ -129,7 +121,6 @@ export default async function RoundDetailPage({
         ) : (
           <EmptyState
             title="No holes scored yet"
-            message="Score the first hole and the card fills in as you go."
             action={
               <ButtonLink href={`/rounds/${round.id}/score`} size="sm">
                 Open scorecard
@@ -140,7 +131,7 @@ export default async function RoundDetailPage({
       ) : shots.length === 0 ? (
         <EmptyState
           title="No shots recorded"
-          message="Add your shots and the strokes-gained breakdown, hole analysis and coaching read-out all appear automatically."
+          message="Add them to see where you gained and lost."
           action={
             <ButtonLink href={`/rounds/${round.id}/play`} size="sm">
               Record shots
@@ -153,11 +144,14 @@ export default async function RoundDetailPage({
             <Card>
               <CardContent className="space-y-4 p-5">
                 <Stat label="Score" value={stats.score ?? "—"} sub={toParLabel(stats.to_par)} />
-                <ul className="space-y-2 border-t border-border pt-4 text-[14px] leading-relaxed">
-                  {SG_CATEGORIES.map((category) => (
-                    <li key={category}>{plainStrokes(category, stats.sg_by_category[category], baseline.label)}</li>
-                  ))}
-                </ul>
+                <div className="space-y-2 border-t border-border pt-4">
+                  <p className="text-[12px] font-medium text-fg-muted">Compared with {golferLike(baseline.label)}</p>
+                  <ul className="space-y-2 text-[14px] leading-relaxed">
+                    {SG_CATEGORIES.map((category) => (
+                      <li key={category}>{plainStrokes(category, stats.sg_by_category[category])}</li>
+                    ))}
+                  </ul>
+                </div>
               </CardContent>
             </Card>
           ) : premium ? (
@@ -169,22 +163,17 @@ export default async function RoundDetailPage({
                   label="Strokes gained"
                   value={signed(stats.sg_total, 1)}
                   tone={stats.sg_total >= 0 ? "good" : "bad"}
-                  sub={`vs ${baseline.label.toLowerCase()}${baseline.id === "tour" ? "" : " (approx.)"}`}
+                  sub={`vs ${baseline.label}${baseline.id === "tour" ? "" : " (approx.)"}`}
                 />
               </div>
-              <div className="space-y-2">
-                <p className="text-xs font-medium text-fg-muted">Compare to</p>
-                <BaselinePicker current={baseline.id} />
-              </div>
-              <div className="grid grid-cols-2 gap-3 border-t border-border pt-4 sm:grid-cols-4">
-                {SG_CATEGORIES.map((category) => (
-                  <Stat
-                    key={category}
-                    label={SG_CATEGORY_LABELS[category]}
-                    value={signed(stats.sg_by_category[category])}
-                    tone={stats.sg_by_category[category] >= 0 ? "good" : "bad"}
-                  />
-                ))}
+              {profile?.handicap_index == null ? <AddHandicap /> : null}
+              <div className="border-t border-border pt-4">
+                <DivergingBars
+                  data={SG_CATEGORIES.map((category) => ({
+                    label: SG_CATEGORY_LABELS[category],
+                    value: stats.sg_by_category[category],
+                  }))}
+                />
               </div>
             </CardContent>
           </Card>
@@ -197,7 +186,7 @@ export default async function RoundDetailPage({
               </Card>
               <UpgradePrompt
                 title="Strokes gained for this round"
-                message="See which shots gained and lost strokes, by category and hole, against any handicap level."
+                message="See which shots gained and lost strokes."
               />
             </>
           )}
@@ -215,30 +204,12 @@ export default async function RoundDetailPage({
             </CardContent>
           </Card>
 
-          <div className={cn("grid gap-6", premium && !simple && "lg:grid-cols-[1fr_1fr]")}>
-            {premium && !simple ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Strokes gained by category</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <DivergingBars
-                  data={SG_CATEGORIES.map((c) => ({
-                    label: SG_CATEGORY_LABELS[c],
-                    value: stats.sg_by_category[c],
-                  }))}
-                />
-              </CardContent>
-            </Card>
-            ) : null}
-
-            <Suspense fallback={<ReadoutSkeleton title="Round read-out" />}>
-              <RoundReadout owner={user.id} roundId={round.id} stats={tourStats} holes={holes} handicap={profile?.handicap_index ?? null} />
-            </Suspense>
-          </div>
+          <Suspense fallback={<ReadoutSkeleton title="Round read-out" />}>
+            <RoundReadout owner={user.id} roundId={round.id} stats={tourStats} holes={holes} handicap={profile?.handicap_index ?? null} />
+          </Suspense>
 
           {premium && simple ? (
-            <Disclosure title="Detailed stats" description="Shots gained and lost, part by part and shot by shot.">
+            <Disclosure title="Detailed stats">
               <div className="space-y-6">
                 <Card>
                   <CardHeader>
@@ -267,7 +238,7 @@ export default async function RoundDetailPage({
           ) : null}
 
           <section className="space-y-3">
-            <SectionHeading title="Hole by hole" count={holes.length} description={`Tap a hole to see its shots.${premium ? tourNote : ""}`} />
+            <SectionHeading title="Hole by hole" count={holes.length} description={tourNote} />
             <div className="space-y-2">
               {holes.map((hole) => (
                 <details
@@ -294,14 +265,9 @@ export default async function RoundDetailPage({
                           {toParLabel(hole.score_to_par)}
                         </span>
                       </span>
-                      <span className="block truncate text-xs text-fg-subtle">
-                        {hole.shots
-                          .map((s) => (s.club ? CLUB_LABELS[s.club] : labelize(s.shot_type)))
-                          .join(" → ")}
-                      </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
-                      {hole.green_in_regulation ? <Badge tone="good">{simple ? "green hit" : "Green in reg."}</Badge> : null}
+                      {hole.green_in_regulation ? <Badge tone="good">{simple ? "green hit" : "GIR"}</Badge> : null}
                       {hole.up_and_down ? <Badge tone="accent">{simple ? "saved" : "Up & down"}</Badge> : null}
                       {hole.penalties > 0 ? <Badge tone="bad">+{hole.penalties}</Badge> : null}
                       {premium && !simple ? (
@@ -393,8 +359,7 @@ export default async function RoundDetailPage({
 
       <DrillPicks
         id="round-drills"
-        title="Practice from this round"
-        description="The drills that go after the strokes this round cost."
+        title="Practice next"
         picks={picks}
       />
 

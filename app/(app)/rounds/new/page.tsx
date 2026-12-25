@@ -25,7 +25,6 @@ export default async function NewRoundPage() {
         size="sm"
         eyebrow="Start playing"
         title={<>Add<br />round</>}
-        description="Where, when and what kind of round. Shots go in hole by hole."
         topLeft={
           <ButtonLink href="/rounds" variant="onHero" size="sm">
             Rounds

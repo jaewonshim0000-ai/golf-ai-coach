@@ -2,25 +2,20 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { resetDemoAction } from "@/app/actions";
-import { DemoNotice, PriorityCard, TodaysSession } from "@/components/dashboard/sections";
+import { DemoNotice } from "@/components/dashboard/sections";
 import { PracticeDrillPriorities } from "@/components/practice/drill-priorities";
-import { DrillPicks } from "@/components/practice/drill-picks";
-import { PersonalDrills } from "@/components/practice/personal-drills";
+import { DrillTiles } from "@/components/practice/drill-picks";
+import { GameMap } from "@/components/practice/game-map";
 import { PracticeHistory } from "@/components/practice/practice-history";
-import {
-  Badge,
-  ButtonLink,
-  EmptyState,
-  HeroPill,
-  MiniCard,
-  PageHero,
-  SectionHeading,
-} from "@/components/ui/primitives";
+import { HeroPill, MiniCard, PageHero, Progress } from "@/components/ui/primitives";
+import { Shortcut } from "@/components/ui/scene";
+import { Disclosure } from "@/components/ui/disclosure";
+import { isPro } from "@/lib/billing/plans";
 import { benchmarkFor, benchmarkNote } from "@/lib/practice/benchmark";
 import { rankPracticeDrills } from "@/lib/practice/drill-priorities";
+import { gameAreas } from "@/lib/practice/game-map";
 import { mergePicks, roundPicks } from "@/lib/practice/recommend";
 import { latestSwingPicks } from "@/lib/swing/picks";
-import { practiceTest } from "@/lib/practice/tests";
 import * as repo from "@/lib/db/repo";
 import { loadPlayerState } from "@/lib/player-state";
 import { simpleView } from "@/lib/simple-view";
@@ -31,20 +26,11 @@ export const dynamic = "force-dynamic";
 export default async function PracticePage() {
   const user = await repo.currentUser();
   if (!user) return null;
-  const [state, billing, personalDrills] = await Promise.all([
-    loadPlayerState(user.id),
-    repo.getBilling(user.id),
-    // Missing until migration 0015 is applied; practice doesn't wait on it.
-    repo.getPersonalDrills(user.id).catch(() => []),
-  ]);
+  const [state, billing] = await Promise.all([loadPlayerState(user.id), repo.getBilling(user.id)]);
 
-  // Benchmarks for today's drills plus anything already being tracked.
-  const drillIds = new Set([
-    ...(state.session?.drills.map((drill) => drill.id) ?? []),
-    ...state.practiceTrends.map((trend) => trend.drill_id),
-  ]);
-  const benchmarks = [...drillIds]
-    .map((id) => state.drills.find((drill) => drill.id === id))
+  // The best result on every drill already being tracked.
+  const best = state.practiceTrends
+    .map((trend) => state.drills.find((drill) => drill.id === trend.drill_id))
     .filter((drill): drill is NonNullable<typeof drill> => Boolean(drill))
     .map((drill) => benchmarkFor(drill, state.drillAttempts));
 
@@ -59,11 +45,10 @@ export default async function PracticePage() {
   const picks = mergePicks(fromSwing, roundPicks(ranked));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-10">
       <PageHero
         art="practice"
         title="Practice"
-        description={simple ? "What to practice, and how you're doing." : "Plans, drills and the numbers you're working to beat."}
         topRight={
           <Link
             href="/profile"
@@ -83,67 +68,36 @@ export default async function PracticePage() {
 
       {repo.mode() === "demo" ? <DemoNotice onReset={resetDemoAction} /> : null}
 
-      {state.weaknesses.length ? <section className="space-y-3">
-        <SectionHeading title="Recommendations from your rounds" count={Math.min(2, state.weaknesses.length)}
-          description={simple ? "What to work on, from the rounds you have logged." : `Where you lose the most strokes against a ${state.baseline.label.toLowerCase()}.`} />
-        <div className="grid gap-3 lg:grid-cols-2">{state.weaknesses.slice(0, 2).map((weakness, index) => <PriorityCard key={weakness.key} weakness={weakness} rank={index === 0 ? 1 : 2} versus={simple ? state.baseline.label : undefined} />)}</div>
-      </section> : null}
+      <GameMap {...gameAreas(state)} versus={state.baseline.label} simple={simple} />
 
-      <DrillPicks
-        picks={picks}
-        description={
-          fromSwing.length
-            ? "Picked from your last swing and your recent rounds. Open one to see how to do it."
-            : "Picked from your recent rounds. Record a swing and its drills join these."
-        }
-      />
+      <DrillTiles picks={picks} />
 
-      <PersonalDrills plan={billing.plan} drills={personalDrills} />
+      <nav aria-label="More practice" className="grid grid-cols-3 gap-4">
+        <Shortcut href="/practice/start" art="ob-timer" label="Build a plan" />
+        <Shortcut href="/practice/drills" art="target" label="All drills" />
+        <Shortcut href={isPro(billing.plan) ? "/practice/drills/mine" : "/practice/drills/mine/new"} art="coach" label="My own drill" />
+      </nav>
 
-      <TodaysSession session={state.session} attempts={state.drillAttempts} />
+      <PracticeHistory sessions={state.practiceSessions} streakWeeks={state.volume.streak_weeks} />
 
-      <section className="space-y-3">
-        <SectionHeading title="Your benchmarks" count={benchmarks.length} description="The numbers you are working to beat." />
-        {benchmarks.length === 0 ? (
-          <EmptyState
-            title="No drills tracked yet"
-            message="Run a session and the standards you are chasing show up here."
-            action={
-              <ButtonLink href="/practice/drills" size="sm" variant="secondary">
-                Browse drills
-              </ButtonLink>
-            }
-          />
-        ) : (
+      {best.length ? (
+        <Disclosure title="Best results" count={best.length}>
           <div className="grid gap-2.5 md:grid-cols-2">
-            {benchmarks.map((benchmark) => {
-              const note = benchmarkNote(benchmark);
-              return (
-                <MiniCard key={benchmark.drill.id} className="space-y-2 p-3.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="min-w-0 truncate text-[13px] font-semibold">
-                      {benchmark.drill.name}
-                    </p>
-                    <Badge tone={benchmark.beaten ? "good" : "neutral"}>
-                      {practiceTest(benchmark.drill.id) ? benchmark.beaten ? "completed" : benchmark.best ? "tracked" : "open" : benchmark.beaten ? "beaten" : "open"}
-                    </Badge>
-                  </div>
-                  <p className="tabular text-[15px] font-semibold text-accent">{benchmark.label}</p>
-                  <p className="text-[11.5px] leading-[1.5] text-fg-muted">
-                    {note ?? `${benchmark.drill.metric_to_track}. No result logged yet.`}
-                  </p>
-                </MiniCard>
-              );
-            })}
+            {best.map((benchmark) => (
+              <MiniCard key={benchmark.drill.id} className="space-y-2.5 bg-surface-2 p-3.5">
+                <p className="truncate text-[13px] font-semibold">{benchmark.drill.name}</p>
+                <Progress value={benchmark.best?.score ?? 0} tone={benchmark.beaten ? "good" : "warn"} label={`${benchmark.drill.name}, best result`} />
+                <p className="text-[12px] text-fg-muted">{benchmarkNote(benchmark)}</p>
+              </MiniCard>
+            ))}
           </div>
-        )}
-      </section>
+        </Disclosure>
+      ) : null}
 
       <PracticeDrillPriorities
         drills={ranked}
         initialSelected={state.practiceDrillPriorities}
       />
-      <PracticeHistory sessions={state.practiceSessions} />
     </div>
   );
 }

@@ -60,7 +60,7 @@ export function MobileLanding() {
             <span className="text-[30px] font-light leading-[1.1] tracking-[-0.01em]">Doc</span>
           </h1>
           <p className="mt-1.5 max-w-[300px] text-[15px] leading-[1.5] text-white/75">
-            Know what to work on next. It reads your swings, practice and rounds, and names the one thing to fix first.
+            Know the one thing to fix first.
           </p>
           {/* Both classes: hidden in either store app, which already is the app. */}
           <a
@@ -105,10 +105,8 @@ export function MobileLanding() {
           <div className="flex flex-col gap-2.5">
             <h3 className="m-0 text-[19px] font-semibold tracking-[-0.01em]">One fault at a time</h3>
             <p className={`m-0 ${muted}`}>
-              Film a swing face on or down the line. Your body is tracked frame by frame right on your phone, the swing is scored
-              out of 10, and you get the one fault to fix first, with drills for it.
+              Film a swing. Get a score, the fault to fix first and drills for it.
             </p>
-            <p className="mt-1 text-[13px] font-semibold text-[#3F5A1A]">5 swing checks · 3 fixes, worst first</p>
           </div>
         </div>
       </section>
@@ -118,9 +116,6 @@ export function MobileLanding() {
           <h2 id="mlp-inside" className="m-0 text-[38px] font-normal leading-[1.02] tracking-[-0.025em]">
             What&apos;s inside
           </h2>
-          <p className={`m-0 ${muted}`}>
-            Your swing videos, practice tests and rounds, read together, so the coach can tell you what matters most.
-          </p>
         </div>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {ROWS.map(([label, src, size]) => (
@@ -147,8 +142,7 @@ export function MobileLanding() {
             <span className={`${em} text-[42px] leading-none text-[#E8C547]`}>measure</span>
           </h2>
           <p className="m-0 text-[14.5px] leading-[1.55] text-[#B4B8AB]">
-            Thirty practice tests for the range, chipping and putting. Your recent rounds decide which come first, and each target
-            tightens as you improve.
+            Thirty tests for the range, chipping and putting. Your rounds decide which come first.
           </p>
           <div className="flex items-center justify-between pt-1.5">
             <span className="text-[13px] text-[#B4B8AB]">15, 30 or 60 minutes</span>
@@ -184,8 +178,7 @@ export function MobileLanding() {
           <span className={`${em} text-[42px] leading-none`}>from your numbers</span>
         </h2>
         <p className={`m-0 ${muted}`}>
-          Log a round shot by shot or as a live scorecard. See fairways, greens, putts and scrambling, and ask the coach anything
-          about your game. It answers from your own data.
+          Log a round, then ask the coach anything about your game.
         </p>
         <img src="/landing/coach.png" alt="" aria-hidden className="my-1.5 h-28 w-60 self-center object-contain" />
         <dl className="m-0 grid grid-cols-3 gap-2.5 border-t border-[#ECEAE3] pt-4">

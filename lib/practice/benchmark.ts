@@ -83,13 +83,13 @@ export function benchmarkFor(drill: Drill, attempts: DrillAttempt[]): Benchmark 
 export function benchmarkNote(benchmark: Benchmark): string | null {
   if (!benchmark.best) return null;
   const test = practiceTest(benchmark.drill.id);
-  if (test) return `Best recorded: ${testResultLabel(test, benchmark.best)}.`;
+  if (test) return `Best: ${testResultLabel(test, benchmark.best)}`;
   const { successes, attempts } = benchmark.best;
   if (!benchmark.beaten) {
-    return `Best so far ${successes} of ${attempts}. Standard is ${benchmark.target} of ${benchmark.reps}.`;
+    return `Best: ${successes} of ${attempts}`;
   }
   if (benchmark.margin > 0) {
-    return `Beat the standard: ${successes} of ${attempts}, ${benchmark.margin} clear.`;
+    return `Beaten: ${successes} of ${attempts}`;
   }
-  return `Met the standard: ${successes} of ${attempts}.`;
+  return `Met: ${successes} of ${attempts}`;
 }

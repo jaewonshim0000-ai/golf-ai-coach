@@ -20,7 +20,11 @@ import { limitMessage, NEXT_PLAN, type Plan } from "@/lib/billing/plans";
  * dialog explains the limit before anything is uploaded. `bag` limits the
  * clubs to what the player carries; without it every club is offered.
  */
-export function AddSwing({ reference = false, left = null, plan = "premium", bag }: { reference?: boolean; left?: number | null; plan?: Plan; bag?: Club[] }) {
+export function AddSwing({ reference = false, left = null, plan = "premium", bag, big = false }: {
+  reference?: boolean; left?: number | null; plan?: Plan; bag?: Club[];
+  /** The full-width button of a screen's main card. */
+  big?: boolean;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -105,7 +109,7 @@ export function AddSwing({ reference = false, left = null, plan = "premium", bag
   }
 
   return <>
-    <Button type="button" size="sm" onClick={start}><Plus className="h-4 w-4" /> {reference ? "Add reference" : "Add video"}</Button>
+    <Button type="button" size={big ? "lg" : "sm"} onClick={start}><Plus className="h-4 w-4" /> {reference ? "Add reference" : big ? "Film a swing" : "Add video"}</Button>
     <dialog ref={dialog} aria-labelledby="new-swing-title" onClose={() => setOpen(false)} onCancel={(event) => { if (pending) event.preventDefault(); }}
       className="m-0 mt-auto max-h-[86svh] w-full max-w-none overflow-y-auto rounded-t-[22px] border border-border bg-surface p-0 text-fg shadow-[var(--shadow-card)] backdrop:bg-[rgb(9_14_10_/_0.5)] sm:m-auto sm:max-w-[460px] sm:rounded-[22px]">
       <div className="flex items-center justify-between border-b border-border px-5 py-4">
@@ -134,11 +138,10 @@ export function AddSwing({ reference = false, left = null, plan = "premium", bag
         {preview ? (
           <div className="space-y-1">
             <video src={preview} controls muted playsInline preload="metadata" className="max-h-56 w-full rounded-xl bg-black" aria-label="Preview of the chosen clip" />
-            <p className="text-xs text-fg-muted">You can trim it to the swing on the review screen.</p>
           </div>
         ) : null}
         {left !== null ? <p className="text-xs font-medium">{left} swing {left === 1 ? "analysis" : "analyses"} left this month.</p> : null}
-        <p className="text-xs text-fg-muted">Normal or slow-motion video both work. MP4, MOV, or WebM, up to 50 MB. {browserClient() ? "Saved privately to your account." : "Demo clips are saved on this device only."} Camera view, slow-motion speed and swing timing are detected automatically after saving.</p>
+        <p className="text-xs text-fg-muted">{browserClient() ? "Private to you." : "Demo clips stay on this device."} MP4, MOV or WebM, up to 50 MB.</p>
         {error ? <p role="alert" className="rounded-lg bg-bad-soft p-3 text-sm text-bad">{error}</p> : null}
         <Button type="submit" disabled={pending || !file}>{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{pending ? "Uploading and saving…" : "Save and review"}</Button>
         <FilmingGuide />

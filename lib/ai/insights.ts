@@ -3,6 +3,7 @@ import type { HoleResult } from "../../types/rounds";
 import type { Drill, DrillAttempt, PracticeSession } from "../../types/practice";
 import { SG_CATEGORY_LABELS } from "../../types/golf";
 import { TOUR, type Baseline } from "../golf/baselines";
+import { golferLike } from "../simple-view";
 import { measuredTest, practiceTest, testResultLabel } from "../practice/tests";
 import { COACH_SYSTEM_PROMPT, getProvider, type AIResult } from "./provider";
 import {
@@ -34,15 +35,15 @@ export async function summarizeRound(
 ${JSON.stringify(facts, null, 1)}
 
 Return JSON matching:
-{ "headline": string, "what_went_well": string[], "what_cost_you": string[], "takeaway": string }`,
+{ "headline": string, "what_went_well": string[], "what_cost_you": string[], "takeaway": string }
+Keep it short: a headline under 12 words, one or two lines in each list, each under 12 words, and a takeaway of one sentence.`,
     schema: roundSummarySchema,
     fallback: () => ruleBasedRoundSummary(stats, holes, baseline),
   });
 }
 
 /** "a 10 handicap" or "tour players": who the numbers compare with, mid-sentence. */
-const versus = (baseline: Baseline) =>
-  baseline.id === "tour" ? "tour players" : baseline.id === "scratch" ? "a scratch golfer" : `a ${baseline.handicap} handicap`;
+const versus = (baseline: Baseline) => (baseline.id === "tour" ? "tour players" : golferLike(baseline.label));
 
 function roundFacts(stats: RoundSummaryStats, holes: HoleResult[], baseline: Baseline) {
   return {
@@ -89,7 +90,7 @@ export function ruleBasedRoundSummary(
       headline: "No shots recorded for this round yet",
       what_went_well: [],
       what_cost_you: [],
-      takeaway: "Add shots to this round and the analysis will populate automatically.",
+      takeaway: "Add shots to see your read-out.",
     };
   }
 
@@ -144,8 +145,8 @@ export function ruleBasedRoundSummary(
     what_went_well: wentWell.slice(0, 3),
     what_cost_you: costYou.slice(0, 3),
     takeaway: biggestMiss
-      ? `The single most expensive shot was on hole ${biggestMiss.hole_number} from ${Math.round(biggestMiss.starting_distance)} ${biggestMiss.starting_unit} (${biggestMiss.strokes_gained.toFixed(2)} strokes${tour}). One round is a small sample, so treat this as one data point rather than a verdict.`
-      : "No single shot stood out as costly. One round is a small sample, so treat this as one data point rather than a verdict.",
+      ? `Costliest shot: hole ${biggestMiss.hole_number} from ${Math.round(biggestMiss.starting_distance)} ${biggestMiss.starting_unit} (${biggestMiss.strokes_gained.toFixed(2)} strokes${tour}).`
+      : "No single shot stood out as costly.",
   };
 }
 
@@ -201,7 +202,8 @@ export async function summarizePracticeSession(
 ${JSON.stringify(payload, null, 1)}
 
 Return JSON matching:
-{ "headline": string, "results": string[], "verdict": "improving"|"holding"|"not_transferring"|"insufficient_data", "next_step": string }`,
+{ "headline": string, "results": string[], "verdict": "improving"|"holding"|"not_transferring"|"insufficient_data", "next_step": string }
+Keep it short: a headline under 12 words, one line under 12 words per result, and a next step of one sentence.`,
     schema: practiceSummarySchema,
     fallback: () => ruleBasedPracticeSummary(facts),
   });
@@ -215,7 +217,7 @@ export function ruleBasedPracticeSummary(facts: PracticeSessionFacts): PracticeS
       headline: "Session logged with no drill results",
       results: [],
       verdict: "insufficient_data",
-      next_step: "Record a result for each drill and the progress tracking starts working immediately.",
+      next_step: "Record a result for each drill to track progress.",
     };
   }
 
@@ -246,10 +248,10 @@ export function ruleBasedPracticeSummary(facts: PracticeSessionFacts): PracticeS
           : "holding";
 
   const nextStep: Record<PracticeSummaryOutput["verdict"], string> = {
-    improving: "The metric is moving. Hold the drill for one more session, then add variability.",
-    holding: "Numbers are steady but not climbing. Give it one more session before changing anything.",
-    not_transferring: "This drill is not moving the number. Drop to the regression drill and simplify the task.",
-    insufficient_data: "Log at least three practices on this goal before judging a trend.",
+    improving: "One more session like this, then add variety.",
+    holding: "Give it one more session before changing anything.",
+    not_transferring: "This drill isn't working yet. Try an easier version.",
+    insufficient_data: "Log three practices on this goal to see a trend.",
   };
 
   const best = facts.attempts.reduce((a, b) => (b.score > a.score ? b : a));
@@ -263,7 +265,7 @@ export function ruleBasedPracticeSummary(facts: PracticeSessionFacts): PracticeS
     next_step: facts.attempts.every((attempt) => {
       const test = practiceTest(attempt.drill_id);
       return test && measuredTest(test);
-    }) ? "Repeat these measurements under similar conditions and compare the recorded values in yards." : nextStep[verdict],
+    }) ? "Repeat this in similar conditions and compare." : nextStep[verdict],
   };
 }
 

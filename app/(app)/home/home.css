@@ -25,7 +25,6 @@
 .hh-eyebrow { animation: hh-fade .5s var(--ease) .12s both; }
 .hh-line { display: block; animation: hh-in .6s var(--ease) .18s both; }
 .hh-line + .hh-line { animation-delay: .26s; }
-.hh-desc { animation: hh-in .6s var(--ease) .34s both; }
 
 /* 3 · pills and avatar pop with a little momentum */
 @keyframes hh-pop { from { opacity: 0; transform: scale(.6); } }

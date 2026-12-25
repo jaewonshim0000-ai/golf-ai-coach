@@ -33,9 +33,6 @@ export default async function FeedbackPage() {
         <br />
         feedback
       </ScreenTitle>
-      <p className="text-[14px] leading-normal text-fg-muted">
-        Something not working, or an idea to make the app better? It goes straight to the people who build it.
-      </p>
 
       <FeedbackForm />
 

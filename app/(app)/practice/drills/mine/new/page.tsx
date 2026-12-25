@@ -37,7 +37,6 @@ export default async function NewPersonalDrillPage() {
         size="sm"
         eyebrow="Pro · Personal drill"
         title={<>Make my<br />own drill</>}
-        description="Your coach designs a new drill from your rounds, swings, practice and what you ask for."
         topLeft={
           <ButtonLink href="/practice/drills/mine" variant="onHero" size="sm">
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> My drills

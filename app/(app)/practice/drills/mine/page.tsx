@@ -20,7 +20,6 @@ export default async function PersonalDrillsPage() {
         size="sm"
         eyebrow="Pro"
         title={<>Personal<br />drills</>}
-        description="Drills that exist only for you."
         topLeft={
           <ButtonLink href="/practice/drills" variant="onHero" size="sm">
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> All drills
@@ -28,7 +27,7 @@ export default async function PersonalDrillsPage() {
         }
       />
       {/* A heading, not a card, comes first: clear the hero's overlap. */}
-      <div className="pt-11">
+      <div className="pt-14">
         <PersonalDrills plan={billing.plan} drills={drills} limit={drills.length} />
       </div>
     </div>

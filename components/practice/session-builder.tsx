@@ -92,9 +92,7 @@ export function SessionBuilder({
           ) : null}
           {priorityNames.length > 0 ? (
             <p className="rounded-xl bg-accent-soft px-3.5 py-3 text-[12px] leading-relaxed text-fg-muted">
-              Your saved drills are preferred in matching work blocks: {priorityNames.slice(0, 3).join(", ")}
-              {priorityNames.length > 3 ? ` and ${priorityNames.length - 3} more` : ""}.
-              {" "}Choose 30 or 60 minutes for extra drill work; 15 minutes covers the warm-up and test.
+              Your {priorityNames.length} saved drill{priorityNames.length === 1 ? "" : "s"} come first in 30- and 60-minute plans.
             </p>
           ) : null}
           <fieldset>
@@ -168,7 +166,7 @@ export function SessionBuilder({
         </CardContent>
       </Card>
 
-      <Disclosure title={plan.title.replace(/^./, (c) => c.toUpperCase())} count={plan.items.length} description="The blocks this plan will run, in order." defaultOpen>
+      <Disclosure title={plan.title.replace(/^./, (c) => c.toUpperCase())} count={plan.items.length} defaultOpen>
             <ol className="space-y-2.5">
               {plan.items.map((block, index) => (
                 <li key={index} className="flex gap-3">
@@ -186,9 +184,7 @@ export function SessionBuilder({
                       {block.block === "skill" ? " · test" : ""}
                       <span className="tabular font-normal text-fg-subtle"> · {block.duration} min</span>
                     </span>
-                    <span className="block text-[12px] text-fg-muted">
-                      {name(block.drill_id)} — {block.objective}
-                    </span>
+                    <span className="block text-[12px] text-fg-muted">{name(block.drill_id)}</span>
                     {wanted.some((drill) => drill.id === block.drill_id) ? <Badge tone="info" className="mt-1">Your drill</Badge> :
                       priorities.some((drill) => drill.id === block.drill_id) ? <Badge tone="accent" className="mt-1">Your priority</Badge> : null}
                   </span>

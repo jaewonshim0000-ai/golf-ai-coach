@@ -43,7 +43,7 @@ export function PracticeDrillPriorities({
 
   return (
     <section id="practice-drills" aria-labelledby="practice-drills-title" className="space-y-3 scroll-mt-6">
-      <Disclosure title="Practice drills" count={filtered.length} description={`${selected.length} prioritized${dirty ? " · Unsaved changes" : ""} · Open to choose or start a drill.`} defaultOpen={Boolean(query.trim() || goal)}>
+      <Disclosure title="Pick your plan drills" count={selected.length || undefined} description={dirty ? "Unsaved changes" : undefined} defaultOpen={Boolean(query.trim() || goal)}>
       <Card>
         <CardHeader className="gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -58,8 +58,8 @@ export function PracticeDrillPriorities({
           </div>
           <p className="text-[12px] leading-relaxed text-fg-muted">
             {hasRecommendations
-              ? "Green outlines highlight suggestions from your last 10 rounds. Prioritize any drill to move it to the top."
-              : "Prioritize any drill to move it to the top. Log shots or detailed scorecards to get suggestions from your rounds."}
+              ? "Tick the drills you want in your plans. Green ones are suggested by your rounds."
+              : "Tick the drills you want in your plans."}
           </p>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -83,7 +83,7 @@ export function PracticeDrillPriorities({
               {selected.length > 0 ? <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => setSelected([])}>Clear</Button> : null}
             </div>
             <p role="status" className={cn("text-[11px] leading-relaxed", state.message && !state.ok ? "text-bad" : "text-fg-subtle")}>
-              {pending ? "Saving your choices…" : state.message && !state.ok ? state.message : dirty ? "Unsaved changes. Save to use these drills in future plans." : state.message ?? "Saved drills are preferred in the matching work blocks of 30- and 60-minute plans."}
+              {pending ? "Saving your choices…" : state.message && !state.ok ? state.message : dirty ? "Unsaved changes" : state.message}
             </p>
           </form>
         </CardContent>
@@ -91,7 +91,6 @@ export function PracticeDrillPriorities({
 
       <div className="mb-3 flex items-center justify-between gap-2 text-[11px] text-fg-subtle">
         <span className="flex items-center gap-1.5"><ListFilter className="h-3.5 w-3.5" aria-hidden />{filtered.length} of {drills.length} drills</span>
-        <span>{selected.length ? "Your priorities first" : hasRecommendations ? "Most needed first" : "All-round practice"}</span>
       </div>
 
       <ol className="space-y-2.5">
@@ -118,11 +117,11 @@ export function PracticeDrillPriorities({
                       <p className="text-[11px] leading-relaxed text-fg-muted">{reason}</p>
                     </div>
                   ) : null}
-                  <p className="text-[12px] leading-relaxed text-fg-muted">{drill.description}</p>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                     <p className="text-[11px] text-fg-subtle">{drill.clubs.map((club) => CLUB_LABELS[club]).join(", ")} · {drill.difficulty}</p>
                     <details className="w-full text-[12px]">
-                      <summary className="min-h-9 cursor-pointer py-2 font-medium text-accent">How to run this drill</summary>
+                      <summary className="min-h-9 cursor-pointer py-2 font-medium text-accent">How to run it</summary>
+                      <p className="mb-2 leading-relaxed text-fg-muted">{drill.description}</p>
                       <ol className="list-decimal space-y-1.5 pl-5 leading-relaxed text-fg-muted">
                         {drill.instructions.map((line, step) => <li key={step}>{line}</li>)}
                       </ol>

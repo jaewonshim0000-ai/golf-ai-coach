@@ -48,17 +48,14 @@ export function AiConsent() {
           Let the AI coach read your game?
         </h2>
         <p className="text-[14px] leading-normal text-fg-muted">
-          Your swing feedback, round read-outs and answers are written by Claude, an AI model made by Anthropic. To write
-          them, we send Anthropic {AI_SHARED}. It never gets your video files, your email or your name, and it does not
-          train its models on this data.
+          Claude, an AI model made by Anthropic, writes your coaching. We send Anthropic {AI_SHARED}. It never gets your
+          video files, email or name, and doesn&apos;t train its models on this data.
         </p>
         <p className="text-[13px] leading-normal text-fg-subtle">
-          Say no and everything still works: coaching is then written by the app&apos;s own rules. You can change this any
-          time in Profile. More in our{" "}
+          Everything still works if you say no. Change it any time in Profile.{" "}
           <Link href="/privacy" className="font-bold text-accent underline underline-offset-2">
             Privacy policy
           </Link>
-          .
         </p>
         <div className="flex flex-col gap-2 pt-1">
           <Choice allow variant="primary">Allow AI coaching</Choice>

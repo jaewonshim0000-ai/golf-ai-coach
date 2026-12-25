@@ -78,21 +78,21 @@ export default async function HomePage() {
   const picks = mergePicks(fromSwing, roundPicks(rankPracticeDrills(state.drills, state)));
 
   // The one thing to do next: finish what's open, else the costliest leak, else get some data in.
-  const next: { eyebrow: string; title: string; text: ReactNode; href: string; action: string } = open
-    ? { eyebrow: "Pick up where you left off", title: open.title, text: "Your practice is still open.", href: `/practice/sessions/${open.id}`, action: "Keep practicing" }
+  const next: { eyebrow: string; title: string; text?: ReactNode; href: string; action: string } = open
+    ? { eyebrow: "Pick up where you left off", title: open.title, href: `/practice/sessions/${open.id}`, action: "Keep practicing" }
     : top
       ? {
           eyebrow: "Work on this next",
           title: simple ? `Your ${PLAIN_CATEGORY[top.category]}` : top.title,
           text: simple
-            ? `This costs you ${aboutShots(top.strokes_lost_per_round) ?? "a little"} a round. A short practice plan is ready.`
-            : <><span className="tabular font-bold text-ink-fg"><CountUp value={top.strokes_lost_per_round} digits={1} /></span> strokes lost a round. {top.recommended_action}</>,
+            ? `Costs you ${aboutShots(top.strokes_lost_per_round) ?? "a little"} a round.`
+            : <><span className="tabular font-bold text-ink-fg"><CountUp value={top.strokes_lost_per_round} digits={1} /></span> strokes lost a round.</>,
           href: `/practice/start?goal=${top.id}`,
           action: "Start practice",
         }
       : state.finishedRounds.length === 0
-        ? { eyebrow: "Get started", title: "Log your first round", text: "Your coach learns your game from your rounds.", href: "/rounds/new", action: "Log a round" }
-        : { eyebrow: "Get started", title: "Film your swing", text: "Your coach reads it and picks drills for it.", href: "/swing", action: "Add a swing" };
+        ? { eyebrow: "Get started", title: "Log your first round", text: "Your coach learns from your rounds.", href: "/rounds/new", action: "Log a round" }
+        : { eyebrow: "Get started", title: "Film your swing", text: "Get a score and drills to fix it.", href: "/swing", action: "Add a swing" };
 
   const pills = [
     ...(handicap !== null && handicap !== undefined ? [{ label: `${simple ? "Handicap" : "HCP"} ${handicap.toFixed(1)}`, solid: true }] : []),
@@ -104,24 +104,23 @@ export default async function HomePage() {
       <HomeHero
         firstName={name.split(/\s+/)[0] ?? ""}
         initials={initials}
-        description={simple ? "Your golf, all in one place." : "Your rounds, swings and practice, all in one place."}
         pills={pills}
       />
 
-      <div className="hh-rise space-y-5">
-        <InkCard className="p-5">
+      <div className="hh-rise space-y-10">
+        <InkCard className="p-6">
           <p className="dsp inline-flex flex-col gap-[5px] text-[12px] tracking-[0.1em] text-gold">
             {next.eyebrow}
             <span className="hh-sweep h-0.5 rounded-full bg-gold" aria-hidden />
           </p>
           <h2 className="dsp mt-2 text-[30px] leading-[1]">{next.title}</h2>
-          <p className="mt-2 max-w-lg text-[14px] leading-relaxed text-ink-fg/75">{next.text}</p>
-          <ButtonLink href={next.href} variant="onHeroSolid" className="mt-4">
+          {next.text ? <p className="mt-2 max-w-lg text-[14px] leading-relaxed text-ink-fg/75">{next.text}</p> : null}
+          <ButtonLink href={next.href} variant="onHeroSolid" className="mt-6">
             {next.action} <ArrowRight className="h-4 w-4" aria-hidden />
           </ButtonLink>
         </InkCard>
 
-        <nav aria-label="Sections" className="hh-tiles grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <nav aria-label="Sections" className="hh-tiles grid grid-cols-2 gap-4 lg:grid-cols-4">
           <Tile
             href="/practice"
             title="Practice"
@@ -157,15 +156,12 @@ export default async function HomePage() {
         </nav>
 
         <Card className="grid grid-cols-3 gap-3 p-4">
-          <Stat label={simple ? "Practice, 2 weeks" : "Practice · 14d"} value={<CountUp value={state.volume.last_14_days} />} sub="sessions" />
-          <Stat label="Rounds" value={<CountUp value={state.rounds.filter((round) => round.status === "complete").length} />} sub="logged" />
-          <Stat label="Swings" value={<CountUp value={state.swingSessions.length} />} sub="filmed" />
+          <Stat label={simple ? "Practice, 2 weeks" : "Practice · 14d"} value={<CountUp value={state.volume.last_14_days} />} />
+          <Stat label="Rounds" value={<CountUp value={state.rounds.filter((round) => round.status === "complete").length} />} />
+          <Stat label="Swings" value={<CountUp value={state.swingSessions.length} />} />
         </Card>
 
-        <DrillPicks
-          picks={picks}
-          description={fromSwing.length ? "From your last swing and your recent rounds." : "From your recent rounds."}
-        />
+        <DrillPicks picks={picks} />
       </div>
     </div>
   );

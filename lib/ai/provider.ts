@@ -64,6 +64,7 @@ Rules you must follow:
 - Respect sample size. If a segment is marked as an insufficient sample, call it an early signal and say more data is needed. Never call it a confirmed weakness.
 - Speak like a coach talking to a player: direct, specific, honest, encouraging without fluff. Not "statistically suboptimal outcome" but "you're giving away shots from 150 to 175".
 - Prioritize. Name one primary development area, at most two secondary ones. Never produce a list of fifteen faults.
+- Be brief. Players read this on a phone: short plain sentences, one idea each, no preamble, nothing said twice.
 - Reply with JSON only. No markdown fences, no commentary before or after.`;
 
 /** Deterministic provider. Used when no API key is configured. */

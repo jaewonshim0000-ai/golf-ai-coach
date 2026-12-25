@@ -134,13 +134,9 @@ function Pattern({
               Since <LocalDate iso={first.attempt.completed_at} short />: {size(first.oval.width)} → {size(oval.width)} wide over{" "}
               {earlier.length + 1} sessions.
             </>
-          ) : (
-            "Two sessions so far. Each one from here is drawn over the one before."
-          )
-        ) : (
-          "Your first pattern for this drill. Next time it is drawn under the new one, so you can see it shrink."
-        )}{" "}
-        The oval holds about 9 in 10 balls of a pattern like this one.
+          ) : null
+        ) : null}{" "}
+        The oval holds about 9 in 10 balls.
       </p>
 
       <details className="text-[12.5px] text-fg-muted">

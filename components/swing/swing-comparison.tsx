@@ -119,14 +119,14 @@ function SynchronizedVideos({ user, reference, comparison }: { user: ComparisonC
       {item.src.error ? <p role="alert" className="mt-2 text-[12px] text-bad">{item.src.error}</p> : null}
     </div>)}
     </div>
-    <label className="block text-[12px] text-fg-muted">Synchronized swing position
+    <label className="block text-[12px] text-fg-muted">Swing position
       <input aria-label="Synchronized swing position" type="range" min={0} max={3} step={0.01} value={progress} disabled={!ready} onChange={(event) => seek(Number(event.target.value))} className="mt-2 w-full accent-accent" />
     </label>
     <div className="flex flex-wrap gap-2">
       <Button type="button" size="sm" disabled={!ready} onClick={() => playing ? pause() : void play()}>{playing ? "Pause" : "Play together"}</Button>
       {(["Setup", "Top", "Contact", "Follow-through"] as const).map((label, index) => <Button key={label} type="button" variant="secondary" size="sm" disabled={!ready} onClick={() => seek(index)}>{label}</Button>)}
     </div>
-    {comparison.mirrorReference ? <p className="text-[11px] text-fg-subtle">Reference mirrored to line up the lead and trail sides.</p> : null}
+    {comparison.mirrorReference ? <p className="text-[11px] text-fg-subtle">Reference mirrored to match your side.</p> : null}
     {error ? <p role="alert" className="text-[12px] text-bad">{error}</p> : null}
   </div>;
 }
@@ -136,8 +136,9 @@ export function SwingComparisonPanel({ user, reference, comparison, options, req
   options: ReferenceOption[]; requested?: string; message?: string | null; advice?: ReactNode;
 }) {
   const canReplay = comparison && reference && comparison.userAnchors && comparison.referenceAnchors && comparison.status !== "incompatible";
-  return <section className="rounded-2xl border border-border bg-surface p-5">
-    <h2 className="text-[15px] font-semibold">{comparison ? `Compare with ${comparison.referenceName}` : "Compare with a reference"}</h2>
+  // Folded until there is a comparison to show or the player asked for one.
+  return <details open={Boolean(comparison || requested)} className="rounded-2xl border border-border bg-surface p-5">
+    <summary className="min-h-9 cursor-pointer text-[14px] font-semibold">{comparison ? `Compare with ${comparison.referenceName}` : "Compare with a reference"}</summary>
     <div className="mt-3 space-y-4">
       <ReferencePicker options={options} requested={requested} />
       <p className="text-[12px] leading-relaxed text-fg-muted">{message ?? comparison?.message}</p>
@@ -145,7 +146,7 @@ export function SwingComparisonPanel({ user, reference, comparison, options, req
       {comparison?.status === "ready" ? advice : null}
       {comparison && !canReplay ? <div className="flex flex-wrap gap-2"><ButtonLink href={`/swing/${comparison.referenceId}?reference=new`} variant="secondary" size="sm">Review reference timing</ButtonLink></div> : null}
       <ButtonLink href="/swing/references" variant="secondary" size="sm">Reference library</ButtonLink>
-      {comparison?.status === "ready" ? <p className="text-[11px] text-fg-subtle">Differences describe this camera view. They do not by themselves establish a swing fault.</p> : null}
+      {comparison?.status === "ready" ? <p className="text-[11px] text-fg-subtle">A difference is not always a fault.</p> : null}
     </div>
-  </section>;
+  </details>;
 }

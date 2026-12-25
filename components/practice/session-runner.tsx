@@ -164,7 +164,7 @@ export function SessionRunner({
   if (complete) {
     const skipped = items.filter((block) => !logged(block));
     return (
-      <Disclosure title="Saved drill results" count={items.filter(logged).length} description="Open to review recorded balls and scores.">
+      <Disclosure title="Saved drill results" count={items.filter(logged).length}>
         <div className="space-y-4">
         {items.filter(logged).map((block) => tracker(block, true))}
         {skipped.length > 0 ? (
@@ -570,10 +570,10 @@ function CompleteSessionForm({
             <p className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">{state.message}</p>
           ) : null}
           {!canFinish ? (
-            <p className="text-xs text-fg-muted">Save the test block&apos;s result (and any unsaved edits) before finishing.</p>
+            <p className="text-xs text-fg-muted">Save your test result first.</p>
           ) : unlogged.length > 0 ? (
             <p className="rounded-lg bg-warn-soft px-3 py-2 text-xs">
-              No result yet for {unlogged.join(", ")}. Finishing now saves {unlogged.length === 1 ? "it" : "them"} as skipped.
+              Will be saved as skipped: {unlogged.join(", ")}
             </p>
           ) : null}
           <Button type="submit" disabled={pending || !canFinish}>

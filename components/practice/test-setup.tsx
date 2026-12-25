@@ -22,9 +22,8 @@ export function TestSetup({ test }: { test: PracticeTest }) {
           <input type="hidden" name="drill_id" value={test.id} />
           <input type="hidden" name="scheduled_for" value={date} />
           {test.defaultTolerance !== undefined ? (
-            <Field label={test.kind === "line" ? "Allowed miss either side of target line (yd)" : test.kind === "landing" ? "Allowed landing radius (ft)" : "Allowed finishing radius (ft)"} error={state.errors?.tolerance}>
+            <Field label={test.kind === "line" ? "Allowed miss each side (yd)" : test.kind === "landing" ? "Landing radius (ft)" : "Finishing radius (ft)"} error={state.errors?.tolerance}>
               <Input name="tolerance" type="number" inputMode="decimal" min="0.1" max="300" step="0.1" value={tolerance} onChange={(event) => setTolerance(event.target.value)} required />
-              <p className="text-xs text-fg-subtle">Choose your X before starting. This band stays with the saved result.</p>
             </Field>
           ) : null}
           <p className="rounded-xl bg-accent-soft p-3 text-sm text-fg-muted">{testObjective(test, tolerance ? Number(tolerance) : null)}</p>

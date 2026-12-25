@@ -226,10 +226,7 @@ export default async function PricingPage() {
               <span className={`text-[120px] leading-[0.8] tracking-[-0.025em] lg:text-[184px] ${em}`}>Plans</span>
               <span className="text-[32px] font-light leading-[1.1] tracking-[-0.02em] lg:text-[44px]">for every week of golf</span>
             </h1>
-            <p className="m-0 max-w-[520px] text-[16px] leading-[1.55] text-white/70 lg:text-[18px]">
-              Start free. Go Premium for more swings and rounds and the full strokes-gained picture, or Pro for the most of
-              everything and drills the coach designs just for you. Cancel any time.
-            </p>
+            <p className="m-0 max-w-[520px] text-[16px] leading-[1.55] text-white/70 lg:text-[18px]">Start free. Cancel any time.</p>
           </div>
           <div className="relative h-[300px] overflow-hidden rounded-[32px] bg-[#ECE9E0] lg:h-auto lg:min-h-[520px] lg:rounded-[40px]">
             <img className="pp-art absolute left-[6%] top-[14%] h-[62%] w-[88%] object-contain" src="/landing/green.png" alt="" aria-hidden />
@@ -264,9 +261,6 @@ export default async function PricingPage() {
               <span className="text-[40px] leading-none tracking-[-0.03em] lg:text-[52px]">Side by side</span>
               <span className={`text-[44px] leading-none lg:text-[56px] ${em}`}>what changes</span>
             </h2>
-            <p className="m-0 max-w-[360px] text-[15px] leading-[1.55] text-[#62665E]">
-              Allowances reset on the 1st of each month; coach answers reset at midnight. Both in UTC.
-            </p>
           </div>
           <div className="-mx-2 overflow-x-auto px-2">
             <table className="w-full border-separate border-spacing-y-2 text-left text-[13px] sm:min-w-[560px] sm:text-[15px] lg:text-[16px]">
@@ -312,8 +306,7 @@ export default async function PricingPage() {
               <span className={`text-[44px] leading-none text-[#E8C547] lg:text-[56px] ${em}`}>are won and lost</span>
             </h2>
             <p className="m-0 text-[16px] leading-[1.55] text-[#B4B8AB]">
-              Strokes gained by club and distance, from the rounds you log shot by shot. The coach reads it too, so its advice
-              points at the part of your game costing the most.
+              Strokes gained by club and distance, from the rounds you log shot by shot.
             </p>
           </div>
           <div className="relative min-h-[320px] overflow-hidden rounded-[32px] bg-[repeating-linear-gradient(90deg,#191C15_0px,#191C15_16px,#33392C_16px,#33392C_24px)] lg:min-h-[420px] lg:rounded-[40px]">
@@ -334,8 +327,8 @@ export default async function PricingPage() {
         <section aria-labelledby="pp-faq" className="flex flex-col gap-7 rounded-[32px] bg-white px-5 pb-8 pt-10 text-[#141612] lg:rounded-[40px] lg:px-10 lg:pb-10 lg:pt-12">
           <h2 id="pp-faq" className="m-0 text-[40px] font-normal leading-none tracking-[-0.03em] lg:text-[52px]">Questions</h2>
           <div className="grid items-start gap-2 lg:grid-cols-2">
-            {FAQ.map(([question, answer, iphone], i) => (
-              <details key={question} open={i < 2} className="rounded-3xl bg-[#F4F3EF] px-[26px] py-6">
+            {FAQ.map(([question, answer, iphone]) => (
+              <details key={question} className="rounded-3xl bg-[#F4F3EF] px-[26px] py-6">
                 <summary className="flex items-center justify-between gap-3 text-[17px] font-semibold lg:text-[18px]">
                   {question}
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden className="shrink-0">

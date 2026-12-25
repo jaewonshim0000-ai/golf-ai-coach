@@ -5,7 +5,7 @@ import { CheckCircle2, Loader2, Undo2 } from "lucide-react";
 import { recordAttemptAction } from "@/app/actions";
 import { IDLE } from "@/lib/action-state";
 import { PRACTICE_GOALS } from "@/lib/practice/goals";
-import { dispersionDiameter, measuredTest, plottedTest, scoreTest, spiralProgress, testResultLabel, type PracticeTest } from "@/lib/practice/tests";
+import { dispersionDiameter, plottedTest, scoreTest, spiralProgress, testResultLabel, type PracticeTest } from "@/lib/practice/tests";
 import type { DrillAttempt, PracticeItem } from "@/types/practice";
 import { cn } from "@/lib/utils";
 import { TargetPlot } from "./target-plot";
@@ -66,8 +66,8 @@ export function TestTracker({ test, item, attempt, history, readOnly, onDirty }:
           {plot ? <input type="hidden" name="shot_points" value={JSON.stringify(points)} /> : <input type="hidden" name="shot_offsets" value={JSON.stringify(submittedSamples)} />}
           {plot ? (
             <>
-              {test.kind === "landing" ? <p className="text-xs text-fg-muted">Mark the first landing relative to the spot selected for that ball. Ignore the rollout.</p> : null}
-              {test.kind === "dispersion" ? <p className="text-xs text-fg-muted">Plot both sideways and short/long misses in yards. Use Type for finishes outside the plot.</p> : null}
+              {test.kind === "landing" ? <p className="text-xs text-fg-muted">Mark where it first lands. Ignore the roll.</p> : null}
+              {test.kind === "dispersion" ? <p className="text-xs text-fg-muted">Off the plot? Use Type.</p> : null}
               <TargetPlot goal={goal} tolerance={tolerance} points={points} onChange={setPoints} balls={10} disabled={disabled} measurement={test.kind === "dispersion"} landing={test.kind === "landing"} />
               {test.kind === "dispersion" && points.length > 0 ? <p className="tabular text-sm font-medium" aria-live="polite">Dispersion diameter: {dispersionDiameter(points).toFixed(1)} yd ({points.length}/10 balls)</p> : null}
             </>
@@ -108,7 +108,7 @@ export function TestTracker({ test, item, attempt, history, readOnly, onDirty }:
             </div>
           </> : notes ? <p className="text-sm text-fg-muted">{notes}</p> : null}
         </form>
-        {previous ? <p className="border-t border-border pt-3 text-xs text-fg-muted">Previous result: {testResultLabel(test, previous)}{measuredTest(test) ? ". Compare under similar conditions." : ". Use the same target band when comparing counts."}</p> : null}
+        {previous ? <p className="border-t border-border pt-3 text-xs text-fg-muted">Previous result: {testResultLabel(test, previous)}</p> : null}
       </CardContent>
     </Card>
   );

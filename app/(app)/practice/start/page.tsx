@@ -76,7 +76,6 @@ export default async function StartPracticePage({
         size="sm"
         eyebrow="Build a plan"
         title="Start practice"
-        description="Warm up, work on it, test it, then prove it under pressure."
         topLeft={
           <ButtonLink href="/practice" variant="onHero" size="sm">
             <ArrowLeft className="h-3.5 w-3.5" /> Practice

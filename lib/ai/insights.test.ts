@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 
 import type { RoundSummaryStats } from "../../types/analytics";
 import type { HoleResult } from "../../types/rounds";
+import { baselineForHandicap, getBaseline, rebaseRound } from "../golf/baselines";
 import { ruleBasedRoundSummary } from "./insights";
+import { roundReadout } from "./readouts";
 
 function stats(patch: Partial<RoundSummaryStats> = {}): RoundSummaryStats {
   return {
@@ -72,6 +74,26 @@ describe("round read-out", () => {
   it("names the most expensive shot when there is one", () => {
     const summary = ruleBasedRoundSummary(stats(), [hole(-0.8)]);
     assert.match(summary.takeaway, /most expensive shot was on hole 1 from 150 yards/);
+  });
+
+  it("compares with the player's own level, like the numbers above it, and says who with", async () => {
+    const tour = stats({
+      holes_played: 18, sg_holes: 18, sg_total: -9.4, worst_hole: { hole_number: 15, strokes_gained: -2.35 },
+      sg_by_category: { off_the_tee: -1.2, approach: -5.25, around_the_green: -1.4, putting: -1.55 },
+    });
+    const card = rebaseRound(tour, baselineForHandicap(10));
+    const { data } = await roundReadout("player", tour, [hole(-1.1)], 10);
+    const total = `${card.sg_total >= 0 ? "+" : ""}${card.sg_total.toFixed(1)}`;
+    assert.ok(data.headline.endsWith(`${total} strokes gained vs a 10 handicap`), data.headline);
+    assert.ok(data.what_cost_you.includes(`Approach cost you ${Math.abs(card.sg_by_category.approach).toFixed(2)} strokes.`), data.what_cost_you.join(" "));
+    assert.ok(data.what_cost_you.includes("Hole 15 cost you 2.35 strokes against tour players."));
+    assert.match(data.takeaway, /-1\.10 strokes against tour players/);
+  });
+
+  it("names tour players once when they are the comparison", () => {
+    const summary = ruleBasedRoundSummary(stats({ worst_hole: { hole_number: 7, strokes_gained: -2.3 } }), [hole(-1.1)], getBaseline("tour"));
+    assert.match(summary.headline, /strokes gained vs tour players$/);
+    assert.ok(summary.what_cost_you.includes("Hole 7 cost you 2.30 strokes."));
   });
 
   it("says nothing at all about a round with no shots", () => {

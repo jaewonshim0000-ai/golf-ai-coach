@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { browserClient } from "@/lib/db/supabase";
 
 import { RESUME_KEY } from "./routes";
-import { refreshData, setNavigator, setResuming } from "./runtime";
+import { refreshData, setResuming } from "./runtime";
 
 
 /** Mounted once at the root of the phone app (scripts/build-app.ts). */
@@ -15,7 +15,6 @@ export function AppRuntime() {
   const pathname = usePathname();
 
   useEffect(() => {
-    setNavigator((href) => router.push(href));
     const resume = sessionStorage.getItem(RESUME_KEY);
     if (resume) {
       sessionStorage.removeItem(RESUME_KEY);

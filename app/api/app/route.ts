@@ -23,10 +23,11 @@ const ACTIONS: Record<string, unknown> = { ...actions, ...billing, ...calibratio
 /** The app's own pages: capacitor://localhost on iPhone, https://localhost on Android, and a local preview. */
 const APP_ORIGIN = /^(capacitor|https?):\/\/localhost(:\d+)?$/;
 
+/** Max-Age lets the phone ask permission once in a while instead of before every action, which cost a whole extra trip. */
 function cors(request: Request): Record<string, string> {
   const origin = request.headers.get("origin") ?? "";
   return APP_ORIGIN.test(origin)
-    ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization", "Access-Control-Allow-Methods": "POST", Vary: "Origin" }
+    ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization", "Access-Control-Allow-Methods": "POST", "Access-Control-Max-Age": "7200", Vary: "Origin" }
     : {};
 }
 

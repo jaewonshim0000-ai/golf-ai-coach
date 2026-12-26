@@ -2,29 +2,20 @@
 
 import { useSyncExternalStore } from "react";
 
+import { forgetReads } from "@/lib/db/supabase";
+
 import { staticPath } from "./routes";
 
 /**
  * What the phone app's screens share: every route it was built with (from
- * scripts/build-app.ts), how to move between them, and a counter that goes
- * up whenever the player's data may have changed, so screens load again
- * where the website would re-render on the server.
+ * scripts/build-app.ts) and a counter that goes up whenever the player's data
+ * may have changed, so screens load again where the website would re-render
+ * on the server.
  */
 export const ROUTES: string[] = JSON.parse(process.env.NEXT_PUBLIC_APP_ROUTES || "[]");
 
-let go: (href: string) => void = (href) => window.location.assign(href);
 let version = 0;
 const listeners = new Set<() => void>();
-
-export function setNavigator(navigate: (href: string) => void) {
-  go = navigate;
-}
-
-/** Where a server action's redirect() sends the player. */
-export function navigate(href: string) {
-  if (/^https?:/.test(href)) window.location.assign(href);
-  else go(href);
-}
 
 /** Where a reload is taking the player back to; until it gets there, pages don't redirect (lib/app-bundle/app-page.tsx). */
 let resuming: string | null = null;
@@ -38,6 +29,7 @@ export function isResuming(): boolean {
 }
 
 export function refreshData() {
+  forgetReads();
   version++;
   for (const listener of listeners) listener();
 }

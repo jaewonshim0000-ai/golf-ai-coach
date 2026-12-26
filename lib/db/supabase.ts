@@ -25,6 +25,43 @@ export function serviceClient(): SupabaseClient | null {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+/** How late a change made on another device can show on a phone left open. */
+const REMEMBER_MS = 60_000;
+const remembered = new Map<string, Promise<Response>>();
+let rememberedSince = 0;
+
+/** The player's data may have changed: the phone's next reads ask again. */
+export function forgetReads() {
+  remembered.clear();
+}
+
+/**
+ * The phone app's reads, answered from memory until something changes. Each of
+ * its screens asks who the player is and then for their whole game, so without
+ * this every tab waited for the same rows again. Failed reads are not kept, and
+ * any write forgets the lot; lib/app-bundle/runtime.ts does the same after an action.
+ */
+export function rememberReads(base: typeof fetch): typeof fetch {
+  return async (input, init) => {
+    const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+    if (method !== "GET" && method !== "HEAD") return base(input, init).finally(forgetReads);
+
+    if (Date.now() - rememberedSince > REMEMBER_MS) {
+      forgetReads();
+      rememberedSince = Date.now();
+    }
+    const key = JSON.stringify([method, input instanceof Request ? input.url : String(input), [...new Headers(init?.headers)]]);
+    let read = remembered.get(key);
+    if (!read) {
+      const asked = (read = base(input, init));
+      remembered.set(key, asked);
+      const drop = () => void (remembered.get(key) === asked && remembered.delete(key));
+      asked.then((response) => response.ok || drop(), drop);
+    }
+    return (await read).clone();
+  };
+}
+
 let appClient: SupabaseClient | undefined;
 
 export function browserClient(): SupabaseClient | null {
@@ -33,6 +70,7 @@ export function browserClient(): SupabaseClient | null {
   // keep none), so it holds its session in local storage and refreshes it itself.
   if (process.env.NEXT_PUBLIC_APP_BUNDLE === "1") {
     return (appClient ??= createClient(url, anonKey, {
+      global: { fetch: rememberReads((input, init) => fetch(input, init)) },
       auth: { storage: localStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
     }));
   }
@@ -57,6 +95,28 @@ export function retryReads(base: typeof fetch, delayMs = 250): typeof fetch {
       await new Promise((resolve) => setTimeout(resolve, delayMs * attempt));
     }
   };
+}
+
+/**
+ * A phone player's client on the server, from the session token their app sent.
+ * The token is handed over as it is, like the website's cookies: `setSession()`
+ * would ask Supabase Auth about it each time, and every repository call makes a
+ * client. The pages and actions check who it is with `getUser()`, and the
+ * database refuses a bad token itself. The app refreshes its own token, so the
+ * expiry given here only keeps the library from trying to.
+ */
+export function tokenClient(token: string, projectUrl: string, key: string, base: typeof fetch = (input, init) => fetch(input, init)): SupabaseClient {
+  // The empty user stops the library fetching one at startup; ask getUser(), never session.user.
+  const session = JSON.stringify({ access_token: token, refresh_token: "held-by-the-app", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: {} });
+  return createClient(projectUrl, key, {
+    global: { fetch: retryReads(base) },
+    auth: {
+      persistSession: true,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storage: { getItem: (name) => (name.endsWith("-auth-token") ? session : null), setItem: () => {}, removeItem: () => {} },
+    },
+  });
 }
 
 type CookieStore = {

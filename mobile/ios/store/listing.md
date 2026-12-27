@@ -21,12 +21,9 @@ golf,swing,analyzer,handicap,strokes gained,scorecard,practice,drills,coach,trac
 
 **Description (4000 max):** the same text as Google Play's full description in `mobile/android/store/listing.md`.
 
-**What's New in 1.0.2** (required for every update):
-- Premium and Pro are now available in the app.
-- Your round summary now compares you with players at your own level.
-- Practice test buttons fit properly on smaller phones.
-- Clearer steps for confirming your email and signing in.
-- Fixed a few golfer pictures.
+**What's New in 1.0.3** (required for every update):
+- Starting or finishing a practice or round no longer gets stuck.
+- Screens open faster.
 
 **Support URL:** `https://<domain>/support` (the Help page: the support email from `lib/legal.ts`, plus answers on swings, passwords, AI coaching, data export and account deletion).
 **Privacy Policy URL:** `https://<domain>/privacy`
